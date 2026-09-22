@@ -1,0 +1,186 @@
+# PRD — Gerenciador de Projetos CITEC
+
+**Status:** Rascunho — MVP ainda não iniciado
+**Última atualização:** 2026-09-17
+
+## 1. Resumo
+
+O setor de inovação e tecnologia (CITEC) de uma faculdade gerencia hoje, por meio
+de um quadro físico (whiteboard) e uma planilha complementar, os projetos de
+software desenvolvidos a cada semestre por alunos do curso de Sistemas de
+Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
+
+Este documento define os requisitos do **Gerenciador de Projetos CITEC**, uma
+aplicação web interna que substitui o quadro físico, permitindo cadastrar,
+consultar, editar e acompanhar o status de cada projeto, organizados por
+semestre.
+
+## 2. Problema
+
+O controle atual depende de um quadro físico e uma planilha separada:
+
+- Informação espalhada em dois lugares (quadro + planilha do orientador).
+- Sem histórico estruturado: quando o quadro é apagado/reaproveitado a cada
+  semestre, não há um registro consultável dos períodos anteriores.
+- Sem visibilidade de status de andamento além do que está escrito à mão.
+- Não escala bem à medida que o número de projetos por semestre cresce (turmas
+  maiores podem gerar 50+ projetos em um único semestre).
+
+## 3. Objetivo
+
+Fornecer um lugar único, web, onde o setor cadastra e acompanha todos os
+projetos de cada semestre, com histórico permanente e status estruturado,
+substituindo o quadro físico como fonte de verdade.
+
+## 4. Público-alvo
+
+- **Usuários:** funcionários do setor de inovação e tecnologia da faculdade.
+- **Acesso:** apenas via link direto, compartilhado internamente. Sem tela de
+  login no MVP — ver seção 9 (Segurança e Acesso).
+- Não há personas de aluno/professor com acesso direto ao sistema no MVP; eles
+  são apenas dados registrados pelo setor, não usuários da aplicação.
+
+## 5. Escopo do MVP
+
+### 5.1 Funcionalidades incluídas
+
+1. **Quadros por semestre** — os projetos são agrupados visualmente por
+   semestre (ex: "2026.2", "2027.1"...). O quadro do semestre vigente é exibido
+   por padrão; deve ser possível navegar para quadros de semestres anteriores.
+2. **Cadastro de projeto** — criar um novo projeto dentro do quadro do
+   semestre corrente, sem limite de quantidade (turmas grandes podem gerar bem
+   mais que os ~10-15 projetos/semestre históricos; o sistema deve suportar
+   confortavelmente cenários de 50+ por semestre).
+3. **Consulta e edição** — clicar em um projeto abre seus dados para
+   visualização e edição.
+4. **Gestão de status** — alterar o status de um projeto a qualquer momento
+   (ver seção 6.2).
+5. **Virada de semestre** — ao iniciar um novo semestre, um novo quadro é
+   criado; os quadros anteriores permanecem intactos como histórico
+   consultável, nunca apagados.
+
+### 5.2 Fora de escopo (fase futura)
+
+- **Vitrine/"loja de aplicativos"**: cada projeto ter um link para o app
+  publicado, como um catálogo público dos softwares desenvolvidos pelo setor.
+  Ideia validada como valiosa, mas explicitamente adiada para depois do MVP do
+  gerenciador estar entregue e estável.
+- Autenticação/login (ver seção 9 — só entra se o acesso via link deixar de
+  ser suficiente).
+- Contas de usuário individuais/multiusuário com permissões diferenciadas.
+
+## 6. Modelo de dados
+
+### 6.1 Projeto
+
+| Campo | Descrição |
+|---|---|
+| Nome do projeto | Título do projeto |
+| Professor/cliente | Docente ou setor que solicitou |
+| Aluno solicitante | Aluno que participa do pedido |
+| Dev(s) responsável(is) | Aluno(s) desenvolvedor(es), curso de Sistemas de Informação |
+| Curso/setor solicitante | Ex: Odontologia, Financeiro, Marketing |
+| Finalidade | Ex: TCC, mestrado, pós-graduação, uso interno |
+| Orientador | Hoje vive numa planilha separada; passa a ser campo nativo |
+| Semestre | Ex: "2026.2" — define a qual quadro o projeto pertence |
+| Status | Ver 6.2 |
+
+### 6.2 Status do projeto
+
+| Status | Descrição |
+|---|---|
+| Não iniciado | Status padrão ao criar um projeto |
+| Em andamento | Desenvolvimento em curso |
+| Concluído | Projeto finalizado com sucesso |
+| Não finalizado | Projeto encerrado sem conclusão |
+
+Não há transições restritas definidas — qualquer status pode ser alterado para
+qualquer outro pelo usuário, a qualquer momento.
+
+### 6.3 Semestre
+
+Agrupador dos projetos (ex: "2026.2"). Cada projeto pertence a exatamente um
+semestre. Semestres não têm campos além do identificador no MVP.
+
+## 7. Requisitos funcionais
+
+- **RF01**: O sistema deve exibir, por padrão, o quadro do semestre vigente.
+- **RF02**: O usuário deve poder navegar entre quadros de diferentes
+  semestres.
+- **RF03**: O usuário deve poder cadastrar um novo projeto, associado ao
+  semestre atualmente selecionado.
+- **RF04**: O sistema não deve impor limite de quantidade de projetos por
+  semestre.
+- **RF05**: O usuário deve poder clicar em um projeto para visualizar seus
+  dados completos.
+- **RF06**: O usuário deve poder editar qualquer campo de um projeto
+  existente.
+- **RF07**: O usuário deve poder alterar o status de um projeto.
+- **RF08**: Novos projetos devem ser criados com status "Não iniciado" por
+  padrão.
+- **RF09**: Ao criar um novo semestre/quadro, os projetos de semestres
+  anteriores devem permanecer acessíveis e inalterados (histórico
+  permanente).
+
+## 8. Requisitos não funcionais
+
+- **RNF01 — Sem Docker**: nem no ambiente de desenvolvimento, nem no deploy.
+- **RNF02 — Volume de dados**: o sistema deve suportar confortavelmente
+  cenários de 50+ projetos por semestre ao longo de múltiplas décadas de uso,
+  sem necessidade de arquitetura especial (validado: bem dentro da capacidade
+  do free tier do banco escolhido).
+- **RNF03 — Simplicidade operacional**: preferência por stack e ferramentas
+  simples de manter por uma equipe pequena/interna, evitando infraestrutura
+  desnecessária.
+
+## 9. Segurança e acesso
+
+- Sem autenticação no MVP. O acesso é controlado apenas por quem recebe o
+  link da aplicação, restrito aos funcionários do setor.
+- Essa decisão é reavaliada se o link circular além do público pretendido —
+  autenticação (provavelmente algo leve, não um sistema completo de
+  cadastro/multiusuário) entra como evolução futura, não como requisito do
+  MVP.
+
+## 10. Stack técnica
+
+| Camada | Escolha | Justificativa |
+|---|---|---|
+| Backend/Framework | Ruby on Rails | Perfil de CRUD interno com poucos usuários simultâneos; Active Record atende bem o modelo relacional; preferência declarada do usuário, validada como adequada ao caso de uso |
+| Banco de dados | PostgreSQL, hospedado no **Neon** | Serverless, retoma automaticamente após ociosidade (sem reativação manual, ao contrário do Supabase free tier); Firebase/Firestore descartado por ser NoSQL, incompatível com o modelo relacional; Firebase Data Connect descartado por depender de Cloud SQL, sem tier gratuito com auto-suspensão |
+| Frontend/UI | Hotwire (Turbo + Stimulus) | Padrão do Rails; evita frontend separado (React/Vue) e build com Node |
+| CSS | Tailwind (via gem) | Sem necessidade de pipeline Node separado |
+| Autenticação | Nenhuma no MVP | Ver seção 9 |
+| Containerização | Nenhuma (sem Docker) | Restrição explícita do usuário |
+| Automação de tarefas | Makefiles | Escolha explícita do usuário para setup, servidor, migrations, testes etc., em vez de comandos Rails/rake diretos |
+| Hospedagem da aplicação | Servidor próprio da faculdade (inicialmente) | Detalhes de SO/processo de deploy ainda a definir; sem urgência |
+
+## 11. Decisões em aberto
+
+- Detalhes de deploy no servidor da faculdade (processo sem Docker: ex.
+  systemd + Puma, Capistrano, ou outro).
+- Estrutura exata dos targets do Makefile.
+
+## 12. Histórico de decisões relevantes
+
+- **Supabase → descartado**: plano free pausa o projeto após ~1 semana sem
+  uso, exigindo reativação manual — inadequado para uma ferramenta interna de
+  uso esporádico.
+- **Firebase (Firestore) → descartado**: banco NoSQL orientado a documentos,
+  incompatível com o modelo relacional do domínio.
+- **Firebase Data Connect → descartado**: embora ofereça Postgres real via
+  Cloud SQL, não tem tier gratuito com auto-suspensão; reintroduziria custo e
+  gestão de infraestrutura que o projeto busca evitar.
+- **Neon → escolhido**: Postgres serverless com auto-resume gratuito;
+  capacidade de armazenamento do free tier (0,5 GB) validada como
+  amplamente suficiente mesmo em cenários de crescimento (50+
+  projetos/semestre por décadas). Decisão sujeita a troca futura.
+- **Devise/login → adiado**: acesso via link direto é suficiente para o
+  público interno pretendido; autenticação só entra se essa premissa mudar.
+- **Vitrine de apps ("loja de aplicativos") → adiada**: ideia validada, mas
+  fora do escopo do MVP — o gerenciador em si é a entrega inicial.
+
+## 13. Referências
+
+- Levantamento de requisitos detalhado: `docs/requisitos.md`
+- Fonte original dos dados: quadro físico "PROJETOS 2026." do setor CITEC

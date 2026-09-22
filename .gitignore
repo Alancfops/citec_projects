@@ -1,0 +1,11 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Will be replaced/extended once `rails new` scaffolds the app
+# (log/, tmp/, .env, config/master.key, etc.)

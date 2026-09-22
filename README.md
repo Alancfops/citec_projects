@@ -1,0 +1,86 @@
+# Gerenciador de Projetos — CITEC
+
+Aplicação web interna para o setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**, que substitui o quadro físico (whiteboard) usado hoje para acompanhar os projetos de software desenvolvidos a cada semestre pelos alunos do curso de Sistemas de Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
+
+> Status: em fase de levantamento de requisitos / planejamento. Nenhum código da aplicação foi escrito ainda — este repositório por enquanto contém a documentação de escopo (`docs/`) e a configuração de skills/agentes usada durante o desenvolvimento assistido (`.claude/`).
+
+## O problema
+
+O controle atual depende de duas fontes soltas: um quadro físico com os dados de cada projeto e uma planilha separada com o orientador de cada um. Isso significa informação espalhada, nenhum histórico estruturado quando o quadro é reaproveitado a cada semestre, e nenhuma visibilidade de status além do que está escrito à mão.
+
+## Como o sistema vai funcionar
+
+- **Quadros por semestre** — os projetos são agrupados visualmente por semestre (ex: "2026.2", "2027.1"). O quadro do semestre vigente é exibido por padrão, com navegação para quadros de semestres anteriores.
+- **Cadastro de projeto** — qualquer funcionário do setor pode cadastrar um novo projeto dentro do quadro do semestre corrente, sem limite de quantidade.
+- **Consulta e edição** — clicar em um projeto abre seus dados completos para visualização e edição de qualquer campo.
+- **Gestão de status** — o status de um projeto pode ser alterado a qualquer momento, sem restrição de transição (qualquer status pode virar qualquer outro).
+- **Virada de semestre** — ao iniciar um novo semestre, um novo quadro é criado; os quadros anteriores permanecem intactos como histórico permanente, nunca apagados.
+- **Acesso** — sem tela de login no MVP. O acesso é controlado apenas por quem recebe o link da aplicação, restrito aos funcionários do setor. Autenticação é uma evolução futura possível, não um requisito do MVP.
+
+Requisitos completos e histórico de decisões: [`docs/requisitos.md`](docs/requisitos.md) e [`docs/prd.md`](docs/prd.md).
+
+## Modelo de dados (UML)
+
+O domínio é simples de propósito: um **Quadro** (semestre) agrupa vários **Projetos**. Nenhuma outra entidade é necessária no MVP — professor, aluno solicitante, desenvolvedores e orientador são campos do próprio projeto, não cadastros à parte, já que ninguém além do setor CITEC realmente usa o sistema.
+
+```mermaid
+classDiagram
+    class Quadro {
+        +id: bigint
+        +semestre: string
+        +created_at: datetime
+        +updated_at: datetime
+    }
+
+    class Projeto {
+        +id: bigint
+        +quadro_id: bigint
+        +nome: string
+        +professor_cliente: string
+        +aluno_solicitante: string
+        +devs_responsaveis: string[]
+        +curso_setor_solicitante: string
+        +finalidade: string
+        +orientador: string
+        +status: enum
+        +created_at: datetime
+        +updated_at: datetime
+    }
+
+    class Status {
+        <<enumeration>>
+        nao_iniciado
+        em_andamento
+        concluido
+        nao_finalizado
+    }
+
+    Quadro "1" --> "0..*" Projeto : possui
+    Projeto --> Status : status
+```
+
+Notas sobre o modelo:
+
+- **`Quadro`** (ex: "2026.2") é a única entidade além de `Projeto` — não tem campos próprios além do identificador de semestre.
+- **`devs_responsaveis`** é modelado como uma lista de nomes (array de string, nativo do Postgres) em vez de uma tabela `Aluno` separada — o projeto não precisa gerenciar perfis de aluno/professor, apenas registrar os nomes envolvidos em cada projeto.
+- **`status`** é um enum com valor padrão `nao_iniciado` na criação; qualquer transição para qualquer outro status é permitida, sem máquina de estados.
+- Sem autenticação no MVP, portanto não há entidade de usuário/sessão no modelo.
+
+## Stack técnica
+
+| Camada | Escolha | Por quê |
+|---|---|---|
+| Backend | Ruby on Rails | Perfil de CRUD interno com poucos usuários simultâneos; Active Record atende bem o modelo relacional |
+| Banco de dados | PostgreSQL via [Neon](https://neon.tech) | Serverless, retoma sozinho após ociosidade — sem reativação manual como no Supabase free tier |
+| Frontend/UI | Hotwire (Turbo + Stimulus) | Padrão do Rails, evita frontend separado (React/Vue) e build com Node |
+| CSS | Tailwind (via gem) | Sem pipeline Node separado |
+| Testes | Minitest, TDD | Já vem com o Rails, sem dependência nova |
+| Automação de tarefas | Makefiles | Em vez de comandos `rails`/`rake` diretos |
+| Containerização | Nenhuma (sem Docker) | Restrição explícita do projeto, dev e deploy |
+| Hospedagem | Servidor próprio da faculdade | Detalhes de SO/deploy ainda em definição |
+
+Justificativas completas de cada escolha (incluindo alternativas descartadas, como Supabase e Firebase) estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
+
+## Setup
+
+Ainda não aplicável — a aplicação Rails ainda não foi scaffoldada. Este README será atualizado com instruções de setup (via Makefile) assim que o código existir.
