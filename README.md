@@ -81,6 +81,12 @@ Notas sobre o modelo:
 
 Justificativas completas de cada escolha (incluindo alternativas descartadas, como Supabase e Firebase) estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
 
-## Setup
+## Como rodar
 
-Ainda não aplicável — a aplicação Rails ainda não foi scaffoldada. Este README será atualizado com instruções de setup (via Makefile) assim que o código existir.
+```
+make          # instala dependências
+make start    # sobe o servidor em http://localhost:3000
+make test     # roda a suíte de testes
+```
+
+Fase 1 usa dados mock em memória (sem banco) — o conteúdo cadastrado ou editado volta ao estado inicial sempre que o servidor reinicia.
