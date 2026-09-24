@@ -1,0 +1,26 @@
+<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+  <% unless @quadro.vigente? %>
+    <p class="mb-4 rounded-md border border-accent bg-accent-100 px-4 py-2 text-sm text-accent-900">
+      Você está vendo o quadro <strong><%= @quadro %></strong>, que não é o vigente.
+      <%= link_to "Ir para o vigente", root_path, class: "font-semibold underline" %>
+    </p>
+  <% end %>
+
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div class="flex items-baseline gap-3">
+      <h1 class="text-3xl font-bold tracking-wide text-primary">PROJETOS</h1>
+      <%= render "quadros/seletor" %>
+    </div>
+    <%= link_to "+ Novo projeto", new_quadro_projeto_path(@quadro),
+          class: "botao-primario w-full md:w-auto",
+          data: { turbo_frame: "painel", turbo_action: "advance" } %>
+  </div>
+
+  <%= render "quadros/ferramentas" %>
+
+  <%= turbo_frame_tag "tabela", data: { turbo_action: "advance" } do %>
+    <%= render "quadros/tabela" %>
+  <% end %>
+
+  <%= turbo_frame_tag "painel" do %><%= yield %><% end %>
+</div>

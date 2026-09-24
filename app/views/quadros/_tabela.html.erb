@@ -1,0 +1,25 @@
+<div class="mt-4">
+  <div class="hidden border-b-2 border-primary px-2 pb-2 text-sm font-semibold text-primary md:grid md:grid-cols-[2fr_1.2fr_1.2fr_9rem] md:gap-4">
+    <span><%= link_ordenacao "Nome do projeto", "nome", quadro: @quadro, filtros: @filtros %></span>
+    <span><%= link_ordenacao "Professor/cliente", "professor", quadro: @quadro, filtros: @filtros %></span>
+    <span><%= link_ordenacao "Dev(s)", "devs", quadro: @quadro, filtros: @filtros %></span>
+    <span><%= link_ordenacao "Status", "status", quadro: @quadro, filtros: @filtros %></span>
+  </div>
+
+  <div id="projetos-linhas" class="border-t border-primary-200 md:border-t-0">
+    <%= render partial: "projetos/linha", collection: @projetos, as: :projeto %>
+  </div>
+
+  <% if @projetos.empty? %>
+    <div id="vazio" class="mt-4 rounded-md border border-dashed border-primary-200 px-6 py-12 text-center">
+      <% if @filtros[:q].present? || @filtros[:status].present? %>
+        <p class="text-gray-700">Nenhum projeto encontrado.</p>
+        <%= link_to "Limpar filtros", quadro_path(@quadro), class: "mt-2 inline-block text-sm font-semibold text-primary underline", data: { turbo_frame: "_top" } %>
+      <% else %>
+        <p class="text-gray-700">Nenhum projeto neste semestre.</p>
+        <%= link_to "+ Novo projeto", new_quadro_projeto_path(@quadro), class: "botao-primario mt-4",
+              data: { turbo_frame: "painel", turbo_action: "advance" } %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

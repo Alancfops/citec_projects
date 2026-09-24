@@ -1,0 +1,25 @@
+<%= form_with url: quadro_path(@quadro), method: :get, class: "mt-6 space-y-3",
+      data: { controller: "envio-automatico", turbo_frame: "tabela", turbo_action: "advance" } do |f| %>
+  <%= f.label :q, "Buscar", class: "sr-only" %>
+  <%= f.search_field :q, value: @filtros[:q], placeholder: "Buscar projeto, dev, professor…", autocomplete: "off",
+        data: { action: "input->envio-automatico#comAtraso" },
+        class: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-2 focus:outline-primary md:max-w-md" %>
+
+  <fieldset class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+    <legend class="sr-only">Filtrar por status</legend>
+    <% opcoes = [["", "Todos", "todos", @contagens.values.sum]] +
+                Projeto::STATUS.map { |status| [status, Projeto.rotulo_status(status), status, @contagens[status]] } %>
+    <% opcoes.each do |valor, rotulo, chave, contagem| %>
+      <label class="shrink-0">
+        <%= radio_button_tag :status, valor, @filtros[:status].to_s == valor, class: "peer sr-only",
+              data: { action: "change->envio-automatico#agora" } %>
+        <span class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:border-primary-300 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+          <%= rotulo %> <span id="contador_<%= chave %>" class="font-semibold"><%= contagem %></span>
+        </span>
+      </label>
+    <% end %>
+  </fieldset>
+
+  <%= hidden_field_tag :sort, @filtros[:sort], id: nil %>
+  <%= hidden_field_tag :dir, @filtros[:dir], id: nil %>
+<% end %>

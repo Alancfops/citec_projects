@@ -1,0 +1,14 @@
+<%= link_to projeto_path(projeto), id: dom_id(projeto, :linha),
+      data: { turbo_frame: "painel", turbo_action: "advance" },
+      class: "grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-b border-primary-200 px-2 py-3 hover:bg-primary-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary md:grid-cols-[2fr_1.2fr_1.2fr_9rem] md:items-center md:gap-4" do %>
+  <span class="col-start-1 line-clamp-2 font-medium text-gray-900"><%= projeto.nome %></span>
+  <span class="col-start-1 row-start-2 text-sm text-gray-600 md:col-start-2 md:row-start-1 md:text-base md:text-gray-800">
+    <span class="md:hidden">Prof.: </span><%= valor_ou_traco(projeto.professor_cliente) %>
+  </span>
+  <span class="col-start-1 row-start-3 text-sm text-gray-600 md:col-start-3 md:row-start-1 md:text-base md:text-gray-800">
+    <span class="md:hidden">Dev: </span><%= valor_ou_traco(projeto.devs_texto) %>
+  </span>
+  <span class="col-start-2 row-span-3 row-start-1 self-start md:col-start-4 md:row-span-1 md:self-center">
+    <%= pilula_status(projeto) %>
+  </span>
+<% end %>
