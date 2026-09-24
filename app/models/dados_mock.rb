@@ -1,7 +1,9 @@
+require "monitor"
+
 # Store em memória usado enquanto não há banco (fase 1). Some ao reiniciar o servidor.
 # Na fase 2, Quadro e Projeto viram Active Record e este arquivo é removido.
 module DadosMock
-  TRAVA = Mutex.new
+  TRAVA = Monitor.new
 
   SEMENTE_QUADROS = [
     { id: 1, semestre: "2026.1" },
@@ -33,6 +35,8 @@ module DadosMock
 
     def salvar_quadro(quadro) = salvar(:quadros, quadro)
     def salvar_projeto(projeto) = salvar(:projetos, projeto)
+
+    def transacao(&) = TRAVA.synchronize(&)
 
     def resetar!
       TRAVA.synchronize do

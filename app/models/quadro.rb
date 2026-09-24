@@ -20,7 +20,7 @@ class Quadro
 
     def recentes_primeiro = all.sort_by(&:semestre).reverse
     def vigente = recentes_primeiro.first
-    def vigente! = vigente || create(semestre: semestre_para(Date.current))
+    def vigente! = DadosMock.transacao { vigente || create(semestre: semestre_para(Date.current)) }
     def semestre_para(data) = "#{data.year}.#{data.month <= 6 ? 1 : 2}"
     def proximo_semestre_sugerido = vigente&.proximo_semestre || semestre_para(Date.current)
 
@@ -30,10 +30,12 @@ class Quadro
   end
 
   def save
-    return false unless valid?
+    DadosMock.transacao do
+      return false unless valid?
 
-    DadosMock.salvar_quadro(self)
-    true
+      DadosMock.salvar_quadro(self)
+      true
+    end
   end
 
   def persisted? = id.present?

@@ -64,10 +64,13 @@ class Projeto
 
   def save
     CAMPOS_TEXTO.each { |campo| public_send(:"#{campo}=", public_send(campo).to_s.strip.presence) }
-    return false unless valid?
 
-    DadosMock.salvar_projeto(self)
-    true
+    DadosMock.transacao do
+      return false unless valid?
+
+      DadosMock.salvar_projeto(self)
+      true
+    end
   end
 
   def update(atributos)

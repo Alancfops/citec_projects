@@ -72,4 +72,11 @@ class QuadroTest < ActiveSupport::TestCase
     assert_equal Projeto::STATUS, contagens.keys
     assert_equal quadro_do_semestre("2026.2").projetos.size, contagens.values.sum
   end
+
+  test "create concorrente do mesmo semestre persiste só um" do
+    threads = Array.new(10) { Thread.new { Quadro.create(semestre: "2027.1") } }
+    threads.each(&:join)
+
+    assert_equal 1, Quadro.all.count { |quadro| quadro.semestre == "2027.1" }
+  end
 end
