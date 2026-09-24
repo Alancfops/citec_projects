@@ -1,0 +1,6 @@
+<% content_for :title, "Novo projeto" %>
+<%= render layout: "projetos/no_painel" do %>
+  <%= render layout: "projetos/painel", locals: { titulo: "Novo projeto", quadro: Quadro.find(@projeto.quadro_id) } do %>
+    <%= render "projetos/form", projeto: @projeto %>
+  <% end %>
+<% end %>
