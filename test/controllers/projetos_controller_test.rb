@@ -136,6 +136,14 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     assert_equal "nao_finalizado", Projeto.find(projeto.id).status
   end
 
+  test "status inválido no painel mostra o erro junto ao seletor" do
+    projeto = projeto_chamado("Sist. Gestor")
+    patch projeto_path(projeto), headers: FRAME, params: { projeto: { status: "invalido" } }
+    assert_response :unprocessable_content
+    assert_select "turbo-frame#painel", /não é válido/
+    assert_select "turbo-frame#painel select[name='projeto[status]']"
+  end
+
   test "não permite trocar o projeto de quadro" do
     projeto = projeto_chamado("Identifica foto")
     patch projeto_path(projeto), as: :turbo_stream,

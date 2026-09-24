@@ -34,7 +34,10 @@ class ProjetosController < ApplicationController
       responder_salvo
     else
       preparar_pagina(@projeto.quadro)
-      render :edit, status: :unprocessable_content
+      # Troca só de status vem do seletor no detalhe (sem os campos do formulário);
+      # reabrir :edit esconderia o erro, então mostra de novo o detalhe (show).
+      view = somente_status? ? :show : :edit
+      render view, status: :unprocessable_content
     end
   end
 
@@ -69,5 +72,9 @@ class ProjetosController < ApplicationController
   def projeto_params
     params.expect(projeto: %i[nome professor_cliente aluno_solicitante devs_texto
                               curso_setor_solicitante finalidade orientador status])
+  end
+
+  def somente_status?
+    projeto_params.except(:status).empty?
   end
 end

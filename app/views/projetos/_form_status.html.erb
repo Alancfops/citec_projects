@@ -1,6 +1,11 @@
+<% erros = projeto.errors[:status] %>
 <%= form_with model: projeto, url: projeto_path(projeto), data: { controller: "envio-automatico" } do |f| %>
   <%= f.label :status, "Status", class: "text-xs font-semibold uppercase tracking-wide text-primary-700" %>
   <%= f.select :status, Projeto::STATUS.map { |status| [Projeto.rotulo_status(status), status] }, {},
+        aria: { invalid: erros.any?, describedby: (erros.any? ? "status_ajuda" : nil) },
         data: { action: "change->envio-automatico#agora" },
-        class: "mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-2 focus:outline-primary" %>
+        class: "mt-1 block w-full rounded-md border bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-primary #{erros.any? ? 'border-red-600' : 'border-gray-300 focus:border-primary'}" %>
+  <% if erros.any? %>
+    <p id="status_ajuda" class="mt-1 text-sm text-red-700"><%= erros.to_sentence %></p>
+  <% end %>
 <% end %>
