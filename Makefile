@@ -1,9 +1,12 @@
-.PHONY: setup dev test lint
+.PHONY: install start test lint
+.DEFAULT_GOAL := install
 
-setup:
+# `make` instala as dependências
+install:
 	bundle install
 
-dev:
+# `make start` sobe o sistema (Rails + Tailwind em watch) em http://localhost:3000
+start:
 	bin/dev
 
 test:
