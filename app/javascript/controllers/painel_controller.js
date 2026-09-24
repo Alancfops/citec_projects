@@ -6,7 +6,14 @@ export default class extends Controller {
   static values = { urlFechar: String }
 
   connect() {
-    this.fecharTarget.focus({ preventScroll: true })
+    // Depois de um 422, leva o foco para o primeiro campo com erro (leitores de tela);
+    // sem erros, foca o botão de fechar como antes.
+    const primeiroInvalido = this.element.querySelector('[aria-invalid="true"]')
+    if (primeiroInvalido) {
+      primeiroInvalido.focus({ preventScroll: true })
+    } else {
+      this.fecharTarget.focus({ preventScroll: true })
+    }
   }
 
   fechar() {
