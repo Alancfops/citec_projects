@@ -15,7 +15,7 @@ class ProjetosController < ApplicationController
 
   def create
     quadro = Quadro.find(params[:quadro_id])
-    @projeto = Projeto.new(projeto_params.merge(quadro_id: quadro.id))
+    @projeto = Projeto.new(params_criacao.merge(quadro_id: quadro.id))
 
     if @projeto.save
       responder_salvo
@@ -58,6 +58,12 @@ class ProjetosController < ApplicationController
       format.turbo_stream
       format.html { redirect_to projeto_path(@projeto) }
     end
+  end
+
+  # Novos projetos sempre começam "Não iniciado" (RF08); status só muda depois, via update.
+  def params_criacao
+    params.expect(projeto: %i[nome professor_cliente aluno_solicitante devs_texto
+                              curso_setor_solicitante finalidade orientador])
   end
 
   def projeto_params

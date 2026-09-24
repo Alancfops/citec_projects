@@ -78,6 +78,15 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "criar ignora status enviado e começa como não iniciado" do
+    quadro = quadro_do_semestre("2026.2")
+    post quadro_projetos_path(quadro), as: :turbo_stream,
+      params: { projeto: { nome: "App Status", status: "concluido" } }
+    assert_response :success
+    novo = Projeto.all.find { |p| p.nome == "App Status" }
+    assert_equal "nao_iniciado", novo.status
+  end
+
   test "criar sem nome devolve 422 com erro no campo" do
     post quadro_projetos_path(quadro_do_semestre("2026.2")),
       headers: FRAME.merge("Accept" => "text/vnd.turbo-stream.html, text/html"),
