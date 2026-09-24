@@ -78,4 +78,29 @@ class QuadrosControllerTest < ActionDispatch::IntegrationTest
     get root_path, params: { q: "Badges" }
     assert_select "#projetos-linhas a span", text: "—"
   end
+
+  test "novo semestre cria o próximo quadro, que vira o vigente" do
+    post quadros_path, params: { semestre: "2027.1" }
+    assert_redirected_to root_path
+    follow_redirect!
+    assert_select "summary", /2027\.1/
+    assert_select "#vazio", /Nenhum projeto neste semestre/
+    assert quadro_do_semestre("2026.2").projetos.any?, "histórico preservado"
+    assert_select "[role=status]", /Quadro 2027\.1 criado/
+  end
+
+  test "duplo clique não cria semestre a mais" do
+    post quadros_path, params: { semestre: "2027.1" }
+    post quadros_path, params: { semestre: "2027.1" }
+    assert_redirected_to root_path
+    assert_equal "O próximo semestre é 2027.2. Atualize a página e tente de novo.", flash[:alert]
+    assert_equal %w[2027.1 2026.2 2026.1], Quadro.recentes_primeiro.map(&:semestre)
+    follow_redirect!
+    assert_select "[role=alert]", /O próximo semestre é 2027\.2/
+  end
+
+  test "semestre fora de sequência é recusado" do
+    post quadros_path, params: { semestre: "2030.1" }
+    assert_equal %w[2026.2 2026.1], Quadro.recentes_primeiro.map(&:semestre)
+  end
 end
