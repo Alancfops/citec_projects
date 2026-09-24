@@ -68,7 +68,17 @@ Esta seção usa os padrões recomendados. O usuário vai revisar no localhost.
 - Quadros antigos são **editáveis** como qualquer outro, porque os requisitos não pedem bloqueio. Um aviso discreto no topo informa quando o quadro aberto não é o vigente, junto com um link "Ir para o vigente".
 - **Primeiro uso:** se não existir nenhum quadro, o app cria automaticamente o quadro do semestre da data atual. De janeiro a junho é `.1`, de julho a dezembro é `.2`. Isso evita uma tela vazia sem saída.
 
-## Backend mínimo necessário para as telas
+## Fase 1: dados mockados (decisão de 2026-09-24)
+
+Por decisão do usuário, as telas são construídas **primeiro com dados em memória**, e o banco fica para depois. O motivo é que ainda não existe Postgres local nem conta no Neon.
+
+- **Sem Active Record:** o app é gerado com `rails new --skip-active-record`.
+- **`Quadro` e `Projeto` são ActiveModel** e guardam os dados num store em memória (`DadosMock`). A semente vem dos projetos reais da foto do quadro "PROJETOS 2026."
+- **A interface pública é a mesma que os models reais terão:** `Quadro.vigente!`, `Quadro#projetos`, `Projeto.filtrar(...)`, `#save`, `#update` e `#persisted?`. Controllers, views e testes de integração não precisam mudar quando o mock for trocado por Active Record e Postgres.
+- **Os dados se perdem ao reiniciar o servidor.** Isso é aceitável porque serve só para validar as telas.
+- **Fase 2 (backend):** adicionar Active Record com `pg`, migrations e o `database.yml`, e reimplementar `Quadro` e `Projeto` como models Active Record, conforme a seção abaixo.
+
+## Backend definitivo (fase 2)
 
 A parte de backend fica com o subagente `backend-dev`, usando TDD e Minitest.
 
