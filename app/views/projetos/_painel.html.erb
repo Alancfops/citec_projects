@@ -1,5 +1,5 @@
 <div class="fixed inset-0 z-40" data-controller="painel"
-     data-painel-url-fechar-value="<%= quadro_path(quadro) %>"
+     data-painel-url-fechar-value="<%= quadro_path(quadro, @filtros || {}) %>"
      data-action="keydown.esc@window->painel#fechar">
   <div class="absolute inset-0 bg-gray-900/30" data-action="click->painel#fechar" aria-hidden="true"></div>
   <aside role="dialog" aria-modal="true" aria-labelledby="painel-titulo"

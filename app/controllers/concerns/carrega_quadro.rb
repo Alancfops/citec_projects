@@ -7,9 +7,13 @@ module CarregaQuadro
 
   def carregar_quadro(quadro)
     @quadro = quadro
+    @filtros = filtros_atuais
     @quadros = Quadro.recentes_primeiro
-    @filtros = params.slice(*PARAMETROS_FILTRO).permit(*PARAMETROS_FILTRO).to_h.symbolize_keys
     @projetos = Projeto.filtrar(quadro.projetos, **@filtros)
     @contagens = quadro.contagens_por_status
+  end
+
+  def filtros_atuais
+    params.slice(*PARAMETROS_FILTRO).permit(*PARAMETROS_FILTRO).to_h.symbolize_keys
   end
 end

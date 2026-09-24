@@ -74,6 +74,12 @@ class QuadrosControllerTest < ActionDispatch::IntegrationTest
     assert_select "a#linha_projeto_#{projeto.id}[href='#{projeto_path(projeto)}'][data-turbo-frame=painel]"
   end
 
+  test "link da linha mantém busca, filtro e ordenação" do
+    get root_path, params: { q: "Identifica" }
+    projeto = projeto_chamado("Identifica foto")
+    assert_select "a#linha_projeto_#{projeto.id}[href*='q=Identifica']"
+  end
+
   test "dev vazio aparece como traço" do
     get root_path, params: { q: "Badges" }
     assert_select "#projetos-linhas a span", text: "—"

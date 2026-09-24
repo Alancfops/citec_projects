@@ -29,6 +29,19 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#painel h2", "AgilPlack"
   end
 
+  test "painel aberto via frame mantém filtros na URL de fechar" do
+    projeto = projeto_chamado("Identifica foto")
+    get projeto_path(projeto, q: "sist"), headers: FRAME
+    assert_response :success
+    assert_select "[data-painel-url-fechar-value*='q=sist']"
+  end
+
+  test "acesso direto ao projeto com filtro mostra o quadro filtrado atrás do painel" do
+    get projeto_path(projeto_chamado("Identifica foto"), status: "concluido")
+    assert_response :success
+    assert_select "#projetos-linhas a", text: /Sist\. Gestor/, count: 0
+  end
+
   test "projeto inexistente responde 404" do
     get projeto_path(id: 999)
     assert_response :not_found

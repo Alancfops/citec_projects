@@ -46,7 +46,11 @@ class ProjetosController < ApplicationController
 
   # Requisição do frame "painel" só precisa do painel; acesso direto pela URL precisa do quadro inteiro atrás.
   def preparar_pagina(quadro)
-    carregar_quadro(quadro) unless turbo_frame_request?
+    if turbo_frame_request?
+      @filtros = filtros_atuais
+    else
+      carregar_quadro(quadro)
+    end
   end
 
   def responder_salvo
