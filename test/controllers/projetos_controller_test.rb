@@ -66,16 +66,30 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     assert_equal "nao_iniciado", novo.status
     assert_equal quadro.id, novo.quadro_id
     assert_equal %w[Ana João], novo.devs_responsaveis
-    assert_turbo_stream action: "append", target: "projetos-linhas"
+    assert_turbo_stream action: "append", target: "projetos-linhas" do
+      assert_select "a", text: /App Novo/
+    end
     assert_turbo_stream action: "remove", target: "vazio"
     assert_turbo_stream action: "update", target: "contador_todos" do
       assert_select "template", (antes + 1).to_s
     end
-    assert_turbo_stream action: "update", target: "painel"
+    assert_turbo_stream action: "update", target: "painel" do
+      assert_select "h2", "App Novo"
+    end
   end
 
   test "criar sem nome devolve 422 com erro no campo" do
-    post quadro_projetos_path(quadro_do_semestre("2026.2")), headers: FRAME,
+    post quadro_projetos_path(quadro_do_semestre("2026.2")),
+      headers: FRAME.merge("Accept" => "text/vnd.turbo-stream.html, text/html"),
+      params: { projeto: { nome: "" } }
+    assert_response :unprocessable_content
+    assert_select "turbo-frame#painel", /não pode ficar em branco/
+  end
+
+  test "editar com nome em branco devolve 422 com erro no campo" do
+    projeto = projeto_chamado("Identifica foto")
+    patch projeto_path(projeto),
+      headers: FRAME.merge("Accept" => "text/vnd.turbo-stream.html, text/html"),
       params: { projeto: { nome: "" } }
     assert_response :unprocessable_content
     assert_select "turbo-frame#painel", /não pode ficar em branco/
