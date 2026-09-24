@@ -56,7 +56,7 @@ class Projeto
       end
 
       com_valor, vazios = projetos.partition { |projeto| !chave.call(projeto).nil? }
-      ordenados = com_valor.sort_by { |projeto| [chave.call(projeto), projeto.id] }
+      ordenados = com_valor.sort_by { |projeto| [ chave.call(projeto), projeto.id ] }
       ordenados.reverse! if direcao == "desc"
       ordenados + vazios.sort_by(&:id)
     end
@@ -89,6 +89,6 @@ class Projeto
 
   def corresponde?(termo)
     alvo = self.class.normalizar(termo)
-    [nome, professor_cliente, devs_texto].any? { |valor| self.class.normalizar(valor).include?(alvo) }
+    [ nome, professor_cliente, devs_texto ].any? { |valor| self.class.normalizar(valor).include?(alvo) }
   end
 end

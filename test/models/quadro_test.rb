@@ -7,7 +7,7 @@ class QuadroTest < ActiveSupport::TestCase
   end
 
   test "rejeita formatos inválidos" do
-    ["2027", "2027.3", "27.1", "2027-1", "", nil].each do |semestre|
+    [ "2027", "2027.3", "27.1", "2027-1", "", nil ].each do |semestre|
       assert_not Quadro.new(semestre: semestre).valid?, "deveria rejeitar #{semestre.inspect}"
     end
   end

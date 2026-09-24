@@ -8,7 +8,7 @@ module QuadrosHelper
     link_to quadro_path(quadro, filtros.merge(sort: coluna, dir: descendente ? "asc" : (ativa ? "desc" : "asc"))),
       class: "inline-flex items-center gap-1 hover:text-primary-700",
       aria: { sort: (ativa ? (descendente ? "descending" : "ascending") : nil) } do
-      safe_join([rotulo, tag.span(seta, class: ativa ? "text-primary" : "text-gray-400", aria: { hidden: true })])
+      safe_join([ rotulo, tag.span(seta, class: ativa ? "text-primary" : "text-gray-400", aria: { hidden: true }) ])
     end
   end
 end

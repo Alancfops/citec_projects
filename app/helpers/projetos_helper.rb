@@ -13,12 +13,12 @@ module ProjetosHelper
 
   def campos_detalhe(projeto)
     [
-      ["Curso/setor solicitante", projeto.curso_setor_solicitante],
-      ["Professor/cliente", projeto.professor_cliente],
-      ["Aluno solicitante", projeto.aluno_solicitante],
-      ["Dev(s) responsável(is)", projeto.devs_texto],
-      ["Finalidade", projeto.finalidade],
-      ["Orientador", projeto.orientador]
+      [ "Curso/setor solicitante", projeto.curso_setor_solicitante ],
+      [ "Professor/cliente", projeto.professor_cliente ],
+      [ "Aluno solicitante", projeto.aluno_solicitante ],
+      [ "Dev(s) responsável(is)", projeto.devs_texto ],
+      [ "Finalidade", projeto.finalidade ],
+      [ "Orientador", projeto.orientador ]
     ]
   end
 end

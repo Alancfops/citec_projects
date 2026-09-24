@@ -40,7 +40,7 @@ class ProjetoTest < ActiveSupport::TestCase
     assert projeto.update(status: "em_andamento", devs_texto: "Bia")
     salvo = Projeto.find(projeto.id)
     assert_equal "em_andamento", salvo.status
-    assert_equal ["Bia"], salvo.devs_responsaveis
+    assert_equal [ "Bia" ], salvo.devs_responsaveis
   end
 
   test "rotulo_status em português" do
