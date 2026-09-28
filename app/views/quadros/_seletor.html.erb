@@ -1,22 +1,22 @@
-<details class="relative">
-  <summary class="flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 text-2xl font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary">
-    <%= @quadro %> <span class="text-base text-primary" aria-hidden="true">▾</span>
+<details class="group relative">
+  <summary class="flex cursor-pointer list-none items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm font-semibold text-zinc-900 hover:border-primary-300 group-open:border-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+    <%= @quadro %> <%= image_tag "icones/seta-baixo.svg", alt: "", width: 14, height: 14 %>
     <span class="sr-only">Trocar semestre</span>
   </summary>
-  <div class="absolute left-0 z-30 mt-2 w-64 rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+  <div class="absolute left-0 z-30 mt-2 w-56 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
     <% @quadros.each_with_index do |quadro, indice| %>
+      <% atual = quadro == @quadro %>
       <%= link_to quadro_path(quadro),
-            class: "flex items-center justify-between px-4 py-2 text-sm hover:bg-primary-50 #{quadro == @quadro ? 'font-semibold text-primary' : 'text-gray-800'}",
-            aria: { current: (quadro == @quadro ? "page" : nil) } do %>
-        <span><%= quadro %><% if indice.zero? %> <span class="text-xs font-normal text-gray-500">vigente</span><% end %></span>
-        <% if quadro == @quadro %><span aria-hidden="true">✓</span><% end %>
+            class: "flex items-center justify-between border-b border-zinc-200 px-4 py-2.5 text-sm #{atual ? 'bg-primary-50 font-semibold text-primary' : 'text-zinc-600 hover:bg-zinc-50'}",
+            aria: { current: (atual ? "page" : nil) } do %>
+        <span><%= quadro %><% if indice.zero? %> <span class="text-xs font-normal text-zinc-500">vigente</span><% end %></span>
+        <% if atual %><%= image_tag "icones/check.svg", alt: "", width: 14, height: 14 %><% end %>
       <% end %>
     <% end %>
-    <div class="my-1 border-t border-gray-200"></div>
     <% proximo = Quadro.proximo_semestre_sugerido %>
     <%= button_to "+ Novo semestre (#{proximo})", quadros_path,
           params: { semestre: proximo },
           form: { data: { turbo_confirm: "Criar quadro #{proximo}? Os projetos de #{@quadros.first} continuam no histórico." } },
-          class: "block w-full px-4 py-2 text-left text-sm font-medium text-primary hover:bg-primary-50" %>
+          class: "block w-full cursor-pointer bg-gray-50 px-4 py-3 text-left text-[13px] font-semibold text-secondary-800 hover:bg-secondary-50" %>
   </div>
 </details>

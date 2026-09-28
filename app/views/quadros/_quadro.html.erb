@@ -1,20 +1,32 @@
-<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+<header class="border-b border-zinc-200 bg-white">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8 sm:py-4">
+    <div class="flex items-center gap-3 sm:gap-4">
+      <%= link_to root_path, class: "flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-primary" do %>
+        <%= image_tag "logo-cesmac-citec.png", alt: "", class: "h-10 w-auto" %>
+        <span class="text-lg font-extrabold text-primary">CITEC</span>
+      <% end %>
+      <span class="h-5 w-px bg-zinc-300" aria-hidden="true"></span>
+      <h1 class="text-lg font-bold text-zinc-900">Projetos</h1>
+      <%= render "quadros/seletor" %>
+    </div>
+
+    <div class="flex w-full items-center gap-3 sm:w-auto">
+      <%= link_to "+ Novo projeto", new_quadro_projeto_path(@quadro),
+            class: "botao-primario w-full sm:w-auto",
+            data: { turbo_frame: "painel", turbo_action: "advance" } %>
+    </div>
+  </div>
+</header>
+
+<%= render "layouts/flash" %>
+
+<main class="px-4 pb-10 sm:px-8">
   <% unless @quadro.vigente? %>
-    <p class="mb-4 rounded-md border border-accent bg-accent-100 px-4 py-2 text-sm text-accent-900">
+    <p class="mt-4 rounded-md border border-accent bg-accent-100 px-4 py-2 text-sm text-accent-900">
       Você está vendo o quadro <strong><%= @quadro %></strong>, que não é o vigente.
       <%= link_to "Ir para o vigente", root_path, class: "font-semibold underline" %>
     </p>
   <% end %>
-
-  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-    <div class="flex items-baseline gap-3">
-      <h1 class="text-3xl font-bold tracking-wide text-primary">PROJETOS</h1>
-      <%= render "quadros/seletor" %>
-    </div>
-    <%= link_to "+ Novo projeto", new_quadro_projeto_path(@quadro),
-          class: "botao-primario w-full md:w-auto",
-          data: { turbo_frame: "painel", turbo_action: "advance" } %>
-  </div>
 
   <%= render "quadros/ferramentas" %>
 
@@ -23,4 +35,4 @@
   <% end %>
 
   <%= turbo_frame_tag "painel" do %><%= yield %><% end %>
-</div>
+</main>

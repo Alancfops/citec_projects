@@ -7,26 +7,14 @@
     <%= csp_meta_tag %>
     <%= yield :head %>
     <link rel="icon" href="<%= image_path("logo-cesmac-citec.png") %>" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="min-h-screen bg-white text-gray-900 antialiased">
-    <header class="border-b-2 border-primary bg-white">
-      <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <%= link_to root_path, class: "flex items-center gap-3" do %>
-          <%= image_tag "logo-cesmac-citec.png", alt: "", class: "h-8 w-auto" %>
-          <span class="text-sm font-semibold tracking-wide text-primary">CESMAC · CITEC</span>
-        <% end %>
-      </div>
-    </header>
-
-    <% flash.each do |tipo, mensagem| %>
-      <div role="<%= tipo.to_s == "alert" ? "alert" : "status" %>" class="mx-auto mt-4 max-w-6xl px-4 sm:px-6 lg:px-8">
-        <p class="rounded-md px-4 py-2 text-sm <%= tipo.to_s == "alert" ? "bg-accent-100 text-accent-900" : "bg-primary-100 text-primary-700" %>"><%= mensagem %></p>
-      </div>
-    <% end %>
-
-    <main><%= yield %></main>
+  <body class="min-h-screen bg-zinc-50 font-sans text-zinc-900 antialiased">
+    <%= yield %>
   </body>
 </html>

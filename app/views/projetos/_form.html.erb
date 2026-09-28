@@ -1,34 +1,34 @@
 <%= form_with model: projeto, url: (projeto.persisted? ? projeto_path(projeto) : quadro_projetos_path(projeto.quadro_id)),
-      class: "space-y-4" do |f| %>
+      class: "flex flex-col gap-4" do |f| %>
   <% [
-       [:nome, "Nome do projeto", :nome, nil],
-       [:curso_setor_solicitante, "Curso/setor solicitante", :curso_setor_solicitante, nil],
-       [:professor_cliente, "Professor/cliente", :professor_cliente, nil],
+       [:nome, "Nome do projeto*", :nome, nil],
+       [:professor_cliente, "Professor / Cliente", :professor_cliente, nil],
        [:aluno_solicitante, "Aluno solicitante", :aluno_solicitante, nil],
-       [:devs_texto, "Dev(s) responsável(is)", :devs_responsaveis, "Separe os nomes por vírgula"],
+       [:devs_texto, "Dev(s)", :devs_responsaveis, "Separe os nomes por vírgula"],
+       [:curso_setor_solicitante, "Curso / Setor", :curso_setor_solicitante, nil],
        [:finalidade, "Finalidade", :finalidade, "Ex.: TCC, mestrado, uso interno"],
        [:orientador, "Orientador", :orientador, nil]
      ].each do |campo, rotulo, campo_erro, dica| %>
     <% erros = projeto.errors[campo_erro] %>
-    <div>
-      <%= f.label campo, rotulo, class: "block text-sm font-medium text-gray-800" %>
+    <div class="space-y-1.5">
+      <%= f.label campo, rotulo, class: "rotulo-campo #{'text-red-600' if erros.any?}" %>
       <%= f.text_field campo, required: campo == :nome,
             aria: { invalid: erros.any?, describedby: (erros.any? || dica ? "#{campo}_ajuda" : nil) },
-            class: "mt-1 block w-full rounded-md border px-3 py-2 text-sm focus:outline-2 focus:outline-primary #{erros.any? ? 'border-red-600' : 'border-gray-300 focus:border-primary'}" %>
+            class: "campo #{'campo-com-erro' if erros.any?}" %>
       <% if erros.any? %>
-        <p id="<%= campo %>_ajuda" class="mt-1 text-sm text-red-700"><%= erros.to_sentence %></p>
+        <p id="<%= campo %>_ajuda" class="text-xs font-medium text-red-600"><%= erros.to_sentence %></p>
       <% elsif dica %>
-        <p id="<%= campo %>_ajuda" class="mt-1 text-xs text-gray-500"><%= dica %></p>
+        <p id="<%= campo %>_ajuda" class="text-xs text-zinc-500"><%= dica %></p>
       <% end %>
     </div>
   <% end %>
 
-  <div class="flex justify-end gap-3 pt-2">
+  <div class="flex gap-3 pt-4">
+    <%= f.submit "Salvar", class: "botao-primario flex-1 cursor-pointer py-2.5" %>
     <% if projeto.persisted? %>
-      <%= link_to "Cancelar", projeto_path(projeto), class: "botao-secundario" %>
+      <%= link_to "Cancelar", projeto_path(projeto), class: "botao-texto" %>
     <% else %>
-      <button type="button" class="botao-secundario" data-action="painel#fechar">Cancelar</button>
+      <button type="button" class="botao-texto cursor-pointer" data-action="painel#fechar">Cancelar</button>
     <% end %>
-    <%= f.submit "Salvar", class: "botao-primario cursor-pointer" %>
   </div>
 <% end %>
