@@ -10,7 +10,7 @@ class QuadrosControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "raiz cria o quadro do semestre atual quando não existe nenhum" do
-    DadosMock.limpar!
+    apagar_tudo!
     travel_to Date.new(2026, 9, 24) do
       get root_path
     end

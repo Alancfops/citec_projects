@@ -61,4 +61,7 @@ Rails.application.configure do
   #
   # Skip DNS rebinding protection for the default health check endpoint.
   # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+
+  # Não reescrever db/schema.rb ao migrar em produção.
+  config.active_record.dump_schema_after_migration = false
 end

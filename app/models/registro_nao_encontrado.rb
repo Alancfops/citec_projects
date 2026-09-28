@@ -1,1 +1,0 @@
-class RegistroNaoEncontrado < StandardError; end

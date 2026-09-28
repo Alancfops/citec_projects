@@ -39,4 +39,12 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # O schema do banco de teste (branch "test" no Neon) é carregado pelo `make test`
+  # (db:schema:load). Sem isso, o Rails rodaria db:test:prepare, que dropa e recria o banco.
+  config.active_record.maintain_test_schema = false
+
+  # A verificação extra de FKs após carregar fixtures altera pg_constraint (exige superusuário,
+  # que o Neon não dá). As FKs já são checadas no commit da carga (ver test/test_helper.rb).
+  config.active_record.verify_foreign_keys_for_fixtures = false
 end

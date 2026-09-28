@@ -1,8 +1,4 @@
-# Fase 1: model em memória (ActiveModel). Na fase 2 vira ApplicationRecord com a mesma interface.
-class Projeto
-  include ActiveModel::Model
-  include ActiveModel::Attributes
-
+class Projeto < ApplicationRecord
   STATUS = %w[nao_iniciado em_andamento concluido nao_finalizado].freeze
   ROTULOS_STATUS = {
     "nao_iniciado" => "Não iniciado",
@@ -14,11 +10,9 @@ class Projeto
   COLUNAS_ORDENAVEIS = %w[nome professor devs status].freeze
   ATRIBUTO_POR_COLUNA = { "nome" => :nome, "professor" => :professor_cliente, "devs" => :devs_texto }.freeze
 
-  attribute :id, :integer
-  attribute :quadro_id, :integer
-  CAMPOS_TEXTO.each { |campo| attribute campo, :string }
-  attribute :devs_responsaveis, default: -> { [] }
-  attribute :status, :string, default: "nao_iniciado"
+  belongs_to :quadro
+
+  normalizes(*CAMPOS_TEXTO, with: ->(texto) { texto.strip.presence })
 
   validates :nome, presence: { message: "não pode ficar em branco" }
   validates :status, inclusion: { in: STATUS, message: "não é válido" }
@@ -26,20 +20,15 @@ class Projeto
   STATUS.each { |valor| define_method(:"#{valor}?") { status == valor } }
 
   class << self
-    def all = DadosMock.projetos
-
-    def find(id)
-      all.find { |projeto| projeto.id == id.to_i } || raise(RegistroNaoEncontrado, "Projeto #{id} não encontrado")
-    end
-
     def rotulo_status(status) = ROTULOS_STATUS.fetch(status.to_s, status.to_s)
 
     def normalizar(texto)
       texto.to_s.unicode_normalize(:nfd).gsub(/\p{Mn}/, "").downcase.strip
     end
 
+    # Filtra e ordena em Ruby: a busca ignora acentos e um quadro tem poucas dezenas de projetos.
     def filtrar(projetos, q: nil, status: nil, sort: nil, dir: nil)
-      resultado = projetos
+      resultado = projetos.to_a
       resultado = resultado.select { |projeto| projeto.status == status } if STATUS.include?(status)
       resultado = resultado.select { |projeto| projeto.corresponde?(q) } if q.present?
       ordenar(resultado, sort, dir)
@@ -62,24 +51,6 @@ class Projeto
     end
   end
 
-  def save
-    CAMPOS_TEXTO.each { |campo| public_send(:"#{campo}=", public_send(campo).to_s.strip.presence) }
-
-    DadosMock.transacao do
-      return false unless valid?
-
-      DadosMock.salvar_projeto(self)
-      true
-    end
-  end
-
-  def update(atributos)
-    assign_attributes(atributos)
-    save
-  end
-
-  def persisted? = id.present?
-  def quadro = Quadro.find(quadro_id)
   def rotulo_status = self.class.rotulo_status(status)
   def devs_texto = devs_responsaveis.join(", ")
 

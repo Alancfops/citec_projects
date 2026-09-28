@@ -29,7 +29,7 @@ class QuadroTest < ActiveSupport::TestCase
   end
 
   test "vigente! cria o quadro do semestre da data atual quando não há nenhum" do
-    DadosMock.limpar!
+    apagar_tudo!
     travel_to Date.new(2026, 9, 24) do
       quadro = Quadro.vigente!
       assert quadro.persisted?
@@ -57,8 +57,14 @@ class QuadroTest < ActiveSupport::TestCase
     assert_equal quadro, Quadro.find(quadro.id)
   end
 
-  test "find levanta RegistroNaoEncontrado para id inexistente" do
-    assert_raises(RegistroNaoEncontrado) { Quadro.find(999) }
+  test "é um model Active Record persistido no Postgres" do
+    assert_operator Quadro, :<, ApplicationRecord
+    quadro = Quadro.create(semestre: "2027.1")
+    assert_equal "2027.1", Quadro.uncached { Quadro.find(quadro.id).semestre }
+  end
+
+  test "find levanta RecordNotFound para id inexistente" do
+    assert_raises(ActiveRecord::RecordNotFound) { Quadro.find(999) }
   end
 
   test "projetos traz só os projetos do quadro" do
@@ -73,10 +79,31 @@ class QuadroTest < ActiveSupport::TestCase
     assert_equal quadro_do_semestre("2026.2").projetos.size, contagens.values.sum
   end
 
-  test "create concorrente do mesmo semestre persiste só um" do
-    threads = Array.new(10) { Thread.new { Quadro.create(semestre: "2027.1") } }
-    threads.each(&:join)
+  test "banco garante semestre único mesmo sem passar pela validação" do
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      Quadro.insert!({ semestre: "2026.2" })
+    end
+  end
 
-    assert_equal 1, Quadro.all.count { |quadro| quadro.semestre == "2027.1" }
+  test "corrida no semestre único (validação passa, índice recusa) vira erro de validação" do
+    quadro = Quadro.new(semestre: "2026.2")
+    assert_not quadro.save(validate: false)
+    assert_includes quadro.errors[:semestre], "já existe"
+    assert_equal 1, Quadro.where(semestre: "2026.2").count
+  end
+
+  test "banco recusa semestre fora do formato" do
+    assert_raises(ActiveRecord::StatementInvalid) { Quadro.insert!({ semestre: "2026.3" }) }
+  end
+
+  test "vigente! devolve o existente quando o semestre atual já foi criado" do
+    travel_to Date.new(2026, 9, 24) do
+      assert_equal quadro_do_semestre("2026.2"), Quadro.vigente!
+    end
+    assert_equal 2, Quadro.count
+  end
+
+  test "quadro com projetos não pode ser apagado (histórico permanente)" do
+    assert_raises(ActiveRecord::InvalidForeignKey) { Quadro.where(semestre: "2026.1").delete_all }
   end
 end

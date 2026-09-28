@@ -15,7 +15,34 @@ class ProjetoTest < ActiveSupport::TestCase
     assert_equal "nao_iniciado", Projeto.find(projeto.id).status
   end
 
-  test "status inválido não salva e não altera o store" do
+  test "é um model Active Record que pertence a um quadro" do
+    assert_operator Projeto, :<, ApplicationRecord
+    assert_equal @quadro, projeto_chamado("Identifica foto").quadro
+  end
+
+  test "projeto sem quadro é inválido" do
+    assert_not Projeto.new(nome: "Solto").valid?
+  end
+
+  test "find levanta RecordNotFound para id inexistente" do
+    assert_raises(ActiveRecord::RecordNotFound) { Projeto.find(999) }
+  end
+
+  test "devs_responsaveis persiste como lista no banco" do
+    projeto = @quadro.projetos.create!(nome: "Lista", devs_texto: "Ana, João")
+    assert_equal %w[Ana João], Projeto.uncached { Projeto.find(projeto.id).devs_responsaveis }
+  end
+
+  test "banco exige nome e status válido mesmo sem passar pela validação" do
+    assert_raises(ActiveRecord::NotNullViolation) { Projeto.insert!({ quadro_id: @quadro.id, nome: nil }) }
+    assert_raises(ActiveRecord::StatementInvalid) { Projeto.insert!({ quadro_id: @quadro.id, nome: "X", status: "invalido" }) }
+  end
+
+  test "banco exige quadro existente" do
+    assert_raises(ActiveRecord::InvalidForeignKey) { Projeto.insert!({ quadro_id: 999, nome: "Órfão" }) }
+  end
+
+  test "status inválido não salva e não altera o banco" do
     projeto = projeto_chamado("Identifica foto")
     assert_not projeto.update(status: "invalido")
     assert_equal "concluido", Projeto.find(projeto.id).status
