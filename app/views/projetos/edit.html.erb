@@ -1,0 +1,6 @@
+<% content_for :title, "Editar #{@projeto.nome}" %>
+<%= render layout: "projetos/no_painel" do %>
+  <%= render layout: "projetos/painel", locals: { titulo: "Editar projeto", quadro: @projeto.quadro } do %>
+    <%= render "projetos/form", projeto: @projeto %>
+  <% end %>
+<% end %>

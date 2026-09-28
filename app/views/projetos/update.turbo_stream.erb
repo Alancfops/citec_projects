@@ -1,0 +1,3 @@
+<%= turbo_stream.replace dom_id(@projeto, :linha), partial: "projetos/linha", locals: { projeto: @projeto } %>
+<%= render "projetos/contadores", quadro: @projeto.quadro %>
+<%= turbo_stream.update "painel", partial: "projetos/detalhe", locals: { projeto: @projeto } %>

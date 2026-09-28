@@ -1,0 +1,42 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_09_28_120100) do
+  # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_catalog.plpgsql"
+
+  create_table "projetos", force: :cascade do |t|
+    t.bigint "quadro_id", null: false
+    t.string "nome", null: false
+    t.string "professor_cliente"
+    t.string "aluno_solicitante"
+    t.string "curso_setor_solicitante"
+    t.string "finalidade"
+    t.string "orientador"
+    t.string "devs_responsaveis", default: [], null: false, array: true
+    t.string "status", default: "nao_iniciado", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["quadro_id"], name: "index_projetos_on_quadro_id"
+    t.check_constraint "status::text = ANY (ARRAY['nao_iniciado'::character varying::text, 'em_andamento'::character varying::text, 'concluido'::character varying::text, 'nao_finalizado'::character varying::text])", name: "projetos_status_valido"
+  end
+
+  create_table "quadros", force: :cascade do |t|
+    t.string "semestre", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["semestre"], name: "index_quadros_on_semestre", unique: true
+    t.check_constraint "semestre::text ~ '^[0-9]{4}\\.[12]$'::text", name: "quadros_semestre_formato"
+  end
+
+  add_foreign_key "projetos", "quadros", deferrable: :immediate
+end

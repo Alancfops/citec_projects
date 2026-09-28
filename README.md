@@ -2,7 +2,7 @@
 
 Aplicação web interna para o setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**, que substitui o quadro físico (whiteboard) usado hoje para acompanhar os projetos de software desenvolvidos a cada semestre pelos alunos do curso de Sistemas de Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
 
-> Status: em fase de levantamento de requisitos / planejamento. Nenhum código da aplicação foi escrito ainda — este repositório por enquanto contém a documentação de escopo (`docs/`) e a configuração de skills/agentes usada durante o desenvolvimento assistido (`.claude/`).
+> Status: MVP em desenvolvimento. Rails 8.1 com Hotwire/Tailwind; quadro, painel de detalhe e cadastro/edição de projetos já funcionam, persistidos em PostgreSQL no Neon (região São Paulo). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
 
 ## O problema
 
@@ -81,6 +81,16 @@ Notas sobre o modelo:
 
 Justificativas completas de cada escolha (incluindo alternativas descartadas, como Supabase e Firebase) estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
 
-## Setup
+## Como rodar
 
-Ainda não aplicável — a aplicação Rails ainda não foi scaffoldada. Este README será atualizado com instruções de setup (via Makefile) assim que o código existir.
+Pré-requisitos: Ruby 3.3.6 (via asdf), `libpq-dev`, e os arquivos `.env` (branch `dev` do Neon) e `.env.test` (branch `test`) com `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direta) e `NEON_BRANCH` — nunca commitados.
+
+```
+make           # instala dependências
+make db-setup  # aplica as migrações e carrega os dados de exemplo no branch dev (pode repetir)
+make start     # sobe o servidor em http://localhost:3000
+make migrate   # aplica migrações novas
+make test      # recarrega o schema no branch test e roda a suíte
+```
+
+A aplicação usa a URL pooled; tarefas `db:*` (migrações, schema, seeds) usam a URL direta automaticamente.

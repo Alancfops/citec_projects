@@ -75,7 +75,16 @@ theme: {
 
 `primary`, `secondary`, and `accent` (`600`/`DEFAULT`) are the exact official colors; the other stops are a generated tint/shade scale for hover states, subtle backgrounds, and borders. `white` is Tailwind's built-in `#FFFFFF`, used as-is — no custom token needed. Use the semantic names in views (`bg-primary text-white`, `bg-secondary-100 text-secondary-800`, `bg-accent-100 text-accent-800` for a status pill — see the contrast table above for why `-800` and not `-700`) — not raw `blue-600`/`yellow-400` from Tailwind's default palette, which won't match the brand.
 
-Status colors (Não iniciado / Em andamento / Concluído / Não finalizado) should be expressed as shades within this same palette (e.g. gray for not-started, `secondary` for in-progress, `primary` or a stronger accent for done) rather than introducing an unrelated traffic-light palette — check with the user before adding a color family outside this system.
+**Status colors are the one approved exception to the locked palette** (user-confirmed 2026-09-28): they work as indicator lights (traffic-light style), not brand colors, so they follow the Figma base screens (`docs/figma/`). Pill pattern `bg-*-50 border-*-{100|200} text-*-{600|700|800}`, defined once in `ProjetosHelper::CLASSES_STATUS`:
+
+| Status | Classes | Text contrast |
+|---|---|---|
+| Não iniciado | `bg-zinc-100 border-zinc-200 text-zinc-600` | 7.03:1 |
+| Em andamento | `bg-secondary-50 border-secondary-200 text-secondary-800` | 6.88:1 |
+| Concluído | `bg-green-50 border-green-200 text-green-700` | 4.79:1 |
+| Não finalizado | `bg-orange-50 border-orange-100 text-orange-700` | 4.88:1 |
+
+Green/orange stay reserved for status (and red for errors) — don't spread them to buttons, links or headers. Neutral grays in the Figma are Tailwind `zinc`.
 
 ## Mobile-first responsiveness
 

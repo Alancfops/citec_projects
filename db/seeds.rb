@@ -1,0 +1,34 @@
+# Dados de exemplo para o quadro não abrir vazio em desenvolvimento (os mesmos das fixtures de teste).
+# Idempotente: rodar de novo não duplica. Nunca roda em produção.
+return if Rails.env.production?
+
+projetos_exemplo = {
+  "2026.1" => [
+    { nome: "AgilPlack", curso_setor_solicitante: "MPPS", finalidade: "Mestrado", status: "concluido", devs_responsaveis: [ "Lucas Pereira" ] },
+    { nome: "Prof. I.A.", curso_setor_solicitante: "Interno", finalidade: "Uso interno", status: "concluido" },
+    { nome: "Dea+", status: "nao_finalizado" },
+    { nome: "Nosso Lar", curso_setor_solicitante: "Externo", status: "concluido", devs_responsaveis: [ "Marina Costa" ] }
+  ],
+  "2026.2" => [
+    { nome: "Badges p/ alunos Odont.", professor_cliente: "Henrique", curso_setor_solicitante: "Odontologia", finalidade: "TCC" },
+    { nome: "Desenv. de um pacote p/ visualização da distribuição anatômica de lesões por acidente em R", professor_cliente: "Marcelo Reis", curso_setor_solicitante: "Odontologia", finalidade: "Pós-graduação", orientador: "Marcelo Reis", status: "em_andamento", devs_responsaveis: [ "Ana Souza" ] },
+    { nome: "S/N", professor_cliente: "Audenir", curso_setor_solicitante: "Medicina" },
+    { nome: "Inclusão digital e o apoio à tomada de decisão p/ microempreendedores de Maceió (Plat. Web + I.A.)", professor_cliente: "Tacy", aluno_solicitante: "Carlos Silva", curso_setor_solicitante: "Sistemas de Informação", finalidade: "TCC", orientador: "Tacy", status: "em_andamento", devs_responsaveis: [ "João Lima", "Rafa Torres" ] },
+    { nome: "Mapeamento inteligente de criminalidade em Maceió", professor_cliente: "Wagner", curso_setor_solicitante: "Sistemas de Informação", finalidade: "TCC" },
+    { nome: "Conectanutri: comunicação e nutrição em ambientes digitais baseados em evidência", professor_cliente: "Amanda Maria", curso_setor_solicitante: "Nutrição", finalidade: "TCC", status: "em_andamento", devs_responsaveis: [ "Carla Mendes" ] },
+    { nome: "Frontend acessível p/ mulheres: formação técnica com WCAG", professor_cliente: "Tacy", curso_setor_solicitante: "Sistemas de Informação", finalidade: "TCC", status: "concluido", devs_responsaveis: [ "Rafa Torres" ] },
+    { nome: "Cosmoquinho – educação e saúde p/ todos", professor_cliente: "Ana Carolina", curso_setor_solicitante: "Medicina" },
+    { nome: "Biomedcells 2.0", professor_cliente: "Interno", curso_setor_solicitante: "Biomedicina", finalidade: "Uso interno", status: "em_andamento", devs_responsaveis: [ "Pedro Alves" ] },
+    { nome: "Sist. Gestor", professor_cliente: "ProAG", curso_setor_solicitante: "ProAG", finalidade: "Uso interno", status: "nao_finalizado" },
+    { nome: "Identifica foto", professor_cliente: "Marketing", curso_setor_solicitante: "Marketing", finalidade: "Uso interno", status: "concluido", devs_responsaveis: [ "Bia Rocha" ] },
+    { nome: "Software p/ avaliação funcional do idoso: Sênior Teste Funcional", professor_cliente: "Erika", curso_setor_solicitante: "Fisioterapia", finalidade: "TCC" }
+  ]
+}.freeze
+
+ActiveRecord::Base.transaction do
+  projetos_exemplo.each do |semestre, projetos|
+    quadro = Quadro.find_or_create_by!(semestre: semestre)
+    existentes = quadro.projetos.pluck(:nome)
+    projetos.reject { |atributos| existentes.include?(atributos[:nome]) }.each { |atributos| quadro.projetos.create!(atributos) }
+  end
+end

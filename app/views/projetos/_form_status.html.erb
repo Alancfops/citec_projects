@@ -1,0 +1,15 @@
+<% erros = projeto.errors[:status] %>
+<%= form_with model: projeto, url: projeto_path(projeto), class: "space-y-1.5", data: { controller: "envio-automatico" } do |f| %>
+  <%= f.label :status, "Status do projeto", class: "block text-[11px] font-semibold text-zinc-600 uppercase" %>
+  <div class="relative">
+    <span class="pointer-events-none absolute top-1/2 left-3 size-2 -translate-y-1/2 rounded-full bg-current <%= classes_status(projeto.status).split.grep(/\Atext-/).join(" ") %>" aria-hidden="true"></span>
+    <%= f.select :status, Projeto::STATUS.map { |status| [Projeto.rotulo_status(status), status] }, {},
+          aria: { invalid: erros.any?, describedby: (erros.any? ? "status_ajuda" : nil) },
+          data: { action: "change->envio-automatico#agora" },
+          class: "block w-full cursor-pointer appearance-none rounded-md border py-2 pr-9 pl-7 text-sm font-semibold focus:outline-2 focus:outline-primary #{erros.any? ? 'border-red-600 bg-red-50 text-zinc-900' : classes_status(projeto.status)}" %>
+    <%= image_tag "icones/seletor.svg", alt: "", width: 14, height: 14, class: "pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" %>
+  </div>
+  <% if erros.any? %>
+    <p id="status_ajuda" class="text-xs font-medium text-red-600"><%= erros.to_sentence %></p>
+  <% end %>
+<% end %>

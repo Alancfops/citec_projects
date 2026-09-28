@@ -22,7 +22,7 @@
 - A tabela tem as colunas **Nome do projeto · Professor/cliente · Dev(s) · Status**. Não há sigla de curso nem coluna de aluno.
 - **Rótulos de status:** "Não iniciado", "Em andamento", "Concluído", "Não finalizado". Novo projeto começa com `nao_iniciado`.
 - A interface pública dos models mock é: `Quadro.find/vigente/vigente!/recentes_primeiro/proximo_semestre_sugerido/create`, `Quadro#projetos/contagens_por_status/proximo_semestre/vigente?`, `Projeto.find/filtrar`, `Projeto#save/update/quadro/devs_texto/rotulo_status/persisted?`. Controllers e views usam **só** essa interface.
-- As tarefas rodam pelo Makefile: `make test`, `make dev`.
+- As tarefas rodam pelo Makefile: `make` (instala dependências), `make start` (sobe o sistema), `make test`.
 - As mensagens de commit são em português e terminam com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
@@ -1206,7 +1206,7 @@ Rode `make test`. O esperado é que todos os testes passem.
 
 - [ ] **Step 9: Conferir no navegador**
 
-Rode `make dev` e abra `http://localhost:3000`. Confira:
+Rode `make start` e abra `http://localhost:3000`. Confira:
 
 1. A tabela lembra a planilha do quadro físico.
 2. A busca filtra enquanto você digita, sem perder o foco.
@@ -1819,7 +1819,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - [ ] **Step 1:** Rode `make test` e `make lint`. O esperado é tudo verde. Corrija o que o RuboCop apontar e faça um commit separado.
 - [ ] **Step 2:** Rode `code-review:code-review` no diff desde `3c90a4e`, conforme as skills do projeto, e aplique as correções confirmadas.
 - [ ] **Step 3:** Faça o checklist de navegador das Tasks 4, 6 e 7 de uma vez, no desktop e em ~375px.
-- [ ] **Step 4:** Entregue ao usuário com o comando para ver o app (`make dev` → http://localhost:3000). Lembre que os dados são mock e somem ao reiniciar.
+- [ ] **Step 4:** Entregue ao usuário com o comando para ver o app (`make start` → http://localhost:3000). Lembre que os dados são mock e somem ao reiniciar.
 
 ## Limitações conhecidas (aceitas nesta fase)
 

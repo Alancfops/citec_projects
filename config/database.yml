@@ -1,0 +1,19 @@
+# PostgreSQL no Neon. As URLs vêm do ambiente (.env em dev, .env.test em test — via dotenv-rails;
+# em produção, variáveis do servidor). Nunca commitar credenciais.
+#
+# DATABASE_URL          -> conexão pooled (PgBouncer), usada pela aplicação.
+# DATABASE_URL_UNPOOLED -> conexão direta, usada pelas tarefas db:* (ver lib/tasks/conexao_direta.rake).
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
+  url: <%= ENV["DATABASE_URL"] %>
+
+development:
+  <<: *default
+
+test:
+  <<: *default
+
+production:
+  <<: *default

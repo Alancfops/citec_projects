@@ -14,3 +14,4 @@ Gerenciador de Projetos — CITEC (setor de Inovação/Tecnologia da CESMAC). Ra
 ## Ambiente
 - `pip install` falha globalmente nesta máquina (PEP 668, ambiente gerenciado externamente) — usar venv para ferramentas Python pontuais (ex: análise de imagem/cor).
 - Sem ImageMagick/PIL pré-instalado — instalar Pillow numa venv se precisar analisar imagem de novo.
+- Ruby 3.3.6 (fixado em `.tool-versions`/`.ruby-version` via asdf) — 3.3.0 quebra o actionview do Rails 8.1.
