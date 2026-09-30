@@ -29,9 +29,10 @@ semestre.
 - Cadastrar novo projeto (sem limite de quantidade por semestre).
 - Clicar em um projeto específico para ver/editar seus dados.
 - Acompanhar o projeto por **etapas**: Requisitos → Design → Desenvolvimento →
-  Validação → Publicação (fixas para todo projeto). Cada etapa aparece como um card
-  no painel do projeto, com o próprio estado (Pendente, Em andamento, Em revisão,
-  Concluída) e a data da última alteração.
+  Validação → Publicação (fixas para todo projeto), cada uma com o próprio estado
+  (Pendente, Em andamento, Em revisão, Concluída) e a data da última alteração. O
+  painel lateral mostra um resumo com barra de progresso e troca rápida; o botão
+  "Abrir projeto" leva à página do projeto, com a linha do tempo das etapas.
 - O status geral do projeto é **calculado pelas etapas** (todas pendentes = Não
   iniciado; todas concluídas = Concluído; senão Em andamento). "Não finalizado" é
   marcado à mão e trava o cálculo até o projeto ser retomado.

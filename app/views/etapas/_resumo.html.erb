@@ -26,7 +26,7 @@
                   id: dom_id(etapa, :estado_resumo),
                   aria: { invalid: erros.any?, describedby: (erros.any? ? dom_id(etapa, :erro_resumo) : nil) },
                   data: { action: "change->envio-automatico#agora" },
-                  class: "cursor-pointer appearance-none rounded-md border py-1 pr-7 pl-2 text-xs font-semibold focus:outline-2 focus:outline-primary #{erros.any? ? 'border-red-600 bg-red-50 text-zinc-900' : classes_estado(etapa.estado)}" %>
+                  class: "w-32 cursor-pointer appearance-none rounded-md border py-1 pr-7 pl-2 text-xs font-semibold focus:outline-2 focus:outline-primary #{erros.any? ? 'border-red-600 bg-red-50 text-zinc-900' : classes_estado(etapa.estado)}" %>
             <%= image_tag "icones/seletor.svg", alt: "", width: 10, height: 10, class: "pointer-events-none absolute top-1/2 right-2 -translate-y-1/2" %>
           </div>
         <% end %>

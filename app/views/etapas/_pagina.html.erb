@@ -9,7 +9,7 @@
 
   <%= render "etapas/trilha", projeto: projeto %>
 
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="divide-y divide-zinc-100 md:border-t md:border-zinc-100 md:pt-4">
     <% projeto.etapas.each.with_index(1) do |etapa, numero| %>
       <%= render "etapas/cartao", projeto: projeto, numero: numero,
             etapa: (etapa_com_erro&.id == etapa.id ? etapa_com_erro : etapa) %>

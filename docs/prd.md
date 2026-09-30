@@ -140,9 +140,12 @@ semestre. Semestres não têm campos além do identificador no MVP.
   com filtro opcional de status.
 - **RF11**: A tabela do quadro e a busca geral devem ser paginadas (50 por
   página), mantendo busca, filtro e ordenação ao trocar de página.
-- **RF12**: Cada projeto deve ter as 5 etapas fixas (seção 6.4), exibidas como
-  cards no painel de detalhe; o usuário altera o estado de cada etapa ali, e o
-  status geral, a linha do quadro e os contadores se atualizam sem recarregar.
+- **RF12**: Cada projeto deve ter as 5 etapas fixas (seção 6.4). O painel
+  lateral (clique no quadro) mostra um resumo — barra de progresso e lista com
+  troca rápida de estado — e o botão "Abrir projeto"; a página do projeto
+  (acesso direto a `/projetos/:id`) mostra a linha do tempo e cada etapa com os
+  4 estados como botões. O status geral, a linha do quadro e os contadores se
+  atualizam sem recarregar.
 
 ## 8. Requisitos não funcionais
 

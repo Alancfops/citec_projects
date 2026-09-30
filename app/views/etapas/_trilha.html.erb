@@ -1,6 +1,7 @@
-<%# Linha do tempo: vertical no celular, horizontal a partir de md. O traço que chega numa etapa
-    fica verde quando a anterior está concluída. %>
-<ol aria-label="Linha do tempo das etapas" class="flex flex-col gap-4 md:flex-row md:gap-0">
+<%# Linha do tempo horizontal (md+). No celular fica escondida: a lista de etapas logo abaixo já
+    mostra marcador, nome e estado em ordem. O traço que chega numa etapa fica verde quando a
+    anterior está concluída. %>
+<ol aria-label="Linha do tempo das etapas" class="hidden md:flex md:flex-row">
   <% anterior = nil %>
   <% projeto.etapas.each.with_index(1) do |etapa, numero| %>
     <li class="relative flex items-center gap-3 md:flex-1 md:flex-col md:gap-2 md:text-center">
