@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_28_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_28_130400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "unaccent"
 
   create_table "projetos", force: :cascade do |t|
     t.bigint "quadro_id", null: false
@@ -26,7 +27,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_28_120100) do
     t.string "status", default: "nao_iniciado", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "finalidade_outro"
     t.index ["quadro_id"], name: "index_projetos_on_quadro_id"
+    t.check_constraint "finalidade IS NULL OR (finalidade::text = ANY (ARRAY['tcc'::character varying, 'mestrado'::character varying, 'pos_graduacao'::character varying, 'uso_interno'::character varying, 'outro'::character varying]::text[]))", name: "projetos_finalidade_valida"
     t.check_constraint "status::text = ANY (ARRAY['nao_iniciado'::character varying::text, 'em_andamento'::character varying::text, 'concluido'::character varying::text, 'nao_finalizado'::character varying::text])", name: "projetos_status_valido"
   end
 

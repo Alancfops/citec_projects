@@ -6,9 +6,32 @@ class Projeto < ApplicationRecord
     "concluido" => "Concluído",
     "nao_finalizado" => "Não finalizado"
   }.freeze
-  CAMPOS_TEXTO = %i[nome professor_cliente aluno_solicitante curso_setor_solicitante finalidade orientador].freeze
-  COLUNAS_ORDENAVEIS = %w[nome professor devs status].freeze
-  ATRIBUTO_POR_COLUNA = { "nome" => :nome, "professor" => :professor_cliente, "devs" => :devs_texto }.freeze
+  ROTULOS_FINALIDADE = {
+    "tcc" => "TCC",
+    "mestrado" => "Mestrado",
+    "pos_graduacao" => "Pós-graduação",
+    "uso_interno" => "Uso interno",
+    "outro" => "Outro"
+  }.freeze
+  FINALIDADES = ROTULOS_FINALIDADE.keys.freeze
+  CAMPOS_TEXTO = %i[nome professor_cliente aluno_solicitante curso_setor_solicitante finalidade
+                    finalidade_outro orientador].freeze
+
+  # Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
+  DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')"
+  TEXTO_BUSCAVEL_SQL = [ "projetos.nome", "projetos.professor_cliente", DEVS_SQL ]
+    .map { |expressao| "lower(unaccent(coalesce(#{expressao}, '')))" }.freeze
+  EXPRESSAO_ORDENACAO_SQL = {
+    "nome" => "projetos.nome",
+    "professor" => "projetos.professor_cliente",
+    "devs" => DEVS_SQL
+  }.transform_values { |expressao| %(NULLIF(lower(unaccent(#{expressao})), '') COLLATE "C") }
+    .merge("status" => "array_position(ARRAY[#{STATUS.map { |status| "'#{status}'" }.join(", ")}], projetos.status::text)")
+  # Cláusulas prontas por coluna e direção: parâmetros da URL só escolhem uma delas.
+  ORDENACOES = EXPRESSAO_ORDENACAO_SQL.transform_values do |expressao|
+    { "asc" => Arel.sql("#{expressao} ASC NULLS LAST"), "desc" => Arel.sql("#{expressao} DESC NULLS LAST") }.freeze
+  end.freeze
+  COLUNAS_ORDENAVEIS = ORDENACOES.keys.freeze
 
   belongs_to :quadro
 
@@ -16,50 +39,53 @@ class Projeto < ApplicationRecord
 
   validates :nome, presence: { message: "não pode ficar em branco" }
   validates :status, inclusion: { in: STATUS, message: "não é válido" }
+  validates :finalidade, inclusion: { in: FINALIDADES, message: "não é válida" }, allow_nil: true
+  validates :finalidade_outro, presence: { message: "não pode ficar em branco" }, if: :outra_finalidade?
+
+  # O texto livre só faz sentido com "Outro"; trocar a finalidade descarta o que foi digitado.
+  before_validation { self.finalidade_outro = nil unless outra_finalidade? }
 
   STATUS.each { |valor| define_method(:"#{valor}?") { status == valor } }
 
   class << self
     def rotulo_status(status) = ROTULOS_STATUS.fetch(status.to_s, status.to_s)
+    def rotulo_finalidade(finalidade) = ROTULOS_FINALIDADE[finalidade.to_s]
+    def opcoes_finalidade = ROTULOS_FINALIDADE.map { |chave, rotulo| [ rotulo, chave ] }
 
-    def normalizar(texto)
-      texto.to_s.unicode_normalize(:nfd).gsub(/\p{Mn}/, "").downcase.strip
-    end
+    # Busca, filtro e ordenação no banco; chamado sobre uma relation (ex.: quadro.projetos.filtrar(...)).
+    def filtrar(q: nil, status: nil, sort: nil, dir: nil) = com_status(status).buscar(q).ordenar_por(sort, dir)
 
-    # Filtra e ordena em Ruby: a busca ignora acentos e um quadro tem poucas dezenas de projetos.
-    def filtrar(projetos, q: nil, status: nil, sort: nil, dir: nil)
-      resultado = projetos.to_a
-      resultado = resultado.select { |projeto| projeto.status == status } if STATUS.include?(status)
-      resultado = resultado.select { |projeto| projeto.corresponde?(q) } if q.present?
-      ordenar(resultado, sort, dir)
-    end
-
-    private
-
-    def ordenar(projetos, coluna, direcao)
-      chave = if coluna == "status"
-        ->(projeto) { STATUS.index(projeto.status) }
-      else
-        atributo = ATRIBUTO_POR_COLUNA.fetch(coluna, :nome)
-        ->(projeto) { normalizar(projeto.public_send(atributo)).presence }
-      end
-
-      com_valor, vazios = projetos.partition { |projeto| !chave.call(projeto).nil? }
-      ordenados = com_valor.sort_by { |projeto| [ chave.call(projeto), projeto.id ] }
-      ordenados.reverse! if direcao == "desc"
-      ordenados + vazios.sort_by(&:id)
+    # Busca em todos os semestres, com o quadro carregado na mesma consulta (sem N+1 ao mostrar o semestre).
+    def busca_geral(q:, status: nil)
+      com_status(status).buscar(q).eager_load(:quadro)
+        .order(Quadro.arel_table[:semestre].desc).ordenar_por("nome", "asc")
     end
   end
 
+  scope :com_status, ->(status) { where(status: status) if STATUS.include?(status) }
+
+  # Ignora caixa e acento; % e _ digitados valem como texto literal.
+  scope :buscar, ->(termo) {
+    next if termo.blank?
+
+    padrao = "%#{sanitize_sql_like(termo.strip)}%"
+    where(TEXTO_BUSCAVEL_SQL.map { |expressao| "#{expressao} LIKE lower(unaccent(:padrao))" }.join(" OR "), padrao: padrao)
+  }
+
+  # Vazios sempre no fim, empate desempatado por id; coluna/direção inválidas caem em nome asc.
+  scope :ordenar_por, ->(coluna, direcao) {
+    por_direcao = ORDENACOES.fetch(coluna, ORDENACOES["nome"])
+    order(por_direcao.fetch(direcao, por_direcao["asc"]), :id)
+  }
+
   def rotulo_status = self.class.rotulo_status(status)
+  def outra_finalidade? = finalidade == "outro"
+
+  # Para exibir: com "Outro", o que a pessoa digitou; senão o rótulo da lista (nil se vazio).
+  def rotulo_finalidade = outra_finalidade? ? finalidade_outro : self.class.rotulo_finalidade(finalidade)
   def devs_texto = devs_responsaveis.join(", ")
 
   def devs_texto=(texto)
     self.devs_responsaveis = texto.to_s.split(",").map(&:strip).reject(&:empty?)
-  end
-
-  def corresponde?(termo)
-    alvo = self.class.normalizar(termo)
-    [ nome, professor_cliente, devs_texto ].any? { |valor| self.class.normalizar(valor).include?(alvo) }
   end
 end

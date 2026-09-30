@@ -121,6 +121,18 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     assert_turbo_stream action: "update", target: "painel"
   end
 
+  test "salvar mantém busca e página nos links da linha e do painel" do
+    projeto = projeto_chamado("Identifica foto")
+    filtros = { q: "foto", page: "2" }
+    patch projeto_path(projeto, filtros), as: :turbo_stream, params: { projeto: { orientador: "Prof. Reis" } }
+    assert_turbo_stream action: "replace", target: "linha_projeto_#{projeto.id}" do
+      assert_select "a[href='#{projeto_path(projeto, filtros)}']"
+    end
+    assert_turbo_stream action: "update", target: "painel" do
+      assert_select "a[href='#{edit_projeto_path(projeto, filtros)}']"
+    end
+  end
+
   test "troca de status atualiza contadores" do
     projeto = projeto_chamado("Sist. Gestor")
     patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { status: "em_andamento" } }
@@ -153,12 +165,111 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
 
   test "sem turbo, salvar redireciona para o detalhe" do
     projeto = projeto_chamado("Identifica foto")
-    patch projeto_path(projeto), params: { projeto: { finalidade: "TCC" } }
+    patch projeto_path(projeto), params: { projeto: { finalidade: "tcc" } }
     assert_redirected_to projeto_path(projeto)
   end
 
   test "detalhe tem seletor de status que envia sozinho" do
     get projeto_path(projeto_chamado("Identifica foto")), headers: FRAME
     assert_select "form[data-controller=envio-automatico] select[name='projeto[status]'] option[selected][value=concluido]"
+  end
+
+  test "cria projeto com finalidade outro e o texto digitado" do
+    post quadro_projetos_path(quadro_do_semestre("2026.2")), as: :turbo_stream,
+      params: { projeto: { nome: "App Extensão", finalidade: "outro", finalidade_outro: "Extensão" } }
+    assert_response :success
+    novo = Projeto.find_by!(nome: "App Extensão")
+    assert_equal [ "outro", "Extensão" ], [ novo.finalidade, novo.finalidade_outro ]
+  end
+
+  test "edita finalidade para outro com o texto digitado" do
+    projeto = projeto_chamado("Identifica foto")
+    patch projeto_path(projeto), as: :turbo_stream,
+      params: { projeto: { finalidade: "outro", finalidade_outro: "Pesquisa" } }
+    assert_response :success
+    assert_equal "Pesquisa", Projeto.find(projeto.id).rotulo_finalidade
+  end
+
+  test "finalidade fora da lista devolve 422" do
+    projeto = projeto_chamado("Identifica foto")
+    patch projeto_path(projeto), headers: FRAME, params: { projeto: { finalidade: "Doutorado" } }
+    assert_response :unprocessable_content
+    assert_equal "uso_interno", Projeto.find(projeto.id).finalidade
+  end
+
+  test "detalhe mostra o rótulo da finalidade" do
+    get projeto_path(projeto_chamado("Nosso Lar")), headers: FRAME
+    assert_select "dd", "Projeto de extensão"
+    get projeto_path(projeto_chamado("Identifica foto")), headers: FRAME
+    assert_select "dd", "Uso interno"
+  end
+
+  test "painel aberto via frame mantém a página na URL de fechar" do
+    get projeto_path(projeto_chamado("Identifica foto"), q: "foto", page: 2), headers: FRAME
+    assert_select "[data-painel-url-fechar-value*='page=2']"
+  end
+
+  test "acesso direto ao projeto pagina o quadro de trás com links para o quadro" do
+    projeto = projeto_chamado("Identifica foto")
+    get projeto_path(projeto, q: "foto")
+    pagy = controller.instance_variable_get(:@pagy)
+    assert_equal 1, pagy.page
+    assert pagy.page_url(1).start_with?(quadro_path(projeto.quadro)), pagy.page_url(1)
+  end
+
+  test "formulário tem finalidade como lista com opção em branco e campo para outra" do
+    get new_quadro_projeto_path(quadro_do_semestre("2026.2")), headers: FRAME
+    assert_select "select[name='projeto[finalidade]']" do
+      assert_select "option", count: Projeto::FINALIDADES.size + 1
+      assert_select "option[value='']", "Não informada"
+      assert_select "option[value=pos_graduacao]", "Pós-graduação"
+      assert_select "option[selected]", count: 0
+    end
+    assert_select "label[for=projeto_finalidade_outro]", "Qual finalidade?*"
+    # Escondido até marcar "Outro" (CSS :has, sem depender de JS).
+    assert_select "#finalidade_outro_campo.hidden input[name='projeto[finalidade_outro]'][data-finalidade-target=outro]"
+    assert_select "[data-controller=finalidade] select[data-action~='finalidade#aoEscolher']"
+  end
+
+  test "editar projeto com outra finalidade já traz outro marcado e o texto digitado" do
+    get edit_projeto_path(projeto_chamado("Nosso Lar")), headers: FRAME
+    assert_select "select[name='projeto[finalidade]'] option[selected][value=outro]"
+    assert_select "input[name='projeto[finalidade_outro]'][value='Projeto de extensão']"
+    get edit_projeto_path(projeto_chamado("Identifica foto")), headers: FRAME
+    assert_select "select[name='projeto[finalidade]'] option[selected][value=uso_interno]"
+  end
+
+  test "outro sem texto devolve 422 com o campo visível marcado como inválido" do
+    patch projeto_path(projeto_chamado("Identifica foto")), headers: FRAME,
+      params: { projeto: { nome: "Identifica foto", finalidade: "outro", finalidade_outro: "" } }
+    assert_response :unprocessable_content
+    assert_select "select[name='projeto[finalidade]'] option[selected][value=outro]"
+    assert_select "input[name='projeto[finalidade_outro]'][aria-invalid=true][aria-describedby=finalidade_outro_ajuda]"
+    assert_select "#finalidade_outro_ajuda", "não pode ficar em branco"
+    assert_select "select[name='projeto[finalidade]'][aria-invalid=true]", count: 0
+  end
+
+  test "finalidade fora da lista marca a lista como inválida" do
+    patch projeto_path(projeto_chamado("Identifica foto")), headers: FRAME,
+      params: { projeto: { nome: "Identifica foto", finalidade: "Doutorado" } }
+    assert_response :unprocessable_content
+    assert_select "select[name='projeto[finalidade]'][aria-invalid=true][aria-describedby=finalidade_ajuda]"
+    assert_select "#finalidade_ajuda", "não é válida"
+  end
+
+  test "finalidade em branco salva como não informada" do
+    projeto = projeto_chamado("Identifica foto")
+    patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { finalidade: "", finalidade_outro: "" } }
+    assert_response :success
+    assert_nil Projeto.find(projeto.id).finalidade
+  end
+
+  test "editar e cancelar mantêm os filtros do quadro" do
+    projeto = projeto_chamado("Identifica foto")
+    get projeto_path(projeto, q: "foto", page: 2), headers: FRAME
+    assert_select "a[href=?]", edit_projeto_path(projeto, q: "foto", page: 2), text: "Editar"
+    get edit_projeto_path(projeto, q: "foto", page: 2), headers: FRAME
+    assert_select "a[href=?]", projeto_path(projeto, q: "foto", page: 2), text: "Cancelar"
+    assert_select "form[action=?]", projeto_path(projeto, q: "foto", page: 2)
   end
 end

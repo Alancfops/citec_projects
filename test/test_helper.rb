@@ -25,6 +25,9 @@ module ActiveSupport
     def projeto_chamado(nome) = Projeto.find_by!(nome: nome)
     def quadro_do_semestre(semestre) = Quadro.find_by!(semestre: semestre)
 
+    # Referência em Ruby para conferir a ordenação feita no banco (sem acento, minúsculas).
+    def normalizar(texto) = texto.to_s.unicode_normalize(:nfd).gsub(/\p{Mn}/, "").downcase.strip
+
     def apagar_tudo!
       Projeto.delete_all
       Quadro.delete_all

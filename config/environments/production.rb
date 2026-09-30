@@ -21,14 +21,16 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  config.assume_ssl = true
+  # Deploy sem Docker: systemd + Puma atrás de um proxy reverso (ver docs/deploy.md).
+  # Seguro por padrão; RAILS_ASSUME_SSL=false / RAILS_FORCE_SSL=false só se o servidor não tiver HTTPS.
+  health_check = ->(request) { request.path == "/up" }
 
-  # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  config.force_ssl = true
+  # O proxy reverso termina o TLS e repassa em HTTP para o Puma.
+  config.assume_ssl = ENV.fetch("RAILS_ASSUME_SSL", "true") != "false"
 
-  # Skip http-to-https redirect for the default health check endpoint.
-  # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
+  # Redireciona para HTTPS, usa Strict-Transport-Security e cookies seguros.
+  config.force_ssl = ENV.fetch("RAILS_FORCE_SSL", "true") != "false"
+  config.ssl_options = { redirect: { exclude: health_check } }
 
   # Log to STDOUT with the current request id as a default log tag.
   config.log_tags = [ :request_id ]
@@ -53,14 +55,10 @@ Rails.application.configure do
   # the I18n.default_locale when a translation cannot be found).
   config.i18n.fallbacks = true
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Proteção contra ataques pelo cabeçalho Host: RAILS_ALLOWED_HOSTS="projetos.exemplo.edu.br,outro.host".
+  # Sem a variável, qualquer host é aceito — defina-a no servidor.
+  config.hosts.concat(ENV.fetch("RAILS_ALLOWED_HOSTS", "").split(",").map(&:strip).reject(&:empty?))
+  config.host_authorization = { exclude: health_check }
 
   # Não reescrever db/schema.rb ao migrar em produção.
   config.active_record.dump_schema_after_migration = false

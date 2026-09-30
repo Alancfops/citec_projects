@@ -8,6 +8,10 @@ default: &default
   encoding: unicode
   pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
   url: <%= ENV["DATABASE_URL"] %>
+  # O PgBouncer do Neon guarda planos preparados no servidor pelo texto da consulta: depois de uma
+  # migração que muda colunas, "SELECT projetos.*" cai num plano velho ("cached plan must not change
+  # result type") até a conexão reciclar. Sem prepared statements o problema não existe.
+  prepared_statements: false
 
 development:
   <<: *default

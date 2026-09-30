@@ -106,4 +106,13 @@ class QuadroTest < ActiveSupport::TestCase
   test "quadro com projetos não pode ser apagado (histórico permanente)" do
     assert_raises(ActiveRecord::InvalidForeignKey) { Quadro.where(semestre: "2026.1").delete_all }
   end
+
+  test "contagens_por_status faz uma única contagem agrupada no banco" do
+    quadro = quadro_do_semestre("2026.2")
+    contagens = nil
+    assert_queries_count(1) do
+      assert_queries_match(/COUNT\(\*\).*GROUP BY/i, count: 1) { contagens = quadro.contagens_por_status }
+    end
+    assert_equal({ "nao_iniciado" => 5, "em_andamento" => 4, "concluido" => 2, "nao_finalizado" => 1 }, contagens)
+  end
 end

@@ -1,0 +1,13 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "SQL Injection",
+      "fingerprint": "c771a31bcec30f98fd45d55b66db08a3a17bde1844a60aae88d93c2b3739277e",
+      "check_name": "SQL",
+      "file": "app/models/projeto.rb",
+      "code": "Arel.sql(\"#{expressao} ASC NULLS LAST\")",
+      "note": "Projeto::ORDENACOES é montado na carga da classe só com constantes (colunas e STATUS); os parâmetros sort/dir da URL apenas escolhem uma cláusula pronta por chave, nunca entram no SQL."
+    }
+  ],
+  "brakeman_version": "8.0"
+}

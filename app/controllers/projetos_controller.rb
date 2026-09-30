@@ -1,7 +1,19 @@
 class ProjetosController < ApplicationController
   include CarregaQuadro
 
+  CAMPOS_EDITAVEIS = %i[nome professor_cliente aluno_solicitante devs_texto curso_setor_solicitante
+                        finalidade finalidade_outro orientador].freeze
+
+  PARAMETROS_BUSCA_GERAL = %i[q status page].freeze
+
   before_action :definir_projeto, only: %i[show edit update]
+
+  # Busca em todos os semestres. Sem termo não lista nada: a página só pede a busca.
+  def index
+    @filtros = params.slice(*PARAMETROS_BUSCA_GERAL).permit(*PARAMETROS_BUSCA_GERAL).to_h.symbolize_keys
+    resultado = @filtros[:q].present? ? Projeto.busca_geral(**@filtros.slice(:q, :status)) : Projeto.none
+    @pagy, @projetos = paginar(resultado, path: projetos_path, params: @filtros)
+  end
 
   def show
     preparar_pagina(@projeto.quadro)
@@ -58,20 +70,18 @@ class ProjetosController < ApplicationController
 
   def responder_salvo
     respond_to do |format|
-      format.turbo_stream
+      format.turbo_stream { @filtros = filtros_atuais }
       format.html { redirect_to projeto_path(@projeto) }
     end
   end
 
   # Novos projetos sempre começam "Não iniciado" (RF08); status só muda depois, via update.
   def params_criacao
-    params.expect(projeto: %i[nome professor_cliente aluno_solicitante devs_texto
-                              curso_setor_solicitante finalidade orientador])
+    params.expect(projeto: CAMPOS_EDITAVEIS)
   end
 
   def projeto_params
-    params.expect(projeto: %i[nome professor_cliente aluno_solicitante devs_texto
-                              curso_setor_solicitante finalidade orientador status])
+    params.expect(projeto: [ *CAMPOS_EDITAVEIS, :status ])
   end
 
   def somente_status?

@@ -1,4 +1,4 @@
-.PHONY: install start db-setup migrate test lint
+.PHONY: install start db-setup migrate test lint assets migrate-prod
 .DEFAULT_GOAL := install
 
 # `make` instala as dependências
@@ -25,3 +25,14 @@ test:
 
 lint:
 	bin/rubocop
+
+# --- Produção (no servidor, com as variáveis de ambiente do servidor; ver docs/deploy.md) ---
+
+# Pré-compila CSS (Tailwind) e JS para public/assets. Não precisa das chaves nem do banco reais.
+assets:
+	RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
+
+# Aplica migrações no branch "production" do Neon. Exige a URL direta: a pooled quebra o lock de migração.
+migrate-prod:
+	@test -n "$$DATABASE_URL_UNPOOLED" || { echo "Defina DATABASE_URL_UNPOOLED (conexão direta do branch production do Neon)."; exit 1; }
+	RAILS_ENV=production bin/rails db:migrate

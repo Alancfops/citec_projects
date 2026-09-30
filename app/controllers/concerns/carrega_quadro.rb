@@ -1,7 +1,8 @@
 module CarregaQuadro
   extend ActiveSupport::Concern
+  include Paginacao
 
-  PARAMETROS_FILTRO = %i[q status sort dir].freeze
+  PARAMETROS_FILTRO = %i[q status sort dir page].freeze
 
   private
 
@@ -9,7 +10,7 @@ module CarregaQuadro
     @quadro = quadro
     @filtros = filtros_atuais
     @quadros = Quadro.recentes_primeiro
-    @projetos = Projeto.filtrar(quadro.projetos, **@filtros)
+    @pagy, @projetos = paginar(quadro.projetos.filtrar(**@filtros.except(:page)), path: quadro_path(quadro), params: @filtros)
     @contagens = quadro.contagens_por_status
   end
 

@@ -25,9 +25,9 @@ class Quadro < ApplicationRecord
     false
   end
 
-  # Conta em Ruby: a página do quadro já carregou os projetos, então não custa outra ida ao banco.
+  # Conta o quadro inteiro (independe de busca, filtro e página) numa única consulta agrupada.
   def contagens_por_status
-    contagens = projetos.map(&:status).tally
+    contagens = projetos.group(:status).count
     Projeto::STATUS.index_with { |status| contagens.fetch(status, 0) }
   end
 

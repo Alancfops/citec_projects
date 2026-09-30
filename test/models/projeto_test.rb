@@ -74,38 +74,140 @@ class ProjetoTest < ActiveSupport::TestCase
     assert_equal "Não finalizado", Projeto.new(status: "nao_finalizado").rotulo_status
   end
 
+  def filtrar(**filtros) = @quadro.projetos.filtrar(**filtros)
+
+  test "filtrar devolve uma relation do Active Record, feita no banco" do
+    assert_kind_of ActiveRecord::Relation, filtrar(q: "foto", status: "concluido", sort: "devs", dir: "desc")
+  end
+
   test "filtrar por status" do
-    resultado = Projeto.filtrar(@quadro.projetos, status: "concluido")
+    resultado = filtrar(status: "concluido")
     assert resultado.any?
     assert resultado.all?(&:concluido?)
   end
 
   test "status desconhecido no filtro é ignorado" do
-    assert_equal @quadro.projetos.size, Projeto.filtrar(@quadro.projetos, status: "xyz").size
+    assert_equal @quadro.projetos.count, filtrar(status: "xyz").count
   end
 
   test "busca ignora caixa e acento em nome, professor e devs" do
-    assert_includes Projeto.filtrar(@quadro.projetos, q: "inclusao").map(&:nome).join, "Inclusão digital"
-    assert_includes Projeto.filtrar(@quadro.projetos, q: "WAGNER").map(&:professor_cliente), "Wagner"
-    assert_includes Projeto.filtrar(@quadro.projetos, q: "bia").map(&:nome), "Identifica foto"
+    assert_includes filtrar(q: "inclusao").map(&:nome).join, "Inclusão digital"
+    assert_includes filtrar(q: "INCLUSÃO").map(&:nome).join, "Inclusão digital"
+    assert_includes filtrar(q: "WAGNER").map(&:professor_cliente), "Wagner"
+    assert_includes filtrar(q: "bia").map(&:nome), "Identifica foto"
+    assert_includes filtrar(q: "joao lima").map(&:nome).join, "Inclusão digital"
+  end
+
+  test "busca fica restrita ao escopo recebido" do
+    assert_empty filtrar(q: "AgilPlack")
+    assert_equal [ "AgilPlack" ], Projeto.filtrar(q: "agilplack").map(&:nome)
   end
 
   test "busca por % e _ é literal" do
-    assert_empty Projeto.filtrar(@quadro.projetos, q: "%")
-    assert_empty Projeto.filtrar(@quadro.projetos, q: "_")
+    assert_empty filtrar(q: "%")
+    assert_empty filtrar(q: "_")
+  end
+
+  test "busca combina com filtro de status" do
+    assert_equal [ "Identifica foto" ], filtrar(q: "foto", status: "concluido").map(&:nome)
+    assert_empty filtrar(q: "foto", status: "em_andamento")
   end
 
   test "ordena por nome ascendente por padrão, inclusive com coluna inválida" do
-    nomes = Projeto.filtrar(@quadro.projetos, sort: ";drop", dir: "xyz").map(&:nome)
-    assert_equal nomes.sort_by { |n| Projeto.normalizar(n) }, nomes
+    nomes = filtrar(sort: ";drop", dir: "xyz").map(&:nome)
+    assert_equal nomes.sort_by { |n| normalizar(n) }, nomes
+  end
+
+  test "ordena por nome descendente ignorando acento e caixa" do
+    nomes = filtrar(sort: "nome", dir: "desc").map(&:nome)
+    assert_equal nomes.sort_by { |n| normalizar(n) }.reverse, nomes
   end
 
   test "ordena por status desc e deixa vazios no fim ao ordenar por devs" do
-    status = Projeto.filtrar(@quadro.projetos, sort: "status", dir: "desc").map(&:status)
+    status = filtrar(sort: "status", dir: "desc").map(&:status)
     assert_equal status.sort_by { |s| -Projeto::STATUS.index(s) }, status
 
-    devs = Projeto.filtrar(@quadro.projetos, sort: "devs", dir: "desc").map(&:devs_texto)
+    devs = filtrar(sort: "devs", dir: "desc").map(&:devs_texto)
     primeiro_vazio = devs.index("")
     assert devs[primeiro_vazio..].all?(&:empty?), "vazios devem ficar no fim"
+    com_valor = devs[...primeiro_vazio]
+    assert_equal com_valor.sort_by { |d| normalizar(d) }.reverse, com_valor
+  end
+
+  test "professor vazio fica no fim também em ordem ascendente" do
+    sem_professor = @quadro.projetos.create!(nome: "AAA sem professor")
+    projetos = filtrar(sort: "professor", dir: "asc")
+    assert_equal sem_professor, projetos.to_a.last
+    professores = projetos.map(&:professor_cliente).compact
+    assert_equal professores.sort_by { |p| normalizar(p) }, professores
+  end
+
+  test "empate na ordenação desempata por id" do
+    iguais = %w[Zeta Zeta Zeta].map { |nome| @quadro.projetos.create!(nome: nome) }
+    assert_equal iguais.map(&:id), filtrar(sort: "nome").select { |p| p.nome == "Zeta" }.map(&:id)
+    assert_equal iguais.map(&:id), filtrar(sort: "nome", dir: "desc").select { |p| p.nome == "Zeta" }.map(&:id)
+  end
+
+  test "extensão unaccent está habilitada no banco" do
+    assert Projeto.connection.extension_enabled?("unaccent")
+  end
+
+  test "finalidade aceita só as opções da lista, ou vazio" do
+    Projeto::FINALIDADES.each do |finalidade|
+      projeto = Projeto.new(quadro_id: @quadro.id, nome: "X", finalidade: finalidade, finalidade_outro: "Extensão")
+      assert projeto.valid?, "deveria aceitar #{finalidade}: #{projeto.errors.full_messages}"
+    end
+    assert Projeto.new(quadro_id: @quadro.id, nome: "X", finalidade: "").valid?
+    projeto = Projeto.new(quadro_id: @quadro.id, nome: "X", finalidade: "Doutorado")
+    assert_not projeto.valid?
+    assert_includes projeto.errors[:finalidade], "não é válida"
+  end
+
+  test "lista de finalidades com rótulos em português" do
+    assert_equal %w[tcc mestrado pos_graduacao uso_interno outro], Projeto::FINALIDADES
+    assert_equal [ "TCC", "Mestrado", "Pós-graduação", "Uso interno", "Outro" ], Projeto::FINALIDADES.map { |f| Projeto.rotulo_finalidade(f) }
+    assert_equal [ [ "TCC", "tcc" ], [ "Mestrado", "mestrado" ], [ "Pós-graduação", "pos_graduacao" ], [ "Uso interno", "uso_interno" ], [ "Outro", "outro" ] ],
+      Projeto.opcoes_finalidade
+  end
+
+  test "finalidade outro exige o texto digitado" do
+    projeto = Projeto.new(quadro_id: @quadro.id, nome: "X", finalidade: "outro", finalidade_outro: "  ")
+    assert_not projeto.valid?
+    assert_includes projeto.errors[:finalidade_outro], "não pode ficar em branco"
+  end
+
+  test "finalidade diferente de outro limpa o texto livre ao salvar" do
+    projeto = @quadro.projetos.create!(nome: "X", finalidade: "outro", finalidade_outro: "Extensão")
+    projeto.update!(finalidade: "tcc")
+    assert_nil Projeto.find(projeto.id).finalidade_outro
+  end
+
+  test "rotulo_finalidade mostra o texto digitado quando é outro" do
+    assert_equal "Extensão", Projeto.new(finalidade: "outro", finalidade_outro: "Extensão").rotulo_finalidade
+    assert_equal "Pós-graduação", Projeto.new(finalidade: "pos_graduacao").rotulo_finalidade
+    assert_nil Projeto.new(finalidade: nil).rotulo_finalidade
+  end
+
+  test "banco recusa finalidade fora da lista mas aceita nula" do
+    assert Projeto.insert!({ quadro_id: @quadro.id, nome: "Y", finalidade: nil })
+    assert_raises(ActiveRecord::StatementInvalid) { Projeto.insert!({ quadro_id: @quadro.id, nome: "X", finalidade: "Doutorado" }) }
+  end
+
+  test "busca_geral procura em todos os quadros, semestre mais recente primeiro e depois nome" do
+    antigo = quadro_do_semestre("2026.1")
+    antigo.projetos.create!(nome: "Beta busca")
+    antigo.projetos.create!(nome: "Álfa busca")
+    @quadro.projetos.create!(nome: "Gama busca")
+
+    resultado = Projeto.busca_geral(q: "BUSCA")
+    assert_kind_of ActiveRecord::Relation, resultado
+    assert_equal [ "Gama busca", "Álfa busca", "Beta busca" ], resultado.map(&:nome)
+    assert resultado.first.association(:quadro).loaded?, "quadro deve vir carregado junto"
+  end
+
+  test "busca_geral filtra por status e ignora status inválido" do
+    assert_equal [ "Nosso Lar" ], Projeto.busca_geral(q: "marina", status: "concluido").map(&:nome)
+    assert_empty Projeto.busca_geral(q: "marina", status: "em_andamento")
+    assert_equal [ "Nosso Lar" ], Projeto.busca_geral(q: "marina", status: "xyz").map(&:nome)
   end
 end

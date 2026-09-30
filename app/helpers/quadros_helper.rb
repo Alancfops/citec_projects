@@ -4,7 +4,8 @@ module QuadrosHelper
     ativa = coluna_atual == coluna
     descendente = ativa && filtros[:dir] == "desc"
 
-    link_to quadro_path(quadro, filtros.merge(sort: coluna, dir: descendente ? "asc" : (ativa ? "desc" : "asc"))),
+    # Reordenar volta para a primeira página.
+    link_to quadro_path(quadro, filtros.except(:page).merge(sort: coluna, dir: descendente ? "asc" : (ativa ? "desc" : "asc"))),
       class: "inline-flex items-center gap-1.5 hover:text-primary-700",
       aria: { sort: (ativa ? (descendente ? "descending" : "ascending") : nil) } do
       icone = if ativa
