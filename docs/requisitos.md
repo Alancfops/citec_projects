@@ -28,7 +28,13 @@ semestre.
   possível navegar entre quadros de semestres diferentes.
 - Cadastrar novo projeto (sem limite de quantidade por semestre).
 - Clicar em um projeto específico para ver/editar seus dados.
-- Marcar/alterar o status do projeto.
+- Acompanhar o projeto por **etapas**: Requisitos → Design → Desenvolvimento →
+  Validação → Publicação (fixas para todo projeto). Cada etapa aparece como um card
+  no painel do projeto, com o próprio estado (Pendente, Em andamento, Em revisão,
+  Concluída) e a data da última alteração.
+- O status geral do projeto é **calculado pelas etapas** (todas pendentes = Não
+  iniciado; todas concluídas = Concluído; senão Em andamento). "Não finalizado" é
+  marcado à mão e trava o cálculo até o projeto ser retomado.
 - Ao final de um semestre, iniciar um novo quadro (ex: 2027.1) sem apagar os
   projetos do quadro anterior — eles ficam no histórico.
 - Buscar (sem diferenciar acento/maiúsculas), filtrar por status e ordenar a tabela
@@ -43,12 +49,6 @@ semestre.
 
 ### Próximas funcionalidades (registradas em 28/09/2026, ainda não implementadas)
 
-- **Etapas do projeto** — *confirmada, será aplicada.* Cada projeto passa por
-  etapas: entrega de requisitos → design → desenvolvimento → validação →
-  publicação (e possivelmente outras). Cada etapa tem o próprio status
-  (ex: pendente, em andamento, finalizada). O painel lateral do projeto passa a
-  mostrar o acompanhamento dessas etapas. Lista final de etapas, status de etapa
-  e relação com o status geral do projeto ainda a definir.
 - **Contato do desenvolvedor** — *ideia, ainda será pensada.* Registrar contato
   (ex: e-mail/telefone) dos devs responsáveis.
 - **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,
