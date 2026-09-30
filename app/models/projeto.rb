@@ -88,7 +88,8 @@ class Projeto < ApplicationRecord
   def rotulo_finalidade = outra_finalidade? ? finalidade_outro : self.class.rotulo_finalidade(finalidade)
   # Todas pendentes = não iniciado; todas concluídas = concluído; qualquer outra mistura = em andamento.
   def status_pelas_etapas
-    estados = etapas.pluck(:estado) # do banco: a associação em memória pode estar desatualizada
+    # Sempre do banco: com a associação já carregada, etapas.pluck leria os registros em memória.
+    estados = Etapa.where(projeto_id: id).pluck(:estado)
     return "nao_iniciado" if estados.all?("pendente")
     return "concluido" if estados.all?("concluida")
 
@@ -97,7 +98,10 @@ class Projeto < ApplicationRecord
 
   # Chamado quando uma etapa muda. "Não finalizado" é manual e trava o cálculo.
   # Grava só o status, sem validar o resto do projeto (dado antigo inválido não trava a etapa).
+  # O lock recarrega o projeto e enfileira recálculos simultâneos: cada um vê as etapas que o
+  # outro já gravou, e um "Não finalizado" marcado em outra aba não é sobrescrito.
   def recalcular_status!
+    lock!
     return if nao_finalizado?
 
     novo = status_pelas_etapas

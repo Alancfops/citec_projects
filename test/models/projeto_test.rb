@@ -245,11 +245,21 @@ class ProjetoTest < ActiveSupport::TestCase
     assert_equal "concluido", projeto.reload.status
   end
 
-  test "recálculo lê as etapas do banco, não da associação em memória" do
+  test "cálculo lê as etapas do banco, mesmo com a associação já carregada e desatualizada" do
     projeto = @quadro.projetos.create!(nome: "Duas abas")
     projeto.etapas.load
-    Etapa.find_by!(projeto: projeto, nome: "design").update!(estado: "concluida")
+    Etapa.find_by!(projeto: projeto, nome: "design").update!(estado: "concluida") # outra aba
+    projeto.update!(nao_finalizado: "1")
+    projeto.update!(nao_finalizado: "0")
     assert_equal "em_andamento", projeto.reload.status
+  end
+
+  test "recálculo respeita Não finalizado marcado por outra aba" do
+    projeto = @quadro.projetos.create!(nome: "Outra aba pausou")
+    design = projeto.etapas.to_a.find { |etapa| etapa.nome == "design" } # etapa.projeto é esta instância
+    Projeto.find(projeto.id).update!(nao_finalizado: "1") # outra aba
+    design.update!(estado: "concluida")
+    assert_equal "nao_finalizado", projeto.reload.status
   end
 
   test "trocar etapa funciona mesmo com outro campo do projeto inválido" do
