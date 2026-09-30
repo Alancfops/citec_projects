@@ -10,10 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_28_130400) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
+
+  create_table "etapas", force: :cascade do |t|
+    t.bigint "projeto_id", null: false
+    t.string "nome", null: false
+    t.string "estado", default: "pendente", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["projeto_id", "nome"], name: "index_etapas_on_projeto_id_and_nome", unique: true
+    t.check_constraint "estado::text = ANY (ARRAY['pendente'::character varying, 'em_andamento'::character varying, 'em_revisao'::character varying, 'concluida'::character varying]::text[])", name: "etapas_estado_valido"
+    t.check_constraint "nome::text = ANY (ARRAY['requisitos'::character varying, 'design'::character varying, 'desenvolvimento'::character varying, 'validacao'::character varying, 'publicacao'::character varying]::text[])", name: "etapas_nome_valido"
+  end
 
   create_table "projetos", force: :cascade do |t|
     t.bigint "quadro_id", null: false
@@ -29,7 +40,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_28_130400) do
     t.datetime "updated_at", null: false
     t.string "finalidade_outro"
     t.index ["quadro_id"], name: "index_projetos_on_quadro_id"
-    t.check_constraint "finalidade IS NULL OR (finalidade::text = ANY (ARRAY['tcc'::character varying, 'mestrado'::character varying, 'pos_graduacao'::character varying, 'uso_interno'::character varying, 'outro'::character varying]::text[]))", name: "projetos_finalidade_valida"
+    t.check_constraint "finalidade IS NULL OR (finalidade::text = ANY (ARRAY['tcc'::character varying::text, 'mestrado'::character varying::text, 'pos_graduacao'::character varying::text, 'uso_interno'::character varying::text, 'outro'::character varying::text]))", name: "projetos_finalidade_valida"
     t.check_constraint "status::text = ANY (ARRAY['nao_iniciado'::character varying::text, 'em_andamento'::character varying::text, 'concluido'::character varying::text, 'nao_finalizado'::character varying::text])", name: "projetos_status_valido"
   end
 
@@ -41,5 +52,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_28_130400) do
     t.check_constraint "semestre::text ~ '^[0-9]{4}\\.[12]$'::text", name: "quadros_semestre_formato"
   end
 
+  add_foreign_key "etapas", "projetos", on_delete: :cascade, deferrable: :immediate
   add_foreign_key "projetos", "quadros", deferrable: :immediate
 end
