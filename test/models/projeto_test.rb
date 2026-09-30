@@ -210,4 +210,59 @@ class ProjetoTest < ActiveSupport::TestCase
     assert_empty Projeto.busca_geral(q: "marina", status: "em_andamento")
     assert_equal [ "Nosso Lar" ], Projeto.busca_geral(q: "marina", status: "xyz").map(&:nome)
   end
+
+  def mudar_etapas(projeto, estados)
+    estados.each { |nome, estado| projeto.etapas.find_by!(nome: nome).update!(estado: estado) }
+    projeto.reload
+  end
+
+  test "projeto novo nasce com as 5 etapas pendentes, na ordem do fluxo" do
+    projeto = @quadro.projetos.create!(nome: "Com etapas")
+    assert_equal Etapa::NOMES, projeto.etapas.map(&:nome)
+    assert projeto.etapas.all? { |etapa| etapa.estado == "pendente" }
+    assert_equal "nao_iniciado", projeto.status
+  end
+
+  test "status segue as etapas" do
+    projeto = @quadro.projetos.create!(nome: "Calculado")
+    assert_equal "em_andamento", mudar_etapas(projeto, "design" => "em_revisao").status
+    assert_equal "nao_iniciado", mudar_etapas(projeto, "design" => "pendente").status
+    assert_equal "em_andamento", mudar_etapas(projeto, "requisitos" => "concluida").status
+    assert_equal "concluido", mudar_etapas(projeto, Etapa::NOMES.index_with("concluida")).status
+  end
+
+  test "não finalizado trava o cálculo e retomar volta ao calculado" do
+    projeto = @quadro.projetos.create!(nome: "Pausado")
+    projeto.update!(nao_finalizado: "1")
+    assert_equal "nao_finalizado", mudar_etapas(projeto, "requisitos" => "concluida").status
+    projeto.update!(nao_finalizado: "0")
+    assert_equal "em_andamento", projeto.reload.status
+  end
+
+  test "desmarcar não finalizado em projeto que não está assim não muda nada" do
+    projeto = projeto_chamado("Identifica foto")
+    projeto.update!(nao_finalizado: "0")
+    assert_equal "concluido", projeto.reload.status
+  end
+
+  test "recálculo lê as etapas do banco, não da associação em memória" do
+    projeto = @quadro.projetos.create!(nome: "Duas abas")
+    projeto.etapas.load
+    Etapa.find_by!(projeto: projeto, nome: "design").update!(estado: "concluida")
+    assert_equal "em_andamento", projeto.reload.status
+  end
+
+  test "trocar etapa funciona mesmo com outro campo do projeto inválido" do
+    projeto = projeto_chamado("Identifica foto")
+    projeto.update_columns(finalidade: "outro", finalidade_outro: nil)
+    projeto.etapas.find_by!(nome: "publicacao").update!(estado: "em_revisao")
+    assert_equal "em_andamento", projeto.reload.status
+  end
+
+  test "apagar o projeto apaga as etapas" do
+    projeto = @quadro.projetos.create!(nome: "Some")
+    assert_difference -> { Etapa.count }, -5 do
+      Projeto.where(id: projeto.id).delete_all
+    end
+  end
 end

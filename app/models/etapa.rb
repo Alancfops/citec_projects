@@ -20,6 +20,8 @@ class Etapa < ApplicationRecord
   validates :nome, inclusion: { in: NOMES, message: "não é válida" }, uniqueness: { scope: :projeto_id }
   validates :estado, inclusion: { in: ESTADOS, message: "não é válido" }
 
+  after_update -> { projeto.recalcular_status! }, if: :saved_change_to_estado?
+
   class << self
     # Etapas coerentes com o status de um projeto que ainda não tinha etapas (projeto novo, fixtures).
     def estados_iniciais(status_projeto)
