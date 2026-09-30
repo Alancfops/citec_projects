@@ -15,8 +15,9 @@ class ProjetosController < ApplicationController
     @pagy, @projetos = paginar(resultado, path: projetos_path, params: @filtros)
   end
 
+  # Frame "painel": resumo sobre o quadro; acesso direto: página completa (sem o quadro atrás).
   def show
-    preparar_pagina(@projeto.quadro)
+    @filtros = filtros_atuais
   end
 
   def new
@@ -45,10 +46,12 @@ class ProjetosController < ApplicationController
     if @projeto.update(projeto_params)
       responder_salvo
     else
+      # O status não é editável no formulário: se nada salvou, a pílula mostra o que continua valendo.
+      @projeto.restore_attributes([ :status ])
       preparar_pagina(@projeto.quadro)
-      # Troca só de status vem do seletor no detalhe (sem os campos do formulário);
+      # "Não finalizado" vem do botão no detalhe (sem os campos do formulário);
       # reabrir :edit esconderia o erro, então mostra de novo o detalhe (show).
-      view = somente_status? ? :show : :edit
+      view = somente_nao_finalizado? ? :show : :edit
       render view, status: :unprocessable_content
     end
   end
@@ -80,11 +83,12 @@ class ProjetosController < ApplicationController
     params.expect(projeto: CAMPOS_EDITAVEIS)
   end
 
+  # Status é calculado pelas etapas; à mão só dá para marcar/desmarcar "Não finalizado".
   def projeto_params
-    params.expect(projeto: [ *CAMPOS_EDITAVEIS, :status ])
+    params.expect(projeto: [ *CAMPOS_EDITAVEIS, :nao_finalizado ])
   end
 
-  def somente_status?
-    projeto_params.except(:status).empty?
+  def somente_nao_finalizado?
+    projeto_params.except(:nao_finalizado).empty?
   end
 end

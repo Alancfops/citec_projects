@@ -1,7 +1,9 @@
 <%= render layout: "projetos/painel", locals: { titulo: projeto.nome, quadro: projeto.quadro, rotulo: "Detalhes do projeto" } do %>
-  <div id="<%= dom_id(projeto, :status) %>">
-    <%= render "projetos/form_status", projeto: projeto %>
-  </div>
+  <%= render "projetos/status", projeto: projeto %>
+
+  <%= render "etapas/resumo", projeto: projeto %>
+
+  <%= link_to "Abrir projeto", projeto_path(projeto, @filtros || {}), data: { turbo_frame: "_top" }, class: "botao-primario w-full" %>
 
   <dl class="space-y-4 py-2">
     <% campos_detalhe(projeto).each do |rotulo, valor| %>

@@ -34,6 +34,9 @@ class Projeto < ApplicationRecord
   COLUNAS_ORDENAVEIS = ORDENACOES.keys.freeze
 
   belongs_to :quadro
+  has_many :etapas, -> { in_order_of(:nome, Etapa::NOMES) }, dependent: :destroy, inverse_of: :projeto
+
+  after_create :criar_etapas
 
   normalizes(*CAMPOS_TEXTO, with: ->(texto) { texto.strip.presence })
 
@@ -83,9 +86,54 @@ class Projeto < ApplicationRecord
 
   # Para exibir: com "Outro", o que a pessoa digitou; senão o rótulo da lista (nil se vazio).
   def rotulo_finalidade = outra_finalidade? ? finalidade_outro : self.class.rotulo_finalidade(finalidade)
+  # Todas pendentes = não iniciado; todas concluídas = concluído; qualquer outra mistura = em andamento.
+  def status_pelas_etapas
+    # Sempre do banco: com a associação já carregada, etapas.pluck leria os registros em memória.
+    estados = Etapa.where(projeto_id: id).pluck(:estado)
+    return "nao_iniciado" if estados.all?("pendente")
+    return "concluido" if estados.all?("concluida")
+
+    "em_andamento"
+  end
+
+  # Chamado quando uma etapa muda. "Não finalizado" é manual e trava o cálculo.
+  # Grava só o status, sem validar o resto do projeto (dado antigo inválido não trava a etapa).
+  # O lock recarrega o projeto e enfileira recálculos simultâneos: cada um vê as etapas que o
+  # outro já gravou, e um "Não finalizado" marcado em outra aba não é sobrescrito.
+  def recalcular_status!
+    lock!
+    return if nao_finalizado?
+
+    novo = status_pelas_etapas
+    update_columns(status: novo, updated_at: Time.current) if novo != status
+  end
+
+  # Marcado: vira "Não finalizado". Desmarcado: volta ao status calculado pelas etapas.
+  def nao_finalizado=(valor)
+    if ActiveModel::Type::Boolean.new.cast(valor)
+      self.status = "nao_finalizado"
+    elsif nao_finalizado?
+      self.status = status_pelas_etapas
+    end
+  end
+
+  # Para exibir (conta nas etapas já carregadas).
+  def etapas_concluidas = etapas.count(&:concluida?)
+
   def devs_texto = devs_responsaveis.join(", ")
 
   def devs_texto=(texto)
     self.devs_responsaveis = texto.to_s.split(",").map(&:strip).reject(&:empty?)
+  end
+
+  private
+
+  def criar_etapas
+    agora = Time.current
+    linhas = Etapa.estados_iniciais(status).map do |nome, estado|
+      { projeto_id: id, nome: nome, estado: estado, created_at: agora, updated_at: agora }
+    end
+    Etapa.insert_all!(linhas) # sem callbacks: não recalcula o status 5 vezes
+    etapas.reset
   end
 end

@@ -28,7 +28,14 @@ semestre.
   possível navegar entre quadros de semestres diferentes.
 - Cadastrar novo projeto (sem limite de quantidade por semestre).
 - Clicar em um projeto específico para ver/editar seus dados.
-- Marcar/alterar o status do projeto.
+- Acompanhar o projeto por **etapas**: Requisitos → Design → Desenvolvimento →
+  Validação → Publicação (fixas para todo projeto), cada uma com o próprio estado
+  (Pendente, Em andamento, Em revisão, Concluída) e a data da última alteração. O
+  painel lateral mostra um resumo com barra de progresso e troca rápida; o botão
+  "Abrir projeto" leva à página do projeto, com a linha do tempo das etapas.
+- O status geral do projeto é **calculado pelas etapas** (todas pendentes = Não
+  iniciado; todas concluídas = Concluído; senão Em andamento). "Não finalizado" é
+  marcado à mão e trava o cálculo até o projeto ser retomado.
 - Ao final de um semestre, iniciar um novo quadro (ex: 2027.1) sem apagar os
   projetos do quadro anterior — eles ficam no histórico.
 - Buscar (sem diferenciar acento/maiúsculas), filtrar por status e ordenar a tabela
@@ -41,14 +48,20 @@ semestre.
 - Link do projeto como se fosse uma "loja de aplicativos" desenvolvidos pelo setor
   (feature sugerida, mas fica para uma fase futura).
 
-### Próximas funcionalidades (registradas em 28/09/2026, ainda não implementadas)
+### Próximas funcionalidades (registradas em 28/09 e 30/09/2026, ainda não implementadas)
 
-- **Etapas do projeto** — *confirmada, será aplicada.* Cada projeto passa por
-  etapas: entrega de requisitos → design → desenvolvimento → validação →
-  publicação (e possivelmente outras). Cada etapa tem o próprio status
-  (ex: pendente, em andamento, finalizada). O painel lateral do projeto passa a
-  mostrar o acompanhamento dessas etapas. Lista final de etapas, status de etapa
-  e relação com o status geral do projeto ainda a definir.
+- **Designer responsável** — *sugestão da apresentação (30/09/2026).* Registrar
+  quem fez a prototipagem no Figma (análogo aos devs responsáveis).
+- **Prazos** — *sugestão (30/09/2026), formato ainda a pensar* (prazo do projeto?
+  por etapa? alertas de atraso?).
+- **Observação** — *sugestão (30/09/2026), a pensar* (por etapa, por projeto ou
+  ambos). Já tinha sido descartada na primeira versão das etapas; voltou como
+  pedido de quem viu a apresentação.
+- **Papéis de acesso** — *sugestão (30/09/2026), a desenhar.* Separar quem só
+  visualiza (ex: alguém de fora que quer ver como está um projeto — sem editar
+  nada), a equipe (edita tudo) e os estagiários (só algumas funções). Exige
+  **login**, que estava fora do MVP (acesso por link) — é a mudança de maior
+  impacto das sugestões e deve ser planejada antes das outras que dependam dela.
 - **Contato do desenvolvedor** — *ideia, ainda será pensada.* Registrar contato
   (ex: e-mail/telefone) dos devs responsáveis.
 - **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,

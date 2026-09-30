@@ -1,0 +1,23 @@
+<%# Linha do tempo horizontal (md+). No celular fica escondida: a lista de etapas logo abaixo já
+    mostra marcador, nome e estado em ordem. O traço que chega numa etapa fica verde quando a
+    anterior está concluída. %>
+<ol aria-label="Linha do tempo das etapas" class="hidden md:flex md:flex-row">
+  <% anterior = nil %>
+  <% projeto.etapas.each.with_index(1) do |etapa, numero| %>
+    <li class="relative flex items-center gap-3 md:flex-1 md:flex-col md:gap-2 md:text-center">
+      <% if anterior %>
+        <span aria-hidden="true"
+              class="absolute -top-4 left-4 h-4 w-0.5 -translate-x-1/2 md:top-4 md:left-[calc(-50%+1.25rem)] md:h-0.5 md:w-[calc(100%-2.5rem)] md:translate-x-0 <%= anterior.concluida? ? 'bg-green-600' : 'bg-zinc-200' %>"></span>
+      <% end %>
+      <span aria-hidden="true"
+            class="relative flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold <%= classes_marcador(etapa.estado) %>">
+        <%= etapa.concluida? ? "✓" : numero %>
+      </span>
+      <span class="min-w-0">
+        <span class="block text-sm font-semibold text-zinc-900"><%= etapa.rotulo_nome %></span>
+        <span class="block text-xs text-zinc-600"><%= etapa.rotulo_estado %></span>
+      </span>
+    </li>
+    <% anterior = etapa %>
+  <% end %>
+</ol>

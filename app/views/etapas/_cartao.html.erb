@@ -1,0 +1,29 @@
+<%# Uma etapa na página do projeto: marcador, nome e os 4 estados num seletor segmentado (um clique salva). %>
+<% erros = etapa.errors[:estado] %>
+<article class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-4">
+  <div class="flex min-w-0 flex-1 items-center gap-3">
+    <span aria-hidden="true"
+          class="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold <%= classes_marcador(etapa.estado) %>">
+      <%= etapa.concluida? ? "✓" : numero %>
+    </span>
+    <div class="min-w-0">
+      <h3 class="text-sm font-semibold text-zinc-900"><%= etapa.rotulo_nome %></h3>
+      <% if etapa.alterada? %>
+        <p class="text-xs text-zinc-600">atualizado em <%= etapa.updated_at.strftime("%d/%m") %></p>
+      <% end %>
+    </div>
+  </div>
+  <%= form_with model: etapa, url: projeto_etapa_path(projeto, etapa, @filtros || {}),
+        class: "grid grid-cols-2 gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-1 sm:flex sm:shrink-0",
+        aria: { label: "Estado de #{etapa.rotulo_nome}" } do |f| %>
+    <% Etapa::ROTULOS_ESTADO.each do |chave, rotulo| %>
+      <% atual = etapa.estado == chave %>
+      <%= f.button rotulo, type: "submit", name: "etapa[estado]", value: chave, aria: { pressed: atual },
+            id: dom_id(etapa, "estado_#{chave}"),
+            class: "cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary #{atual ? "#{classes_estado(chave)} shadow-sm" : 'border-transparent text-zinc-600 hover:bg-white hover:text-zinc-900'}" %>
+    <% end %>
+  <% end %>
+  <% if erros.any? %>
+    <p class="text-xs font-medium text-red-600"><%= erros.to_sentence %></p>
+  <% end %>
+</article>

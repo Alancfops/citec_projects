@@ -68,14 +68,14 @@ substituindo o quadro físico como fonte de verdade.
 - Autenticação/login (ver seção 9 — só entra se o acesso via link deixar de
   ser suficiente).
 - Contas de usuário individuais/multiusuário com permissões diferenciadas.
-- **Etapas do projeto** *(confirmada para a próxima fase)*: acompanhamento
-  por etapas — entrega de requisitos, design, desenvolvimento, validação,
-  publicação e outras —, cada uma com status próprio (pendente, em andamento,
-  finalizada...). O painel lateral passa a exibir as etapas. Detalhes a definir.
 - **Contato do desenvolvedor** *(ideia em avaliação)*.
 - **Galeria do projeto finalizado** *(ideia em avaliação)*: telas, logo e
   outras imagens após a conclusão.
 - **Importar/exportar CSV e Excel**: aguarda a planilha modelo do setor.
+- **Sugestões da apresentação (30/09/2026), a desenhar:** designer responsável
+  pela prototipagem no Figma; prazos; observação; **papéis de acesso**
+  (visitante só visualiza, equipe edita, estagiário com funções limitadas) —
+  este último exige autenticação e reabre a decisão da seção 9.
 
 ## 6. Modelo de dados
 
@@ -102,8 +102,17 @@ substituindo o quadro físico como fonte de verdade.
 | Concluído | Projeto finalizado com sucesso |
 | Não finalizado | Projeto encerrado sem conclusão |
 
-Não há transições restritas definidas — qualquer status pode ser alterado para
-qualquer outro pelo usuário, a qualquer momento.
+O status é **calculado pelas etapas** (seção 6.4): todas pendentes = Não
+iniciado; todas concluídas = Concluído; qualquer outra combinação = Em andamento.
+Só "Não finalizado" é marcado à mão; enquanto marcado, o cálculo não mexe no
+status, e ao retomar o projeto ele volta ao calculado.
+
+### 6.4 Etapas do projeto
+
+Todo projeto tem as mesmas 5 etapas, nesta ordem: Requisitos, Design,
+Desenvolvimento, Validação, Publicação. Cada etapa tem um estado — Pendente, Em
+andamento, Em revisão ou Concluída — e a data da última alteração. Não há
+observação nem prazo por etapa.
 
 ### 6.3 Semestre
 
@@ -123,7 +132,8 @@ semestre. Semestres não têm campos além do identificador no MVP.
   dados completos.
 - **RF06**: O usuário deve poder editar qualquer campo de um projeto
   existente.
-- **RF07**: O usuário deve poder alterar o status de um projeto.
+- **RF07**: O usuário deve poder marcar um projeto como "Não finalizado" e
+  retomá-lo; os demais status são calculados pelas etapas (RF12).
 - **RF08**: Novos projetos devem ser criados com status "Não iniciado" por
   padrão.
 - **RF09**: Ao criar um novo semestre/quadro, os projetos de semestres
@@ -134,6 +144,12 @@ semestre. Semestres não têm campos além do identificador no MVP.
   com filtro opcional de status.
 - **RF11**: A tabela do quadro e a busca geral devem ser paginadas (50 por
   página), mantendo busca, filtro e ordenação ao trocar de página.
+- **RF12**: Cada projeto deve ter as 5 etapas fixas (seção 6.4). O painel
+  lateral (clique no quadro) mostra um resumo — barra de progresso e lista com
+  troca rápida de estado — e o botão "Abrir projeto"; a página do projeto
+  (acesso direto a `/projetos/:id`) mostra a linha do tempo e cada etapa com os
+  4 estados como botões. O status geral, a linha do quadro e os contadores se
+  atualizam sem recarregar.
 
 ## 8. Requisitos não funcionais
 
@@ -202,6 +218,10 @@ semestre. Semestres não têm campos além do identificador no MVP.
   `unaccent` do PostgreSQL.
 - **Deploy → systemd + Puma + proxy reverso**: mais simples que Capistrano
   para um servidor e uma equipe pequena; ver `docs/deploy.md`.
+- **Etapas (30/09/2026)**: 5 etapas fixas para todo projeto, 4 estados
+  (Pendente, Em andamento, Em revisão, Concluída), status geral calculado com
+  "Não finalizado" manual; cards dentro do projeto (não colunas no quadro).
+  Observação e prazo por etapa descartados pelo usuário.
 
 ## 13. Referências
 
