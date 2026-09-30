@@ -9,8 +9,11 @@ class EtapasControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal "em_revisao", etapa.reload.estado
     assert_equal "em_andamento", projeto.status
-    assert_turbo_stream action: "replace", target: "etapa_#{etapa.id}" do
+    assert_turbo_stream action: "replace", target: "etapas_resumo_projeto_#{projeto.id}" do
       assert_select "option[selected][value=em_revisao]"
+    end
+    assert_turbo_stream action: "replace", target: "etapas_pagina_projeto_#{projeto.id}" do
+      assert_select "button[aria-pressed=true][value=em_revisao]"
       assert_select "p", /atualizado em/
     end
     assert_turbo_stream action: "replace", target: "status_projeto_#{projeto.id}" do
@@ -27,8 +30,8 @@ class EtapasControllerTest < ActionDispatch::IntegrationTest
     assert_turbo_stream action: "replace", target: "linha_projeto_#{projeto.id}" do
       assert_select "a[href='#{projeto_path(projeto, filtros)}']"
     end
-    assert_turbo_stream action: "replace", target: "etapa_#{etapa.id}" do
-      assert_select "form[action='#{projeto_etapa_path(projeto, etapa, filtros)}']"
+    assert_turbo_stream action: "replace", target: "etapas_resumo_projeto_#{projeto.id}" do
+      assert_select "form[action=?]", projeto_etapa_path(projeto, etapa, filtros)
     end
   end
 
@@ -42,8 +45,11 @@ class EtapasControllerTest < ActionDispatch::IntegrationTest
     patch projeto_etapa_path(projeto, etapa), as: :turbo_stream, params: { etapa: { estado: "talvez" } }
     assert_response :unprocessable_content
     assert_equal "pendente", etapa.reload.estado
-    assert_turbo_stream action: "replace", target: "etapa_#{etapa.id}", status: :unprocessable_content do
-      assert_select "p", /não é válido/
+    assert_turbo_stream action: "replace", target: "etapas_pagina_projeto_#{projeto.id}", status: :unprocessable_content do
+      assert_select "p", text: /não é válido/, count: 1
+    end
+    assert_turbo_stream action: "replace", target: "etapas_resumo_projeto_#{projeto.id}", status: :unprocessable_content do
+      assert_select "p", text: /não é válido/, count: 1
     end
     assert_no_match(/status_projeto_/, response.body)
   end

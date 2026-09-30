@@ -1,3 +1,5 @@
 <%= turbo_stream.replace dom_id(@projeto, :linha), partial: "projetos/linha", locals: { projeto: @projeto } %>
 <%= render "projetos/contadores", quadro: @projeto.quadro %>
+<%# Na página completa não há painel: o bloco de status é o que mostra "Não finalizado"/"Retomar". %>
+<%= turbo_stream.replace dom_id(@projeto, :status), partial: "projetos/status", locals: { projeto: @projeto } %>
 <%= turbo_stream.update "painel", partial: "projetos/detalhe", locals: { projeto: @projeto } %>
