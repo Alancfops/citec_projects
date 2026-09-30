@@ -20,26 +20,11 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     assert_select "dd span", text: "—"
   end
 
-  test "link direto renderiza o quadro do projeto com o painel aberto" do
-    projeto = projeto_chamado("AgilPlack")
-    get projeto_path(projeto)
-    assert_response :success
-    assert_select "summary", /2026\.1/
-    assert_select "turbo-frame#tabela"
-    assert_select "turbo-frame#painel h2", "AgilPlack"
-  end
-
   test "painel aberto via frame mantém filtros na URL de fechar" do
     projeto = projeto_chamado("Identifica foto")
     get projeto_path(projeto, q: "sist"), headers: FRAME
     assert_response :success
     assert_select "[data-painel-url-fechar-value*='q=sist']"
-  end
-
-  test "acesso direto ao projeto com filtro mostra o quadro filtrado atrás do painel" do
-    get projeto_path(projeto_chamado("Identifica foto"), status: "concluido")
-    assert_response :success
-    assert_select "#projetos-linhas a", text: /Sist\. Gestor/, count: 0
   end
 
   test "projeto inexistente responde 404" do
@@ -133,15 +118,38 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "detalhe mostra o status, o botão de não finalizado e as 5 etapas em ordem" do
-    projeto = projeto_chamado("Identifica foto")
-    get projeto_path(projeto), headers: FRAME
+  test "link direto abre a página completa do projeto, sem o quadro" do
+    projeto = projeto_chamado("AgilPlack")
+    get projeto_path(projeto)
+    assert_response :success
+    assert_select "turbo-frame#tabela", 0
+    assert_select "turbo-frame#painel", 0
+    assert_select "h1", "AgilPlack"
+    assert_select "a[href='#{quadro_path(projeto.quadro)}']", /Voltar ao quadro 2026\.1/
+    assert_select "ol[aria-label='Linha do tempo das etapas'] li", 5
+    assert_select "##{dom_id(projeto, :etapas_pagina)}", /5 de 5 concluídas/
+    assert_select "##{dom_id(projeto, :etapas_pagina)} article", 5
+    assert_select "##{dom_id(projeto, :etapas_pagina)} button[name='etapa[estado]']", 20
+    assert_select "##{dom_id(projeto, :etapas_pagina)} button[aria-pressed=true][value=concluida]", 5
     assert_select "##{dom_id(projeto, :status)} span", "Concluído"
-    assert_select "##{dom_id(projeto, :status)} form[action='#{projeto_path(projeto)}'] input[name='projeto[nao_finalizado]'][value='1']"
-    assert_select "##{dom_id(projeto, :status)} button", "Marcar como não finalizado"
-    rotulos = css_select("section[aria-labelledby=etapas-titulo] li label").map { |label| label.text.strip }
+    assert_select "a[href='#{edit_projeto_path(projeto)}']", "Editar"
+  end
+
+  test "página completa volta ao quadro mantendo busca e página" do
+    projeto = projeto_chamado("Identifica foto")
+    get projeto_path(projeto, q: "foto", page: "2")
+    assert_select "a[href=?]", quadro_path(projeto.quadro, q: "foto", page: "2"), text: /Voltar ao quadro/
+  end
+
+  test "painel mostra resumo das etapas com progresso e botão para abrir o projeto" do
+    projeto = projeto_chamado("Biomedcells 2.0")
+    get projeto_path(projeto), headers: FRAME
+    assert_select "turbo-frame#painel ##{dom_id(projeto, :status)} button", "Marcar como não finalizado"
+    assert_select "##{dom_id(projeto, :etapas_resumo)} [role=progressbar][aria-valuenow='0'][aria-valuemax='5']"
+    assert_select "##{dom_id(projeto, :etapas_resumo)} form[data-controller=envio-automatico] select[name='etapa[estado]']", 5
+    rotulos = css_select("##{dom_id(projeto, :etapas_resumo)} li label").map { |label| label.text.strip }
     assert_equal Etapa::ROTULOS_NOME.values, rotulos
-    assert_select "section[aria-labelledby=etapas-titulo] form[data-controller=envio-automatico] select[name='etapa[estado]']", 5
+    assert_select "a[href='#{projeto_path(projeto)}'][data-turbo-frame=_top]", "Abrir projeto"
     assert_select "select[name='projeto[status]']", 0
   end
 
@@ -155,6 +163,9 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { nao_finalizado: "1" } }
     assert_equal "nao_finalizado", projeto.reload.status
     assert_turbo_stream action: "update", target: "contador_nao_finalizado"
+    assert_turbo_stream action: "replace", target: "status_projeto_#{projeto.id}" do
+      assert_select "button", "Retomar projeto"
+    end
     assert_turbo_stream action: "update", target: "painel" do
       assert_select "button", "Retomar projeto"
     end
@@ -225,14 +236,6 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
   test "painel aberto via frame mantém a página na URL de fechar" do
     get projeto_path(projeto_chamado("Identifica foto"), q: "foto", page: 2), headers: FRAME
     assert_select "[data-painel-url-fechar-value*='page=2']"
-  end
-
-  test "acesso direto ao projeto pagina o quadro de trás com links para o quadro" do
-    projeto = projeto_chamado("Identifica foto")
-    get projeto_path(projeto, q: "foto")
-    pagy = controller.instance_variable_get(:@pagy)
-    assert_equal 1, pagy.page
-    assert pagy.page_url(1).start_with?(quadro_path(projeto.quadro)), pagy.page_url(1)
   end
 
   test "formulário tem finalidade como lista com opção em branco e campo para outra" do

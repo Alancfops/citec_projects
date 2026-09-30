@@ -1,4 +1,7 @@
 <% content_for :title, @projeto.nome %>
-<%= render layout: "projetos/no_painel" do %>
-  <%= render "projetos/detalhe", projeto: @projeto %>
+<%# Clique no quadro (frame "painel") abre o resumo; acesso direto abre a página completa. %>
+<% if turbo_frame_request? %>
+  <%= turbo_frame_tag "painel" do %><%= render "projetos/detalhe", projeto: @projeto %><% end %>
+<% else %>
+  <%= render "projetos/pagina", projeto: @projeto %>
 <% end %>

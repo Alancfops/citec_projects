@@ -1,14 +1,9 @@
 <%= render layout: "projetos/painel", locals: { titulo: projeto.nome, quadro: projeto.quadro, rotulo: "Detalhes do projeto" } do %>
   <%= render "projetos/status", projeto: projeto %>
 
-  <section aria-labelledby="etapas-titulo" class="space-y-2">
-    <h3 id="etapas-titulo" class="text-[11px] font-semibold text-zinc-600 uppercase">Etapas</h3>
-    <ol class="grid gap-2 sm:grid-cols-2">
-      <% projeto.etapas.each do |etapa| %>
-        <li><%= render "etapas/etapa", etapa: etapa %></li>
-      <% end %>
-    </ol>
-  </section>
+  <%= render "etapas/resumo", projeto: projeto %>
+
+  <%= link_to "Abrir projeto", projeto_path(projeto), data: { turbo_frame: "_top" }, class: "botao-primario w-full" %>
 
   <dl class="space-y-4 py-2">
     <% campos_detalhe(projeto).each do |rotulo, valor| %>

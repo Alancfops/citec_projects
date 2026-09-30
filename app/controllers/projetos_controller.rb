@@ -15,8 +15,9 @@ class ProjetosController < ApplicationController
     @pagy, @projetos = paginar(resultado, path: projetos_path, params: @filtros)
   end
 
+  # Frame "painel": resumo sobre o quadro; acesso direto: página completa (sem o quadro atrás).
   def show
-    preparar_pagina(@projeto.quadro)
+    @filtros = filtros_atuais
   end
 
   def new

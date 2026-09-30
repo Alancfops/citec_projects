@@ -16,4 +16,11 @@ class EtapasHelperTest < ActionView::TestCase
     assert_equal "bg-green-600", classes_ponto("concluida")
     assert_equal "bg-zinc-300", classes_ponto("desconhecido")
   end
+
+  test "marcadores da linha do tempo têm texto com contraste AA sobre a cor do estado" do
+    assert_equal "bg-zinc-200 text-zinc-700", classes_marcador("pendente")
+    assert_equal "bg-secondary text-secondary-900", classes_marcador("em_andamento")
+    assert_equal "bg-accent text-accent-900", classes_marcador("em_revisao")
+    assert_equal "bg-green-600 text-white", classes_marcador("concluida")
+  end
 end

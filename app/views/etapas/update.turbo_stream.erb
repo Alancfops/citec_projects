@@ -1,4 +1,5 @@
-<%= turbo_stream.replace dom_id(@etapa), partial: "etapas/etapa", locals: { etapa: @etapa } %>
+<%= turbo_stream.replace dom_id(@projeto, :etapas_resumo), partial: "etapas/resumo", locals: { projeto: @projeto } %>
+<%= turbo_stream.replace dom_id(@projeto, :etapas_pagina), partial: "etapas/pagina", locals: { projeto: @projeto } %>
 <% if @etapa.errors.none? %>
   <%= turbo_stream.replace dom_id(@projeto, :status), partial: "projetos/status", locals: { projeto: @projeto } %>
   <%= turbo_stream.replace dom_id(@projeto, :linha), partial: "projetos/linha", locals: { projeto: @projeto } %>
