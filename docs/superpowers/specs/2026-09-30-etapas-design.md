@@ -35,15 +35,18 @@ Nova tabela `etapas`:
 
 Model `Etapa` (`belongs_to :projeto`):
 - `NOMES` e `ESTADOS` são constantes com os rótulos em português, no mesmo padrão de
-  `Projeto::ROTULOS_STATUS`. As check constraints são geradas a partir delas, então mudar um estado
-  depois é só editar a constante e escrever uma migration que troca a constraint.
+  `Projeto::ROTULOS_STATUS`. As check constraints ficam escritas por extenso na migration (padrão
+  das migrations existentes), e um teste confere que o banco aceita exatamente os valores das
+  constantes. Mudar um estado depois = editar a constante + migration que troca a constraint.
 - Validações de inclusão para `nome` e `estado`, e de unicidade de `nome` por projeto.
 
 `Projeto`:
 - `has_many :etapas, -> { in_order_of(:nome, Etapa::NOMES) }, dependent: :destroy`: as etapas
   sempre saem na ordem do fluxo.
-- Todo projeto novo nasce com as 5 etapas pendentes (`after_create`). O status geral do projeto
-  continua começando como "Não iniciado" (RF08).
+- Todo projeto novo nasce com as 5 etapas (`after_create`), coerentes com o status inicial dele
+  (`Etapa.estados_iniciais(status)`, mesma tabela da migração de dados abaixo). Pela tela o status
+  inicial é sempre "Não iniciado" (RF08), então na prática nascem as 5 pendentes; seeds e fixtures
+  que criam projetos já concluídos ganham etapas coerentes sem código extra.
 
 ## Status geral
 
@@ -55,16 +58,19 @@ a ordenação e a busca do quadro dependem dela e não mudam. O que muda é quem
 - todas concluídas → `concluido`
 - qualquer outra combinação → `em_andamento`
 
-**Quando recalcula:** sempre que o estado de uma etapa muda. `Etapa` tem um `after_save` que chama
+**Quando recalcula:** sempre que o estado de uma etapa muda. `Etapa` tem um `after_update` que chama
 `projeto.recalcular_status!`, dentro da mesma transação, então a etapa e o status nunca ficam
-dessincronizados.
+dessincronizados. O recálculo lê os estados do banco (não da associação em memória) e grava só o
+status (`update_columns`), sem passar pelas validações do projeto: um projeto antigo com algum
+campo inválido não trava a troca de etapa.
 
 **Exceção "Não finalizado"** (projeto abandonado ou encerrado sem terminar):
 - É marcada à mão no painel. Enquanto estiver marcada, `recalcular_status!` não mexe no status, e as
   etapas continuam editáveis (o histórico fica registrado).
 - Ao desmarcar, o status volta a ser o calculado pelas etapas.
-- Interface do model: `Projeto#marcar_nao_finalizado!` e `Projeto#retomar!`. O `update` do controller
-  deixa de aceitar `status` livre e passa a aceitar só o campo booleano `nao_finalizado`.
+- Interface do model: o atributo `Projeto#nao_finalizado=` (booleano; `true` marca, `false` volta ao
+  calculado), usado pelo `update` comum. O controller deixa de aceitar `status` livre e passa a
+  aceitar só `nao_finalizado`.
 
 **Invariante:** fora do "Não finalizado", `status == status_pelas_etapas`. Os testes garantem isso.
 
@@ -92,7 +98,8 @@ em `test/db/`, no mesmo padrão de `converte_finalidade_para_lista_test.rb`.
   - Com sucesso, responde via Turbo Stream substituindo: o card da etapa, o bloco de status do painel,
     a linha do projeto no quadro (a pílula de status muda) e os contadores. Sem Turbo, redireciona para
     o projeto.
-  - Com estado inválido, responde 422 e mostra de novo o card com a mensagem de erro.
+  - Com estado inválido (só acontece forjando a requisição), responde 422: via Turbo Stream mostra
+    de novo o card com a mensagem de erro; sem Turbo, só o 422.
 - `ProjetosController#update`: `status` sai dos parâmetros permitidos e entra `nao_finalizado`
   (booleano). O caminho "troca só de status", que renderiza `show` quando dá erro, passa a valer para
   essa troca.
@@ -137,7 +144,9 @@ em `test/db/`, no mesmo padrão de `converte_finalidade_para_lista_test.rb`.
   - update em HTML;
   - estado inválido → 422;
   - etapa de outro projeto → 404.
-- **`ProjetosController`**: marcar e desmarcar "Não finalizado"; `status` enviado direto é ignorado.
+- **`ProjetosController`**: marcar e desmarcar "Não finalizado"; `status` enviado direto é ignorado;
+  se o projeto tiver outro campo inválido, responde 422 com a mensagem e a pílula mostra o status
+  que continua valendo.
 
 ## Fora do escopo
 
