@@ -117,6 +117,9 @@ class Projeto < ApplicationRecord
     end
   end
 
+  # Para exibir (conta nas etapas já carregadas).
+  def etapas_concluidas = etapas.count(&:concluida?)
+
   def devs_texto = devs_responsaveis.join(", ")
 
   def devs_texto=(texto)

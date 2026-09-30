@@ -275,4 +275,9 @@ class ProjetoTest < ActiveSupport::TestCase
       Projeto.where(id: projeto.id).delete_all
     end
   end
+
+  test "etapas_concluidas conta as etapas concluídas" do
+    assert_equal 5, projeto_chamado("Identifica foto").etapas_concluidas
+    assert_equal 0, projeto_chamado("Biomedcells 2.0").etapas_concluidas
+  end
 end

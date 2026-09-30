@@ -37,6 +37,7 @@ class Etapa < ApplicationRecord
 
   def rotulo_nome = ROTULOS_NOME.fetch(nome, nome)
   def rotulo_estado = ROTULOS_ESTADO.fetch(estado, estado)
+  def concluida? = estado == "concluida"
 
   # Criada e nunca mexida: created_at == updated_at (o card esconde o "atualizado em").
   def alterada? = updated_at.present? && created_at.present? && updated_at > created_at
