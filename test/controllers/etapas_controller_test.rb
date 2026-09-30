@@ -72,4 +72,14 @@ class EtapasControllerTest < ActionDispatch::IntegrationTest
     etapa_salva = Etapa.find(etapa.id)
     assert_equal [ "design", projeto.id ], [ etapa_salva.nome, etapa_salva.projeto_id ]
   end
+
+  test "blocos de etapas são atualizados por morph, com ids estáveis para manter o foco" do
+    patch projeto_etapa_path(projeto, etapa), as: :turbo_stream, params: { etapa: { estado: "em_andamento" } }
+    %w[resumo pagina].each do |bloco|
+      assert_select "turbo-stream[action=replace][method=morph][target=etapas_#{bloco}_projeto_#{projeto.id}]"
+    end
+    assert_turbo_stream action: "replace", target: "etapas_pagina_projeto_#{projeto.id}" do
+      assert_select "button##{dom_id(etapa, :estado_em_andamento)}[aria-pressed=true]"
+    end
+  end
 end

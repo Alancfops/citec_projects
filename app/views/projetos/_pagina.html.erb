@@ -29,7 +29,7 @@
           </div>
         <% end %>
       </dl>
-      <%= link_to "Editar", edit_projeto_path(projeto), class: "botao-secundario w-full" %>
+      <%= link_to "Editar", edit_projeto_path(projeto, @filtros || {}), class: "botao-secundario w-full" %>
     </aside>
   </div>
 </main>

@@ -19,6 +19,7 @@
     <% Etapa::ROTULOS_ESTADO.each do |chave, rotulo| %>
       <% atual = etapa.estado == chave %>
       <%= f.button rotulo, type: "submit", name: "etapa[estado]", value: chave, aria: { pressed: atual },
+            id: dom_id(etapa, "estado_#{chave}"),
             class: "cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary #{atual ? "#{classes_estado(chave)} shadow-sm" : 'border-transparent text-zinc-600 hover:bg-white hover:text-zinc-900'}" %>
     <% end %>
   <% end %>

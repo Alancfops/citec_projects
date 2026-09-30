@@ -153,6 +153,15 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name='projeto[status]']", 0
   end
 
+  test "abrir projeto e editar levam busca e página adiante" do
+    projeto = projeto_chamado("Identifica foto")
+    filtros = { q: "foto", page: "2" }
+    get projeto_path(projeto, filtros), headers: FRAME
+    assert_select "a[href=?]", projeto_path(projeto, filtros), text: "Abrir projeto"
+    get projeto_path(projeto, filtros)
+    assert_select "a[href=?]", edit_projeto_path(projeto, filtros), text: "Editar"
+  end
+
   test "etapa nunca alterada não mostra data" do
     get projeto_path(projeto_chamado("S/N")), headers: FRAME
     assert_select "p", text: /atualizado em/, count: 0

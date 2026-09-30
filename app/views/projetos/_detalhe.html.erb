@@ -3,7 +3,7 @@
 
   <%= render "etapas/resumo", projeto: projeto %>
 
-  <%= link_to "Abrir projeto", projeto_path(projeto), data: { turbo_frame: "_top" }, class: "botao-primario w-full" %>
+  <%= link_to "Abrir projeto", projeto_path(projeto, @filtros || {}), data: { turbo_frame: "_top" }, class: "botao-primario w-full" %>
 
   <dl class="space-y-4 py-2">
     <% campos_detalhe(projeto).each do |rotulo, valor| %>
