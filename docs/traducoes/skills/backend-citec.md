@@ -2,7 +2,7 @@
 
 ---
 name: backend-citec
-description: Orientações de desenvolvimento backend para o gerenciador de projetos CITEC (Ruby on Rails). Use sempre que escrever ou alterar models, controllers, migrations, services, background jobs ou qualquer código Ruby do lado servidor neste projeto. Exige cobertura de testes em toda mudança de backend, práticas de clean code/convenções Rails e uma passada obrigatória de code-review depois da implementação. Cobre a stack atual (Rails, PostgreSQL no Neon, automação de tarefas via Makefile, sem Docker) — marcada como um retrato que pode mudar conforme o projeto evolui, então confira de novo o docs/requisitos.md se a stack parecer desatualizada.
+description: Orientações de desenvolvimento backend para o gerenciador de projetos CITEC (Ruby on Rails). Use sempre que escrever ou alterar models, controllers, migrations, services, background jobs ou qualquer código Ruby do lado servidor neste projeto. Exige cobertura de testes em toda mudança de backend, práticas de clean code/convenções Rails e uma passada obrigatória de code-review depois da implementação. Cobre a stack atual (Rails, PostgreSQL próprio, automação de tarefas via Makefile, sem Docker) — marcada como um retrato que pode mudar conforme o projeto evolui, então confira de novo o docs/requisitos.md se a stack parecer desatualizada.
 ---
 
 # Backend — Gerenciador de Projetos CITEC
@@ -14,7 +14,7 @@ Orientações para qualquer trabalho do lado servidor neste repositório: models
 ## Stack (retrato atual — `docs/requisitos.md` é a fonte de verdade)
 
 - **Ruby on Rails**, escolhido de propósito para este perfil pesado em CRUD (Active Record se encaixa bem).
-- **PostgreSQL no Neon** (serverless, retoma sozinho ao receber conexão — não precisa despausar manualmente).
+- **PostgreSQL próprio** — instalado localmente em dev/teste (`citec_development`, `citec_test`, testes em paralelo), no servidor da faculdade em produção (ver `docs/deploy.md`). Substituiu o Neon em 30/09/2026.
 - **Sem Docker**, nem em dev nem em deploy.
 - **Makefiles** encapsulam as tarefas comuns (setup, servidor, migrations, testes) em vez de comandos `rails`/`rake` crus — confira o Makefile real para saber os nomes dos targets antes de presumir que um existe (ex.: não presuma que o nome é `make test` sem conferir).
 - **Hospedagem**: o servidor da própria faculdade; detalhes (SO, processo de deploy) ainda a definir — não embuta suposições específicas de deploy no código da aplicação.

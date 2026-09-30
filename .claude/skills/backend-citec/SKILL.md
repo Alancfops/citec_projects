@@ -1,6 +1,6 @@
 ---
 name: backend-citec
-description: Backend development guidance for the CITEC project manager (Ruby on Rails). Use this whenever writing or changing models, controllers, migrations, services, background jobs, or any server-side Ruby code in this project. Enforces test coverage on every backend change, clean-code/Rails-convention practices, and a required code-review pass after implementation. Covers the current stack (Rails, PostgreSQL on Neon, Makefile-based task automation, no Docker) — flagged as a snapshot that can change as the project evolves, so re-check docs/requisitos.md if the stack seems out of date.
+description: Backend development guidance for the CITEC project manager (Ruby on Rails). Use this whenever writing or changing models, controllers, migrations, services, background jobs, or any server-side Ruby code in this project. Enforces test coverage on every backend change, clean-code/Rails-convention practices, and a required code-review pass after implementation. Covers the current stack (Rails, self-hosted PostgreSQL, Makefile-based task automation, no Docker) — flagged as a snapshot that can change as the project evolves, so re-check docs/requisitos.md if the stack seems out of date.
 ---
 
 # Backend — CITEC Project Manager
@@ -12,7 +12,7 @@ Guidance for any server-side work in this repo: models, controllers, migrations,
 ## Stack (current snapshot — `docs/requisitos.md` is the source of truth)
 
 - **Ruby on Rails**, chosen deliberately for this CRUD-heavy profile (Active Record fits well).
-- **PostgreSQL on Neon** (serverless, auto-resumes on connection — no manual unpause).
+- **Self-hosted PostgreSQL** — local install in dev/test (`citec_development`, `citec_test`, parallel tests), on the college server in production (see `docs/deploy.md`). Replaced Neon on 2026-09-30.
 - **No Docker**, dev or deploy.
 - **Makefiles** wrap common tasks (setup, server, migrations, tests) instead of bare `rails`/`rake` commands — check the actual Makefile for real target names before assuming one exists (e.g. don't assume `make test` is the name without checking).
 - **Hosting**: the college's own server, details (OS, deploy process) still TBD — don't bake deploy-specific assumptions into application code.
