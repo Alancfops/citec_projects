@@ -158,3 +158,40 @@ em `test/db/`, no mesmo padrão de `converte_finalidade_para_lista_test.rb`.
 
 `docs/requisitos.md` e `docs/prd.md`: a funcionalidade sai de "Próximas funcionalidades" e vira
 requisito (RF12), com as decisões acima.
+
+---
+
+## Revisão 2 (30/09/2026) — página do projeto e resumo no painel
+
+Aprovado pelo usuário depois de testar a primeira versão. Sem observação por etapa (confirmado de
+novo) e sem mudança no banco.
+
+### Um endereço, duas visões
+- `GET /projetos/:id` pedido pelo frame `painel` (clique na linha do quadro) → **painel de resumo**.
+- `GET /projetos/:id` direto (botão "Abrir projeto", link enviado, recarregar, busca geral) →
+  **página completa do projeto**, sem o quadro atrás. Substitui o comportamento antigo ("quadro com o
+  painel aberto"). A edição (`/projetos/:id/edit`) não muda.
+
+### Página completa
+- Cabeçalho do app (marca + "Projetos") e o link "← Voltar ao quadro <semestre>", que mantém busca,
+  filtro, ordem e página vindos da URL.
+- Título do projeto. Ao lado (embaixo, no celular), uma coluna com o bloco de status (pílula + botão
+  Não finalizado), os dados do projeto e o botão Editar.
+- **Linha do tempo** das 5 etapas: marcador numerado por etapa, na cor do estado (✓ quando
+  concluída), ligados por um traço, com nome e estado. Horizontal a partir de `md`, vertical no
+  celular. Mostra "N de 5 concluídas".
+- **Cards** numerados ("2 · Design") com estado, "atualizado em" e os **4 botões de estado** lado a
+  lado. O atual fica destacado na cor dele (`aria-pressed="true"`) e um clique salva.
+
+### Painel de resumo
+- Bloco de status, depois "Etapas" com a **barra de progresso** ("N de 5") e a **lista compacta**:
+  ponto colorido, nome e um seletor pequeno de estado que salva sozinho.
+- Botão **"Abrir projeto"** (sai do frame, vai para a página completa), dados do projeto e Editar.
+
+### Atualização
+A troca de estado de uma etapa responde com Turbo Stream substituindo os blocos inteiros das etapas:
+o resumo do painel (`etapas_resumo_projeto_<id>`) e o da página (`etapas_pagina_projeto_<id>`).
+Também substitui o bloco de status, a linha do quadro e os contadores. Alvos que não estão na tela
+são ignorados pelo Turbo. Com estado inválido (requisição forjada), os blocos voltam com a mensagem
+de erro junto da etapa. Marcar ou retomar "Não finalizado" também substitui o bloco de status, que
+é o que atualiza a página completa.
