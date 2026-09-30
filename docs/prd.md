@@ -72,6 +72,10 @@ substituindo o quadro físico como fonte de verdade.
 - **Galeria do projeto finalizado** *(ideia em avaliação)*: telas, logo e
   outras imagens após a conclusão.
 - **Importar/exportar CSV e Excel**: aguarda a planilha modelo do setor.
+- **Sugestões da apresentação (30/09/2026), a desenhar:** designer responsável
+  pela prototipagem no Figma; prazos; observação; **papéis de acesso**
+  (visitante só visualiza, equipe edita, estagiário com funções limitadas) —
+  este último exige autenticação e reabre a decisão da seção 9.
 
 ## 6. Modelo de dados
 

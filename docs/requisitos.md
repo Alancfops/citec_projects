@@ -48,8 +48,20 @@ semestre.
 - Link do projeto como se fosse uma "loja de aplicativos" desenvolvidos pelo setor
   (feature sugerida, mas fica para uma fase futura).
 
-### Próximas funcionalidades (registradas em 28/09/2026, ainda não implementadas)
+### Próximas funcionalidades (registradas em 28/09 e 30/09/2026, ainda não implementadas)
 
+- **Designer responsável** — *sugestão da apresentação (30/09/2026).* Registrar
+  quem fez a prototipagem no Figma (análogo aos devs responsáveis).
+- **Prazos** — *sugestão (30/09/2026), formato ainda a pensar* (prazo do projeto?
+  por etapa? alertas de atraso?).
+- **Observação** — *sugestão (30/09/2026), a pensar* (por etapa, por projeto ou
+  ambos). Já tinha sido descartada na primeira versão das etapas; voltou como
+  pedido de quem viu a apresentação.
+- **Papéis de acesso** — *sugestão (30/09/2026), a desenhar.* Separar quem só
+  visualiza (ex: alguém de fora que quer ver como está um projeto — sem editar
+  nada), a equipe (edita tudo) e os estagiários (só algumas funções). Exige
+  **login**, que estava fora do MVP (acesso por link) — é a mudança de maior
+  impacto das sugestões e deve ser planejada antes das outras que dependam dela.
 - **Contato do desenvolvedor** — *ideia, ainda será pensada.* Registrar contato
   (ex: e-mail/telefone) dos devs responsáveis.
 - **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,
