@@ -160,7 +160,7 @@ semestre. Semestres não têm campos além do identificador no MVP.
 | Camada | Escolha | Justificativa |
 |---|---|---|
 | Backend/Framework | Ruby on Rails | Perfil de CRUD interno com poucos usuários simultâneos; Active Record atende bem o modelo relacional; preferência declarada do usuário, validada como adequada ao caso de uso |
-| Banco de dados | PostgreSQL, hospedado no **Neon** | Serverless, retoma automaticamente após ociosidade (sem reativação manual, ao contrário do Supabase free tier); Firebase/Firestore descartado por ser NoSQL, incompatível com o modelo relacional; Firebase Data Connect descartado por depender de Cloud SQL, sem tier gratuito com auto-suspensão |
+| Banco de dados | **PostgreSQL próprio** (local no dev, no servidor da faculdade em produção) | Relacional, sem dependência de serviço externo nem de tier gratuito; backup diário com `pg_dump`. Neon usado até 30/09/2026 (ver seção 12); Firebase/Firestore descartado por ser NoSQL |
 | Frontend/UI | Hotwire (Turbo + Stimulus) | Padrão do Rails; evita frontend separado (React/Vue) e build com Node |
 | CSS | Tailwind (via gem) | Sem necessidade de pipeline Node separado |
 | Autenticação | Nenhuma no MVP | Ver seção 9 |
@@ -186,6 +186,10 @@ semestre. Semestres não têm campos além do identificador no MVP.
   capacidade de armazenamento do free tier (0,5 GB) validada como
   amplamente suficiente mesmo em cenários de crescimento (50+
   projetos/semestre por décadas). Decisão sujeita a troca futura.
+- **Neon → PostgreSQL próprio (30/09/2026)**: por decisão do usuário, dev,
+  testes e produção passam a usar Postgres instalado direto (sem Docker) — a
+  suíte de testes caiu de ~1m50s para ~10s sem a latência remota; produção
+  fica no servidor da faculdade, com backup por `pg_dump` (`make backup-prod`).
 - **Devise/login → adiado**: acesso via link direto é suficiente para o
   público interno pretendido; autenticação só entra se essa premissa mudar.
 - **Vitrine de apps ("loja de aplicativos") → adiada**: ideia validada, mas

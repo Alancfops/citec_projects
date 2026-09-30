@@ -1,21 +1,20 @@
 # Deploy — servidor da faculdade (sem Docker)
 
 Processo escolhido: **Puma gerenciado pelo systemd, atrás de um proxy reverso** (nginx, Apache ou
-Caddy), com o banco no branch `production` do Neon. Sem Docker, sem Capistrano: `git pull` + targets
+Caddy), com o PostgreSQL instalado no mesmo servidor. Sem Docker, sem Capistrano: `git pull` + targets
 do Makefile.
 
 ```
-navegador ──HTTPS──> proxy reverso (TLS) ──HTTP──> Puma 127.0.0.1:3000 ──> Neon (branch production)
+navegador ──HTTPS──> proxy reverso (TLS) ──HTTP──> Puma 127.0.0.1:3000 ──socket──> PostgreSQL (citec_production)
 ```
 
-> Nada neste documento foi executado contra o branch `production`. Antes do primeiro deploy,
-> confira cada passo no servidor.
+> Nada neste documento foi executado no servidor ainda. Antes do primeiro deploy, confira cada passo.
 
 ## 1. Pré-requisitos no servidor
 
 - Linux com `git`, `build-essential` (gcc/make), `libpq-dev` (cliente do PostgreSQL, para a gem
-  `pg`) e `libyaml-dev`. Em Debian/Ubuntu:
-  `sudo apt install git build-essential libpq-dev libyaml-dev`
+  `pg`), `libyaml-dev` e o servidor `postgresql` (16 ou mais novo). Em Debian/Ubuntu:
+  `sudo apt install git build-essential libpq-dev libyaml-dev postgresql`
 - Um usuário de sistema próprio para a aplicação, ex.: `citec`
   (`sudo adduser --system --group --home /home/citec --shell /bin/bash citec`).
 - **Ruby 3.3.6 via asdf**, instalado para o usuário `citec` (a versão está fixada em
@@ -25,21 +24,26 @@ navegador ──HTTPS──> proxy reverso (TLS) ──HTTP──> Puma 127.0.0.
   asdf install ruby 3.3.6
   ```
 - Não precisa de Node: o Tailwind vem como binário pela gem `tailwindcss-rails`.
-- Saída de rede para o Neon (porta 5432, região São Paulo).
+- **Banco:** um papel no Postgres com o mesmo nome do usuário `citec` (autenticação *peer* pelo
+  socket — sem senha, sem porta aberta na rede) e o banco `citec_production`, dono `citec`:
+  ```
+  sudo -u postgres createuser citec
+  sudo -u postgres createdb -O citec citec_production
+  ```
+  O papel não precisa ser superusuário: a migração que habilita a extensão `unaccent` (busca sem
+  acento) funciona para o dono do banco, porque a extensão é *trusted* desde o PostgreSQL 13.
 
 ## 2. Variáveis de ambiente
 
 Ficam num arquivo lido pelo systemd, ex.: `/etc/citec_projetos.env`, com dono `root:citec` e
-permissão `640`. **Nunca commitar.** Formato `NOME=valor`, uma por linha, **sem aspas** (as URLs do
-Neon têm `&`, que o systemd aceita sem problema).
+permissão `640`. **Nunca commitar.** Formato `NOME=valor`, uma por linha, **sem aspas**.
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
 | `RAILS_ENV` | sim | `production` |
 | `SECRET_KEY_BASE` | sim* | Assina cookies/sessão. Gerar uma vez com `bin/rails secret`. |
 | `RAILS_MASTER_KEY` | não* | Só se preferir usar `config/credentials.yml.enc` em vez de `SECRET_KEY_BASE`. |
-| `DATABASE_URL` | sim | URL **pooled** do branch `production` do Neon (usada pela aplicação). |
-| `DATABASE_URL_UNPOOLED` | sim | URL **direta** do branch `production` (usada pelas migrações). |
+| `DATABASE_URL` | sim | `postgresql:///citec_production` — banco local, pelo socket, com o usuário do sistema (`citec`). |
 | `RAILS_ALLOWED_HOSTS` | recomendada | Domínios aceitos, separados por vírgula. Sem ela, qualquer `Host` é aceito. |
 | `RAILS_ASSUME_SSL` | não | Padrão `true` (o proxy termina o TLS). `false` só sem HTTPS. |
 | `RAILS_FORCE_SSL` | não | Padrão `true` (redireciona para HTTPS, cookies seguros, HSTS). `false` só sem HTTPS. |
@@ -72,15 +76,14 @@ make            # bundle install
 make assets     # pré-compila CSS/JS em public/assets (não precisa das chaves nem do banco)
 ```
 
-Depois, com as variáveis carregadas (ver seção 5), aplique as migrações no branch `production`:
+Depois, com as variáveis carregadas (ver seção 6), aplique as migrações no banco de produção:
 
 ```
 make migrate-prod
 ```
 
 Não rode `db:seed` em produção: os dados de exemplo só existem para desenvolvimento (e o
-`db/seeds.rb` já se recusa a rodar em produção). A migração que habilita a extensão `unaccent`
-(usada na busca sem acento) funciona com o papel padrão do Neon, sem superusuário.
+`db/seeds.rb` já se recusa a rodar em produção).
 
 ## 4. Serviço systemd
 
@@ -145,25 +148,21 @@ server {
 O domínio usado aqui precisa estar em `RAILS_ALLOWED_HOSTS`. O Puma serve os arquivos de
 `public/` (inclusive `public/assets`), então o proxy não precisa de configuração extra para eles.
 
-## 6. Migrações no branch `production`
+## 6. Migrações em produção
 
-As migrações sempre usam a URL direta (`DATABASE_URL_UNPOOLED`) — a pooled quebra o lock que o
-Rails usa para não rodar duas migrações ao mesmo tempo. O `make migrate-prod` se recusa a rodar sem
-ela.
-
-Antes de migrar, crie no console do Neon um branch de segurança a partir do `production` (ou anote o
-horário para usar o *restore* do Neon), e só então:
+Antes de migrar, faça um backup (seção 8). Depois:
 
 ```
 cd /srv/citec_projetos
-set -f; export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env); set +f
+export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env)
+make backup-prod
 make migrate-prod
 ```
 
-Não use `source` no arquivo de variáveis: o `&` das URLs seria interpretado pelo shell. O `export
-$(...)` acima não interpreta o `&`, e o `set -f` impede que o `?` das URLs seja tratado como curinga
-de arquivo (os valores não podem ter espaços, o que já vale para essas variáveis). Nunca rode `make migrate` ou `make test` com as variáveis de produção carregadas — esses
-alvos são do `.env` (dev) e do `.env.test` (test).
+O `make migrate-prod` se recusa a rodar sem `DATABASE_URL`. Os valores do arquivo de variáveis não
+podem ter espaços (o `export $(...)` separa por espaço), o que já vale para todas as variáveis acima.
+Nunca rode `make migrate`, `make db-setup` ou `make test` no servidor — esses alvos são do ambiente
+de desenvolvimento.
 
 ## 7. Atualizar para uma nova versão
 
@@ -172,11 +171,79 @@ cd /srv/citec_projetos
 git pull
 make                 # gems novas, se houver
 make assets
-set -f; export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env); set +f
+export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env)
+make backup-prod     # cópia do banco antes de qualquer migração
 make migrate-prod    # se houver migração nova (é seguro rodar sempre)
 sudo systemctl restart citec_projetos
 ```
 
 Para voltar uma versão: `git checkout <commit anterior>`, `make assets` e reiniciar o serviço. Se a
-versão nova tinha migração, prefira restaurar o banco pelo branch de segurança do Neon a desfazer
+versão nova tinha migração, prefira restaurar o backup feito antes dela (seção 8) a desfazer
 migrações à mão.
+
+## 8. Backup
+
+Com o banco no próprio servidor, o backup é nosso. O `make backup-prod` grava uma cópia completa
+(`pg_dump` em formato *custom*) com data e hora no nome, em `/var/backups/citec_projetos`, e apaga as
+cópias com mais de 14 dias. Os dois valores podem ser trocados: `make backup-prod BACKUP_DIR=...
+BACKUP_DIAS=30`.
+
+Preparar a pasta uma vez:
+
+```
+sudo mkdir -p /var/backups/citec_projetos
+sudo chown citec:citec /var/backups/citec_projetos
+sudo chmod 700 /var/backups/citec_projetos
+```
+
+**Backup diário automático** com um timer do systemd.
+
+`/etc/systemd/system/citec_projetos-backup.service`:
+
+```ini
+[Unit]
+Description=CITEC - backup diário do banco
+
+[Service]
+Type=oneshot
+User=citec
+Group=citec
+WorkingDirectory=/srv/citec_projetos
+EnvironmentFile=/etc/citec_projetos.env
+ExecStart=/usr/bin/make backup-prod
+```
+
+`/etc/systemd/system/citec_projetos-backup.timer`:
+
+```ini
+[Unit]
+Description=CITEC - backup diário do banco (03:00)
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now citec_projetos-backup.timer
+systemctl list-timers citec_projetos-backup.timer     # próxima execução
+sudo systemctl start citec_projetos-backup.service    # testar agora
+ls -lh /var/backups/citec_projetos
+```
+
+As cópias ficam no mesmo disco do banco: protegem contra erro humano e migração ruim, **não** contra
+perda do servidor. Vale combinar com a equipe de TI da faculdade uma cópia periódica dessa pasta para
+outra máquina.
+
+**Restaurar** uma cópia (pare a aplicação antes; `--clean` apaga e recria as tabelas):
+
+```
+sudo systemctl stop citec_projetos
+export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env)
+pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /var/backups/citec_projetos/citec-AAAAMMDD-HHMMSS.dump
+sudo systemctl start citec_projetos
+```

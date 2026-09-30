@@ -8,8 +8,7 @@ class ProducaoTest < ActiveSupport::TestCase
     "RAILS_ENV" => "production",
     "SECRET_KEY_BASE" => "chave-so-para-teste",
     "DATABASE_URL" => "postgres://ninguem@127.0.0.1:1/banco_inexistente",
-    "DATABASE_URL_UNPOOLED" => nil,
-    "NEON_BRANCH" => nil,
+    "PGPORT" => nil,
     "RAILS_FORCE_SSL" => nil,
     "RAILS_ASSUME_SSL" => nil,
     "RAILS_ALLOWED_HOSTS" => nil
@@ -64,10 +63,10 @@ class ProducaoTest < ActiveSupport::TestCase
     assert config["ssl_redirect_exclui_up"]
   end
 
-  test "um banco só, sem Solid Queue/Cache/Cable, sem prepared statements (PgBouncer do Neon)" do
+  test "um banco só, sem Solid Queue/Cache/Cable, com prepared statements (Postgres sem pooler)" do
     config = producao
     assert_equal [ "primary" ], config["bancos"]
-    assert_equal false, config["prepared_statements"]
+    assert_not_equal false, config["prepared_statements"]
     assert_equal "async", config["fila"]
     assert_no_match(/Solid/, config["cache"])
   end

@@ -13,15 +13,29 @@ class MakefileTest < ActiveSupport::TestCase
     assert_includes saida, "RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile"
   end
 
-  test "make migrate-prod migra em produção pela conexão direta" do
-    saida, status = make("-n", "migrate-prod", ambiente: { "DATABASE_URL_UNPOOLED" => "postgres://x@127.0.0.1:1/y" })
+  test "make migrate-prod migra em produção com o DATABASE_URL do servidor" do
+    saida, status = make("-n", "migrate-prod", ambiente: { "DATABASE_URL" => "postgresql:///citec_production" })
     assert status.success?, saida
     assert_includes saida, "RAILS_ENV=production bin/rails db:migrate"
   end
 
-  test "make migrate-prod recusa rodar sem DATABASE_URL_UNPOOLED" do
-    saida, status = make("migrate-prod", ambiente: { "DATABASE_URL_UNPOOLED" => nil })
+  test "make migrate-prod recusa rodar sem DATABASE_URL" do
+    saida, status = make("migrate-prod", ambiente: { "DATABASE_URL" => nil })
     assert_not status.success?
-    assert_includes saida, "DATABASE_URL_UNPOOLED"
+    assert_includes saida, "DATABASE_URL"
+  end
+
+  test "make backup-prod gera um dump com data e apaga os mais velhos que o prazo" do
+    saida, status = make("-n", "backup-prod", "BACKUP_DIR=/tmp/citec-backups", "BACKUP_DIAS=7",
+                         ambiente: { "DATABASE_URL" => "postgresql:///citec_production" })
+    assert status.success?, saida
+    assert_match %r{pg_dump --format=custom --no-owner --file=/tmp/citec-backups/citec-.*\.dump}, saida
+    assert_includes saida, "find /tmp/citec-backups -name 'citec-*.dump' -mtime +7 -delete"
+  end
+
+  test "make backup-prod recusa rodar sem DATABASE_URL" do
+    saida, status = make("backup-prod", ambiente: { "DATABASE_URL" => nil })
+    assert_not status.success?
+    assert_includes saida, "DATABASE_URL"
   end
 end

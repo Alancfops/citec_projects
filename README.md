@@ -2,7 +2,7 @@
 
 Aplicação web interna para o setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**, que substitui o quadro físico (whiteboard) usado hoje para acompanhar os projetos de software desenvolvidos a cada semestre pelos alunos do curso de Sistemas de Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
 
-> Status: MVP em desenvolvimento. Rails 8.1 com Hotwire/Tailwind; quadro, painel de detalhe e cadastro/edição de projetos já funcionam, persistidos em PostgreSQL no Neon (região São Paulo). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
+> Status: MVP em desenvolvimento. Rails 8.1 com Hotwire/Tailwind; quadro, painel de detalhe e cadastro/edição de projetos já funcionam, persistidos em PostgreSQL próprio (local no desenvolvimento, no servidor da faculdade em produção). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
 
 ## O problema
 
@@ -73,7 +73,7 @@ Notas sobre o modelo:
 | Camada | Escolha | Por quê |
 |---|---|---|
 | Backend | Ruby on Rails | Perfil de CRUD interno com poucos usuários simultâneos; Active Record atende bem o modelo relacional |
-| Banco de dados | PostgreSQL via [Neon](https://neon.tech) | Serverless, retoma sozinho após ociosidade — sem reativação manual como no Supabase free tier |
+| Banco de dados | PostgreSQL próprio | Instalado direto na máquina e no servidor (sem Docker, sem serviço externo); backup diário com `pg_dump` |
 | Frontend/UI | Hotwire (Turbo + Stimulus) | Padrão do Rails, evita frontend separado (React/Vue) e build com Node |
 | CSS | Tailwind (via gem) | Sem pipeline Node separado |
 | Testes | Minitest, TDD | Já vem com o Rails, sem dependência nova |
@@ -85,18 +85,27 @@ Justificativas completas de cada escolha (incluindo alternativas descartadas, co
 
 ## Como rodar
 
-Pré-requisitos: Ruby 3.3.6 (via asdf), `libpq-dev`, e os arquivos `.env` (branch `dev` do Neon) e `.env.test` (branch `test`) com `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direta) e `NEON_BRANCH` — nunca commitados.
+Pré-requisitos: Ruby 3.3.6 (via asdf), `libpq-dev` e um PostgreSQL local (16) com um superusuário
+com o seu nome de usuário do sistema — sem senha, pelo socket:
+
+```
+sudo apt install postgresql libpq-dev
+sudo -u postgres createuser -s $USER
+```
+
+Os bancos se chamam `citec_development` e `citec_test` (mais `citec_test_N`, um por processo nos
+testes em paralelo) e são criados pelo `make db-setup`/`make test`. Se o Postgres não estiver na porta
+padrão 5432, crie `.env` **e** `.env.test` (gitignored; o dotenv não lê o `.env` nos testes) com
+`PGPORT=<porta>`.
 
 ```
 make           # instala dependências
-make db-setup  # aplica as migrações e carrega os dados de exemplo no branch dev (pode repetir)
+make db-setup  # cria o banco se preciso, aplica as migrações e carrega os dados de exemplo (pode repetir)
 make start     # sobe o servidor em http://localhost:3000
 make migrate   # aplica migrações novas
-make test      # recarrega o schema no branch test e roda a suíte
+make test      # recria o banco de teste a partir do schema e roda a suíte em paralelo (~10 s)
 make lint      # rubocop
 ```
 
-Produção (no servidor, sem Docker): `make assets` e `make migrate-prod` — passo a passo em
+Produção (no servidor, sem Docker): `make assets`, `make migrate-prod` e `make backup-prod` — passo a passo em
 [`docs/deploy.md`](docs/deploy.md).
-
-A aplicação usa a URL pooled; tarefas `db:*` (migrações, schema, seeds) usam a URL direta automaticamente.

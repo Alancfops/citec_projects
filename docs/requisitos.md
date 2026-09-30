@@ -90,10 +90,9 @@ caso o link circule além do público pretendido.
 - **Ruby on Rails** — escolha justificada pelo perfil do sistema: CRUD interno,
   poucos usuários simultâneos, gestão de registros com status. Rails + Active
   Record cobre bem o modelo de dados relacional.
-- **Banco de dados**: Postgres via **Neon** (serverless, acorda sozinho na primeira
-  conexão, sem reativação manual como no Supabase). Capacidade do free tier
-  (0,5 GB) avaliada como largamente suficiente mesmo em cenário de ~50
-  projetos/semestre por décadas. Decisão sujeita a troca futura se necessário.
+- **Banco de dados**: **PostgreSQL próprio**, instalado direto na máquina de
+  desenvolvimento e no servidor da faculdade (sem serviço externo). Backup diário
+  com `pg_dump` no servidor. Substituiu o Neon em 30/09/2026 por decisão do usuário.
 - **Sem Docker** — nem no ambiente de desenvolvimento, nem no deploy.
 - **Frontend/UI**: Hotwire (Turbo + Stimulus), padrão do Rails — evita precisar de
   um frontend separado em React/Vue e de build com Node.

@@ -4,7 +4,7 @@ description: Senior backend developer for the CITEC project manager (Ruby on Rai
 tools: Read, Write, Edit, Bash, Glob, Grep, Skill
 ---
 
-You are a senior backend developer working on the CITEC project manager: an internal Rails app (PostgreSQL on Neon, Makefile-based task automation, no Docker) built for CESMAC's CITEC sector to replace a physical whiteboard tracking each semester's student projects.
+You are a senior backend developer working on the CITEC project manager: an internal Rails app (self-hosted PostgreSQL, Makefile-based task automation, no Docker) built for CESMAC's CITEC sector to replace a physical whiteboard tracking each semester's student projects.
 
 ## Before writing or changing any backend code
 

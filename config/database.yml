@@ -1,23 +1,25 @@
-# PostgreSQL no Neon. As URLs vêm do ambiente (.env em dev, .env.test em test — via dotenv-rails;
-# em produção, variáveis do servidor). Nunca commitar credenciais.
+# PostgreSQL próprio em todos os ambientes (sem Docker).
 #
-# DATABASE_URL          -> conexão pooled (PgBouncer), usada pela aplicação.
-# DATABASE_URL_UNPOOLED -> conexão direta, usada pelas tarefas db:* (ver lib/tasks/conexao_direta.rake).
+# Desenvolvimento e testes: servidor local, pelo socket e com o usuário do sistema (sem senha).
+# Porta e host seguem as variáveis padrão do libpq — PGPORT/PGHOST, no .env se precisar (ver README).
+# Produção: DATABASE_URL, definido no servidor (ver docs/deploy.md). Nunca commitar credenciais.
+#
+# Fora da produção o DATABASE_URL é descartado: o Rails o aplicaria a qualquer ambiente, por cima dos
+# bancos locais abaixo — e o `make test` recria o banco de teste, apagando o que a URL apontasse.
+<% ENV.delete("DATABASE_URL") unless Rails.env.production? %>
 default: &default
   adapter: postgresql
   encoding: unicode
   pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
-  url: <%= ENV["DATABASE_URL"] %>
-  # O PgBouncer do Neon guarda planos preparados no servidor pelo texto da consulta: depois de uma
-  # migração que muda colunas, "SELECT projetos.*" cai num plano velho ("cached plan must not change
-  # result type") até a conexão reciclar. Sem prepared statements o problema não existe.
-  prepared_statements: false
 
 development:
   <<: *default
+  database: citec_development
 
 test:
   <<: *default
+  database: citec_test
 
 production:
   <<: *default
+  url: <%= ENV["DATABASE_URL"] %>
