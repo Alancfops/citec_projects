@@ -133,27 +133,50 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "troca de status atualiza contadores" do
-    projeto = projeto_chamado("Sist. Gestor")
-    patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { status: "em_andamento" } }
-    assert_equal "em_andamento", Projeto.find(projeto.id).status
-    assert_turbo_stream action: "update", target: "contador_em_andamento"
+  test "detalhe mostra o status, o botão de não finalizado e as 5 etapas em ordem" do
+    projeto = projeto_chamado("Identifica foto")
+    get projeto_path(projeto), headers: FRAME
+    assert_select "##{dom_id(projeto, :status)} span", "Concluído"
+    assert_select "##{dom_id(projeto, :status)} form[action='#{projeto_path(projeto)}'] input[name='projeto[nao_finalizado]'][value='1']"
+    assert_select "##{dom_id(projeto, :status)} button", "Marcar como não finalizado"
+    rotulos = css_select("section[aria-labelledby=etapas-titulo] li label").map { |label| label.text.strip }
+    assert_equal Etapa::ROTULOS_NOME.values, rotulos
+    assert_select "section[aria-labelledby=etapas-titulo] form[data-controller=envio-automatico] select[name='etapa[estado]']", 5
+    assert_select "select[name='projeto[status]']", 0
+  end
+
+  test "etapa nunca alterada não mostra data" do
+    get projeto_path(projeto_chamado("S/N")), headers: FRAME
+    assert_select "p", text: /atualizado em/, count: 0
+  end
+
+  test "marcar e retomar não finalizado atualiza contadores e volta ao calculado" do
+    projeto = projeto_chamado("Biomedcells 2.0")
+    patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { nao_finalizado: "1" } }
+    assert_equal "nao_finalizado", projeto.reload.status
     assert_turbo_stream action: "update", target: "contador_nao_finalizado"
+    assert_turbo_stream action: "update", target: "painel" do
+      assert_select "button", "Retomar projeto"
+    end
+
+    patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { nao_finalizado: "0" } }
+    assert_equal "em_andamento", projeto.reload.status
   end
 
-  test "status inválido responde 422 sem alterar" do
+  test "status enviado direto é ignorado" do
     projeto = projeto_chamado("Sist. Gestor")
-    patch projeto_path(projeto), params: { projeto: { status: "invalido" } }
-    assert_response :unprocessable_content
-    assert_equal "nao_finalizado", Projeto.find(projeto.id).status
+    patch projeto_path(projeto), as: :turbo_stream, params: { projeto: { status: "concluido" } }
+    assert_equal "nao_finalizado", projeto.reload.status
   end
 
-  test "status inválido no painel mostra o erro junto ao seletor" do
-    projeto = projeto_chamado("Sist. Gestor")
-    patch projeto_path(projeto), headers: FRAME, params: { projeto: { status: "invalido" } }
+  test "não finalizado em projeto com outro campo inválido responde 422 e mantém o status" do
+    projeto = projeto_chamado("Identifica foto")
+    projeto.update_columns(finalidade: "outro", finalidade_outro: nil)
+    patch projeto_path(projeto), headers: FRAME, params: { projeto: { nao_finalizado: "1" } }
     assert_response :unprocessable_content
-    assert_select "turbo-frame#painel", /não é válido/
-    assert_select "turbo-frame#painel select[name='projeto[status]']"
+    assert_equal "concluido", projeto.reload.status
+    assert_select "##{dom_id(projeto, :status)} span", "Concluído"
+    assert_select "##{dom_id(projeto, :status)} p", /não pode ficar em branco/
   end
 
   test "não permite trocar o projeto de quadro" do
@@ -167,11 +190,6 @@ class ProjetosControllerTest < ActionDispatch::IntegrationTest
     projeto = projeto_chamado("Identifica foto")
     patch projeto_path(projeto), params: { projeto: { finalidade: "tcc" } }
     assert_redirected_to projeto_path(projeto)
-  end
-
-  test "detalhe tem seletor de status que envia sozinho" do
-    get projeto_path(projeto_chamado("Identifica foto")), headers: FRAME
-    assert_select "form[data-controller=envio-automatico] select[name='projeto[status]'] option[selected][value=concluido]"
   end
 
   test "cria projeto com finalidade outro e o texto digitado" do
