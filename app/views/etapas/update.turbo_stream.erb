@@ -1,0 +1,6 @@
+<%= turbo_stream.replace dom_id(@etapa), partial: "etapas/etapa", locals: { etapa: @etapa } %>
+<% if @etapa.errors.none? %>
+  <%= turbo_stream.replace dom_id(@projeto, :status), partial: "projetos/status", locals: { projeto: @projeto } %>
+  <%= turbo_stream.replace dom_id(@projeto, :linha), partial: "projetos/linha", locals: { projeto: @projeto } %>
+  <%= render "projetos/contadores", quadro: @projeto.quadro %>
+<% end %>
