@@ -5,5 +5,5 @@ Rails.application.routes.draw do
   resources :quadros, only: %i[show create] do
     resources :projetos, only: %i[new create]
   end
-  resources :projetos, only: %i[show edit update]
+  resources :projetos, only: %i[index show edit update]
 end

@@ -29,7 +29,8 @@ threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
 threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
-port ENV.fetch("PORT", 3000)
+# Em produção, atrás do proxy reverso, use PUMA_BIND_HOST=127.0.0.1 para não expor o Puma direto na rede.
+port ENV.fetch("PORT", 3000), ENV.fetch("PUMA_BIND_HOST", nil)
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart

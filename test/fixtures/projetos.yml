@@ -3,7 +3,7 @@ agilplack:
   quadro: q2026_1
   nome: AgilPlack
   curso_setor_solicitante: MPPS
-  finalidade: Mestrado
+  finalidade: mestrado
   status: concluido
   devs_responsaveis: ["Lucas Pereira"]
 
@@ -11,7 +11,7 @@ prof_ia:
   quadro: q2026_1
   nome: Prof. I.A.
   curso_setor_solicitante: Interno
-  finalidade: Uso interno
+  finalidade: uso_interno
   status: concluido
 
 dea:
@@ -23,6 +23,8 @@ nosso_lar:
   quadro: q2026_1
   nome: Nosso Lar
   curso_setor_solicitante: Externo
+  finalidade: outro
+  finalidade_outro: Projeto de extensão
   status: concluido
   devs_responsaveis: ["Marina Costa"]
 
@@ -31,14 +33,14 @@ badges:
   nome: Badges p/ alunos Odont.
   professor_cliente: Henrique
   curso_setor_solicitante: Odontologia
-  finalidade: TCC
+  finalidade: tcc
 
 pacote_r:
   quadro: q2026_2
   nome: Desenv. de um pacote p/ visualização da distribuição anatômica de lesões por acidente em R
   professor_cliente: Marcelo Reis
   curso_setor_solicitante: Odontologia
-  finalidade: Pós-graduação
+  finalidade: pos_graduacao
   orientador: Marcelo Reis
   status: em_andamento
   devs_responsaveis: ["Ana Souza"]
@@ -55,7 +57,7 @@ inclusao_digital:
   professor_cliente: Tacy
   aluno_solicitante: Carlos Silva
   curso_setor_solicitante: Sistemas de Informação
-  finalidade: TCC
+  finalidade: tcc
   orientador: Tacy
   status: em_andamento
   devs_responsaveis: ["João Lima", "Rafa Torres"]
@@ -65,14 +67,14 @@ criminalidade:
   nome: Mapeamento inteligente de criminalidade em Maceió
   professor_cliente: Wagner
   curso_setor_solicitante: Sistemas de Informação
-  finalidade: TCC
+  finalidade: tcc
 
 conectanutri:
   quadro: q2026_2
   nome: "Conectanutri: comunicação e nutrição em ambientes digitais baseados em evidência"
   professor_cliente: Amanda Maria
   curso_setor_solicitante: Nutrição
-  finalidade: TCC
+  finalidade: tcc
   status: em_andamento
   devs_responsaveis: ["Carla Mendes"]
 
@@ -81,7 +83,7 @@ frontend_acessivel:
   nome: "Frontend acessível p/ mulheres: formação técnica com WCAG"
   professor_cliente: Tacy
   curso_setor_solicitante: Sistemas de Informação
-  finalidade: TCC
+  finalidade: tcc
   status: concluido
   devs_responsaveis: ["Rafa Torres"]
 
@@ -96,7 +98,7 @@ biomedcells:
   nome: Biomedcells 2.0
   professor_cliente: Interno
   curso_setor_solicitante: Biomedicina
-  finalidade: Uso interno
+  finalidade: uso_interno
   status: em_andamento
   devs_responsaveis: ["Pedro Alves"]
 
@@ -105,7 +107,7 @@ sist_gestor:
   nome: Sist. Gestor
   professor_cliente: ProAG
   curso_setor_solicitante: ProAG
-  finalidade: Uso interno
+  finalidade: uso_interno
   status: nao_finalizado
 
 identifica_foto:
@@ -113,7 +115,7 @@ identifica_foto:
   nome: Identifica foto
   professor_cliente: Marketing
   curso_setor_solicitante: Marketing
-  finalidade: Uso interno
+  finalidade: uso_interno
   status: concluido
   devs_responsaveis: ["Bia Rocha"]
 
@@ -122,4 +124,4 @@ software_idoso:
   nome: "Software p/ avaliação funcional do idoso: Sênior Teste Funcional"
   professor_cliente: Erika
   curso_setor_solicitante: Fisioterapia
-  finalidade: TCC
+  finalidade: tcc

@@ -22,7 +22,7 @@ module ProjetosHelper
       [ "Aluno solicitante", projeto.aluno_solicitante ],
       [ "Dev(s)", projeto.devs_texto ],
       [ "Curso/setor", projeto.curso_setor_solicitante ],
-      [ "Finalidade", projeto.finalidade ],
+      [ "Finalidade", projeto.rotulo_finalidade ],
       [ "Orientador", projeto.orientador ]
     ]
   end

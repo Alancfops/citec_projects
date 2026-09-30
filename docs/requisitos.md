@@ -10,7 +10,8 @@ de cada semestre em um quadro físico (whiteboard). Nele constam:
 - Aluno que participa do pedido/solicitação
 - Aluno(s) desenvolvedor(es) responsável(is) (curso de Sistemas de Informação)
 - Curso/setor solicitante (ex: Odontologia, Financeiro, Marketing...)
-- Finalidade (ex: mestrado, pós-graduação, uso interno...)
+- Finalidade (ex: mestrado, pós-graduação, uso interno...) — no sistema, lista fixa (ver
+  "Modelo de dados")
 
 Há também uma planilha complementar com o orientador de cada projeto.
 
@@ -30,11 +31,32 @@ semestre.
 - Marcar/alterar o status do projeto.
 - Ao final de um semestre, iniciar um novo quadro (ex: 2027.1) sem apagar os
   projetos do quadro anterior — eles ficam no histórico.
+- Buscar (sem diferenciar acento/maiúsculas), filtrar por status e ordenar a tabela
+  do quadro; a tabela é paginada (50 projetos por página).
+- Buscar projetos em **todos os semestres** de uma vez (página "Buscar projetos",
+  `/projetos`), com o semestre de cada resultado.
 
 ### Fora de escopo por enquanto
 
 - Link do projeto como se fosse uma "loja de aplicativos" desenvolvidos pelo setor
   (feature sugerida, mas fica para uma fase futura).
+
+### Próximas funcionalidades (registradas em 28/09/2026, ainda não implementadas)
+
+- **Etapas do projeto** — *confirmada, será aplicada.* Cada projeto passa por
+  etapas: entrega de requisitos → design → desenvolvimento → validação →
+  publicação (e possivelmente outras). Cada etapa tem o próprio status
+  (ex: pendente, em andamento, finalizada). O painel lateral do projeto passa a
+  mostrar o acompanhamento dessas etapas. Lista final de etapas, status de etapa
+  e relação com o status geral do projeto ainda a definir.
+- **Contato do desenvolvedor** — *ideia, ainda será pensada.* Registrar contato
+  (ex: e-mail/telefone) dos devs responsáveis.
+- **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,
+  adicionar imagens do projeto: telas, logo e outros. Conversa com a vitrine de
+  apps.
+- **Importar/exportar CSV e Excel** — importar projetos a partir de uma planilha
+  modelo (adaptando para a tabela) e exportar a tabela nesses formatos. Aguarda
+  o Excel usado pelo setor, que define as colunas.
 
 ## Modelo de dados — Projeto
 
@@ -45,7 +67,7 @@ semestre.
 | Aluno solicitante | Aluno que participa do pedido |
 | Dev(s) responsável(is) | Aluno(s) desenvolvedor(es) (S.I.) |
 | Curso/setor solicitante | Ex: Odontologia, Financeiro, Marketing |
-| Finalidade | Ex: mestrado, pós-graduação, uso interno |
+| Finalidade | Opcional. Lista fixa: TCC, Mestrado, Pós-graduação, Uso interno ou Outro — com "Outro", um texto livre (obrigatório) diz qual |
 | Orientador | Vem da planilha complementar hoje usada |
 | Semestre | Ex: "2026.2" — define a qual quadro o projeto pertence |
 | Status | Ver abaixo |
@@ -77,15 +99,16 @@ caso o link circule além do público pretendido.
   um frontend separado em React/Vue e de build com Node.
 - **CSS**: Tailwind (via gem, sem build Node separado).
 - **Autenticação**: nenhuma no MVP (ver seção "Acesso").
-- **Hospedagem da aplicação**: inicialmente em servidor próprio da faculdade.
-  Detalhes (SO, processo de deploy, domínio) ainda a decidir.
+- **Hospedagem da aplicação**: inicialmente em servidor próprio da faculdade, com
+  Puma gerenciado pelo systemd atrás de um proxy reverso (passo a passo em
+  `docs/deploy.md`). Domínio e SO exatos ainda a confirmar com a faculdade.
 - **Automação de tarefas**: Makefiles (ex: setup, rodar servidor, migrations,
   testes) em vez de scripts Rails/rake diretos na mão.
 
 ## Decisões em aberto
 
-- Detalhes da hospedagem no servidor da faculdade (deploy sem Docker: systemd +
-  Puma, Capistrano, ou outro processo).
+- Domínio e certificado HTTPS no servidor da faculdade (o processo de deploy já está
+  definido: systemd + Puma + proxy reverso, ver `docs/deploy.md`).
 
 ## Status deste documento
 

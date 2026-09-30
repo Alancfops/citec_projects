@@ -40,7 +40,8 @@ classDiagram
         +aluno_solicitante: string
         +devs_responsaveis: string[]
         +curso_setor_solicitante: string
-        +finalidade: string
+        +finalidade: enum
+        +finalidade_outro: string
         +orientador: string
         +status: enum
         +created_at: datetime
@@ -63,6 +64,7 @@ Notas sobre o modelo:
 
 - **`Quadro`** (ex: "2026.2") é a única entidade além de `Projeto` — não tem campos próprios além do identificador de semestre.
 - **`devs_responsaveis`** é modelado como uma lista de nomes (array de string, nativo do Postgres) em vez de uma tabela `Aluno` separada — o projeto não precisa gerenciar perfis de aluno/professor, apenas registrar os nomes envolvidos em cada projeto.
+- **`finalidade`** é opcional e vem de uma lista fixa (`tcc`, `mestrado`, `pos_graduacao`, `uso_interno`, `outro`); com `outro`, `finalidade_outro` guarda o texto digitado.
 - **`status`** é um enum com valor padrão `nao_iniciado` na criação; qualquer transição para qualquer outro status é permitida, sem máquina de estados.
 - Sem autenticação no MVP, portanto não há entidade de usuário/sessão no modelo.
 
@@ -77,7 +79,7 @@ Notas sobre o modelo:
 | Testes | Minitest, TDD | Já vem com o Rails, sem dependência nova |
 | Automação de tarefas | Makefiles | Em vez de comandos `rails`/`rake` diretos |
 | Containerização | Nenhuma (sem Docker) | Restrição explícita do projeto, dev e deploy |
-| Hospedagem | Servidor próprio da faculdade | Detalhes de SO/deploy ainda em definição |
+| Hospedagem | Servidor próprio da faculdade | systemd + Puma atrás de proxy reverso ([`docs/deploy.md`](docs/deploy.md)) |
 
 Justificativas completas de cada escolha (incluindo alternativas descartadas, como Supabase e Firebase) estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
 
@@ -91,6 +93,10 @@ make db-setup  # aplica as migrações e carrega os dados de exemplo no branch d
 make start     # sobe o servidor em http://localhost:3000
 make migrate   # aplica migrações novas
 make test      # recarrega o schema no branch test e roda a suíte
+make lint      # rubocop
 ```
+
+Produção (no servidor, sem Docker): `make assets` e `make migrate-prod` — passo a passo em
+[`docs/deploy.md`](docs/deploy.md).
 
 A aplicação usa a URL pooled; tarefas `db:*` (migrações, schema, seeds) usam a URL direta automaticamente.

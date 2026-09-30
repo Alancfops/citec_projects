@@ -1,5 +1,5 @@
 <% erros = projeto.errors[:status] %>
-<%= form_with model: projeto, url: projeto_path(projeto), class: "space-y-1.5", data: { controller: "envio-automatico" } do |f| %>
+<%= form_with model: projeto, url: projeto_path(projeto, @filtros || {}), class: "space-y-1.5", data: { controller: "envio-automatico" } do |f| %>
   <%= f.label :status, "Status do projeto", class: "block text-[11px] font-semibold text-zinc-600 uppercase" %>
   <div class="relative">
     <span class="pointer-events-none absolute top-1/2 left-3 size-2 -translate-y-1/2 rounded-full bg-current <%= classes_status(projeto.status).split.grep(/\Atext-/).join(" ") %>" aria-hidden="true"></span>

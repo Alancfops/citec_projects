@@ -68,6 +68,14 @@ substituindo o quadro físico como fonte de verdade.
 - Autenticação/login (ver seção 9 — só entra se o acesso via link deixar de
   ser suficiente).
 - Contas de usuário individuais/multiusuário com permissões diferenciadas.
+- **Etapas do projeto** *(confirmada para a próxima fase)*: acompanhamento
+  por etapas — entrega de requisitos, design, desenvolvimento, validação,
+  publicação e outras —, cada uma com status próprio (pendente, em andamento,
+  finalizada...). O painel lateral passa a exibir as etapas. Detalhes a definir.
+- **Contato do desenvolvedor** *(ideia em avaliação)*.
+- **Galeria do projeto finalizado** *(ideia em avaliação)*: telas, logo e
+  outras imagens após a conclusão.
+- **Importar/exportar CSV e Excel**: aguarda a planilha modelo do setor.
 
 ## 6. Modelo de dados
 
@@ -80,7 +88,7 @@ substituindo o quadro físico como fonte de verdade.
 | Aluno solicitante | Aluno que participa do pedido |
 | Dev(s) responsável(is) | Aluno(s) desenvolvedor(es), curso de Sistemas de Informação |
 | Curso/setor solicitante | Ex: Odontologia, Financeiro, Marketing |
-| Finalidade | Ex: TCC, mestrado, pós-graduação, uso interno |
+| Finalidade | Opcional. Lista fixa: TCC, Mestrado, Pós-graduação, Uso interno, Outro (com "Outro", texto livre obrigatório) |
 | Orientador | Hoje vive numa planilha separada; passa a ser campo nativo |
 | Semestre | Ex: "2026.2" — define a qual quadro o projeto pertence |
 | Status | Ver 6.2 |
@@ -121,6 +129,11 @@ semestre. Semestres não têm campos além do identificador no MVP.
 - **RF09**: Ao criar um novo semestre/quadro, os projetos de semestres
   anteriores devem permanecer acessíveis e inalterados (histórico
   permanente).
+- **RF10**: O usuário deve poder buscar projetos em todos os semestres de uma
+  vez (nome, professor/cliente ou devs, sem diferenciar acentos/maiúsculas),
+  com filtro opcional de status.
+- **RF11**: A tabela do quadro e a busca geral devem ser paginadas (50 por
+  página), mantendo busca, filtro e ordenação ao trocar de página.
 
 ## 8. Requisitos não funcionais
 
@@ -153,13 +166,11 @@ semestre. Semestres não têm campos além do identificador no MVP.
 | Autenticação | Nenhuma no MVP | Ver seção 9 |
 | Containerização | Nenhuma (sem Docker) | Restrição explícita do usuário |
 | Automação de tarefas | Makefiles | Escolha explícita do usuário para setup, servidor, migrations, testes etc., em vez de comandos Rails/rake diretos |
-| Hospedagem da aplicação | Servidor próprio da faculdade (inicialmente) | Detalhes de SO/processo de deploy ainda a definir; sem urgência |
+| Hospedagem da aplicação | Servidor próprio da faculdade (inicialmente) | systemd + Puma atrás de proxy reverso, sem Docker; passo a passo em `docs/deploy.md` |
 
 ## 11. Decisões em aberto
 
-- Detalhes de deploy no servidor da faculdade (processo sem Docker: ex.
-  systemd + Puma, Capistrano, ou outro).
-- Estrutura exata dos targets do Makefile.
+- Domínio e certificado HTTPS no servidor da faculdade.
 
 ## 12. Histórico de decisões relevantes
 
@@ -179,6 +190,14 @@ semestre. Semestres não têm campos além do identificador no MVP.
   público interno pretendido; autenticação só entra se essa premissa mudar.
 - **Vitrine de apps ("loja de aplicativos") → adiada**: ideia validada, mas
   fora do escopo do MVP — o gerenciador em si é a entrega inicial.
+- **Finalidade → lista fixa com "Outro"**: texto livre gerava variações
+  ("TCC", "tcc", "pos"); os valores existentes foram convertidos por uma
+  migração (o que não bateu virou "Outro" com o texto original preservado).
+- **Busca/ordenação no banco + paginação (pagy)**: com a busca geral entre
+  semestres, filtrar em Ruby deixaria de escalar; a busca usa a extensão
+  `unaccent` do PostgreSQL.
+- **Deploy → systemd + Puma + proxy reverso**: mais simples que Capistrano
+  para um servidor e uma equipe pequena; ver `docs/deploy.md`.
 
 ## 13. Referências
 
