@@ -6,7 +6,7 @@
 # O PostgreSQL é do sistema (ver README); depois rode `make db-setup`.
 install:
 	@command -v pg_config >/dev/null || { echo "Falta a libpq (cabeçalhos do PostgreSQL): sudo apt install libpq-dev"; exit 1; }
-	@if command -v asdf >/dev/null; then asdf plugin list | grep -qx ruby || asdf plugin add ruby; asdf install; fi
+	@if command -v asdf >/dev/null; then asdf plugin list | grep -qx ruby || asdf plugin add ruby; asdf install ruby; fi
 	@ruby -e 'exit RUBY_VERSION == File.read(".ruby-version").strip.delete_prefix("ruby-")' || { echo "Ruby $$(ruby -e 'print RUBY_VERSION') ativo, o projeto pede $$(cat .ruby-version) (ver README)."; exit 1; }
 	bundle install
 	@gem list foreman -i --silent || gem install foreman
