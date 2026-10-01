@@ -85,27 +85,53 @@ Justificativas completas de cada escolha (incluindo alternativas descartadas, co
 
 ## Como rodar
 
-Pré-requisitos: Ruby 3.3.6 (via asdf), `libpq-dev` e um PostgreSQL local (16) com um superusuário
-com o seu nome de usuário do sistema — sem senha, pelo socket:
+Pré-requisitos do sistema (Ubuntu/Debian): um PostgreSQL local (16) com um superusuário com o seu nome
+de usuário do sistema — sem senha, pelo socket — e o Ruby 3.3.6 (fixado em `.ruby-version`/`.tool-versions`;
+com [asdf](https://asdf-vm.com) o `make` instala sozinho, com rbenv/mise basta instalar essa versão).
 
 ```
 sudo apt install postgresql libpq-dev
 sudo -u postgres createuser -s $USER
 ```
 
+Depois, na pasta do projeto:
+
+```
+make           # instala TODAS as dependências: Ruby (via asdf), gems, foreman e o CSS do Tailwind
+make db-setup  # cria o banco se preciso, aplica as migrações e carrega os dados de exemplo (pode repetir)
+make start     # sobe o servidor em http://localhost:3000 (Rails + Tailwind recompilando ao salvar)
+```
+
+Não há Node/npm: Tailwind roda pela gem e o JavaScript vem por importmap. Também não é preciso
+`config/master.key` para desenvolver.
+
 Os bancos se chamam `citec_development` e `citec_test` (mais `citec_test_N`, um por processo nos
 testes em paralelo) e são criados pelo `make db-setup`/`make test`. Se o Postgres não estiver na porta
 padrão 5432, crie `.env` **e** `.env.test` (gitignored; o dotenv não lê o `.env` nos testes) com
 `PGPORT=<porta>`.
 
+Outros comandos:
+
 ```
-make           # instala dependências
-make db-setup  # cria o banco se preciso, aplica as migrações e carrega os dados de exemplo (pode repetir)
-make start     # sobe o servidor em http://localhost:3000
-make migrate   # aplica migrações novas
-make test      # recria o banco de teste a partir do schema e roda a suíte em paralelo (~10 s)
+make migrate   # aplica migrações novas (rode após puxar mudanças que tragam migrações)
+make test      # recria o banco de teste a partir do schema e roda a suíte em paralelo
 make lint      # rubocop
 ```
 
 Produção (no servidor, sem Docker): `make assets`, `make migrate-prod` e `make backup-prod` — passo a passo em
 [`docs/deploy.md`](docs/deploy.md).
+
+## Como contribuir
+
+- **Branches:** a base é `develop`. Crie a sua a partir dela (`git switch develop && git pull && git switch -c feat/<nome>`)
+  e abra o pull request de volta para `develop`. `main` só recebe `develop` em marcos estáveis.
+- **Antes do PR:** `make test` e `make lint` precisam passar.
+- **Frontend:** views ERB em `app/views` (partials com `_`), Stimulus em `app/javascript/controllers`,
+  estilos com classes Tailwind direto nas views (entrada em `app/assets/tailwind/application.css`).
+  A paleta da marca, as regras mobile-first e os padrões de componente estão em
+  [`.claude/skills/frontend-citec/SKILL.md`](.claude/skills/frontend-citec/SKILL.md) (tradução em
+  [`docs/traducoes/skills/frontend-citec.md`](docs/traducoes/skills/frontend-citec.md)); as telas de
+  referência do Figma estão em [`docs/figma/`](docs/figma/).
+- **Mudou uma view?** Os testes de controller conferem o HTML com `assert_select` — rode `make test`; se um teste
+  quebrar só porque o markup mudou de propósito, ajuste o teste junto no mesmo PR.
+- **Claude Code:** o repositório já traz agentes e skills em `.claude/` (ex.: o agente `frontend-dev`).

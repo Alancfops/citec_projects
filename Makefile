@@ -1,9 +1,17 @@
 .PHONY: install start db-setup migrate test lint assets migrate-prod backup-prod
 .DEFAULT_GOAL := install
 
-# `make` instala as dependências
+# `make` instala todas as dependências do projeto: o Ruby da versão fixada (se usar asdf), as gems,
+# o foreman (usado pelo `make start`) e gera o CSS do Tailwind. Pode rodar de novo a qualquer momento.
+# O PostgreSQL é do sistema (ver README); depois rode `make db-setup`.
 install:
+	@command -v pg_config >/dev/null || { echo "Falta a libpq (cabeçalhos do PostgreSQL): sudo apt install libpq-dev"; exit 1; }
+	@if command -v asdf >/dev/null; then asdf plugin list | grep -qx ruby || asdf plugin add ruby; asdf install; fi
+	@ruby -e 'exit RUBY_VERSION == File.read(".ruby-version").strip.delete_prefix("ruby-")' || { echo "Ruby $$(ruby -e 'print RUBY_VERSION') ativo, o projeto pede $$(cat .ruby-version) (ver README)."; exit 1; }
 	bundle install
+	@gem list foreman -i --silent || gem install foreman
+	bin/rails tailwindcss:build
+	@echo "Dependências instaladas. Próximo passo: make db-setup && make start"
 
 # `make start` sobe o sistema (Rails + Tailwind em watch) em http://localhost:3000
 start:
