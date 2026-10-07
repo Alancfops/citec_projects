@@ -175,14 +175,15 @@ semestre. Semestres não têm campos além do identificador no MVP.
 
 | Camada | Escolha | Justificativa |
 |---|---|---|
-| Backend/Framework | Ruby on Rails | Perfil de CRUD interno com poucos usuários simultâneos; Active Record atende bem o modelo relacional; preferência declarada do usuário, validada como adequada ao caso de uso |
+| Backend/Framework | Laravel (PHP 8.4) | Perfil de CRUD interno com poucos usuários simultâneos; Eloquent atende bem o modelo relacional; escolha do usuário em 06/10/2026, substituindo Rails (ver seção 12) |
 | Banco de dados | **PostgreSQL próprio** (local no dev, no servidor da faculdade em produção) | Relacional, sem dependência de serviço externo nem de tier gratuito; backup diário com `pg_dump`. Neon usado até 30/09/2026 (ver seção 12); Firebase/Firestore descartado por ser NoSQL |
-| Frontend/UI | Hotwire (Turbo + Stimulus) | Padrão do Rails; evita frontend separado (React/Vue) e build com Node |
-| CSS | Tailwind (via gem) | Sem necessidade de pipeline Node separado |
+| Frontend/UI | Blade + Livewire (com Alpine.js) | Telas renderizadas no servidor e interativas sem frontend separado (React/Vue) — o equivalente mais próximo do Hotwire usado antes |
+| CSS | Tailwind (via Vite) | Padrão do Laravel; Node/npm entram só como ferramenta de build |
+| Testes | PHPUnit (em paralelo) | Padrão do Laravel; TDD obrigatório |
 | Autenticação | Nenhuma no MVP | Ver seção 9 |
 | Containerização | Nenhuma (sem Docker) | Restrição explícita do usuário |
-| Automação de tarefas | Makefiles | Escolha explícita do usuário para setup, servidor, migrations, testes etc., em vez de comandos Rails/rake diretos |
-| Hospedagem da aplicação | Servidor próprio da faculdade (inicialmente) | systemd + Puma atrás de proxy reverso, sem Docker; passo a passo em `docs/deploy.md` |
+| Automação de tarefas | Makefiles | Escolha explícita do usuário para setup, servidor, migrations, testes etc., em vez de comandos `artisan`/`composer`/`npm` diretos |
+| Hospedagem da aplicação | Servidor próprio da faculdade (inicialmente) | nginx + PHP-FPM gerenciados pelo systemd, sem Docker; passo a passo em `docs/deploy.md` |
 
 ## 11. Decisões em aberto
 
@@ -213,15 +214,22 @@ semestre. Semestres não têm campos além do identificador no MVP.
 - **Finalidade → lista fixa com "Outro"**: texto livre gerava variações
   ("TCC", "tcc", "pos"); os valores existentes foram convertidos por uma
   migração (o que não bateu virou "Outro" com o texto original preservado).
-- **Busca/ordenação no banco + paginação (pagy)**: com a busca geral entre
-  semestres, filtrar em Ruby deixaria de escalar; a busca usa a extensão
+- **Busca/ordenação no banco + paginação**: com a busca geral entre
+  semestres, filtrar na aplicação deixaria de escalar; a busca usa a extensão
   `unaccent` do PostgreSQL.
 - **Deploy → systemd + Puma + proxy reverso**: mais simples que Capistrano
-  para um servidor e uma equipe pequena; ver `docs/deploy.md`.
+  para um servidor e uma equipe pequena (substituído por nginx + PHP-FPM na
+  troca para Laravel); ver `docs/deploy.md`.
 - **Etapas (30/09/2026)**: 5 etapas fixas para todo projeto, 4 estados
   (Pendente, Em andamento, Em revisão, Concluída), status geral calculado com
   "Não finalizado" manual; cards dentro do projeto (não colunas no quadro).
   Observação e prazo por etapa descartados pelo usuário.
+- **Observação por projeto (06/10/2026)**: campo livre opcional no projeto (não
+  por etapa), editável no lugar na janela do projeto e na página dele.
+- **Rails → Laravel (06/10/2026)**: por decisão do usuário, a aplicação foi
+  reescrita em Laravel 13 + Livewire 4 (PHP 8.4), com o mesmo comportamento,
+  o mesmo schema PostgreSQL e a suíte de testes portada para PHPUnit. Como o
+  deploy em produção ainda não tinha acontecido, não houve migração de dados.
 
 ## 13. Referências
 

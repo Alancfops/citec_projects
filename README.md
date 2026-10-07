@@ -2,7 +2,7 @@
 
 Aplicação web interna para o setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**, que substitui o quadro físico (whiteboard) usado hoje para acompanhar os projetos de software desenvolvidos a cada semestre pelos alunos do curso de Sistemas de Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
 
-> Status: MVP em desenvolvimento. Rails 8.1 com Hotwire/Tailwind; quadro, painel de detalhe e cadastro/edição de projetos já funcionam, persistidos em PostgreSQL próprio (local no desenvolvimento, no servidor da faculdade em produção). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
+> Status: MVP em desenvolvimento. Laravel 13 com Livewire/Tailwind (reescrito a partir da versão Rails em 06/10/2026); quadro por semestre (tabela ou kanban de etapas com arrastar e soltar), janela de detalhe do projeto com etapas e observação, filtros por status e finalidade, transferência de projeto entre semestres, busca entre semestres e importação/exportação em CSV, Excel e PDF já funcionam, persistidos em PostgreSQL próprio (local no desenvolvimento, no servidor da faculdade em produção). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
 
 ## O problema
 
@@ -72,50 +72,52 @@ Notas sobre o modelo:
 
 | Camada | Escolha | Por quê |
 |---|---|---|
-| Backend | Ruby on Rails | Perfil de CRUD interno com poucos usuários simultâneos; Active Record atende bem o modelo relacional |
+| Backend | Laravel 13 (PHP 8.4) | Perfil de CRUD interno com poucos usuários simultâneos; Eloquent atende bem o modelo relacional |
 | Banco de dados | PostgreSQL próprio | Instalado direto na máquina e no servidor (sem Docker, sem serviço externo); backup diário com `pg_dump` |
-| Frontend/UI | Hotwire (Turbo + Stimulus) | Padrão do Rails, evita frontend separado (React/Vue) e build com Node |
-| CSS | Tailwind (via gem) | Sem pipeline Node separado |
-| Testes | Minitest, TDD | Já vem com o Rails, sem dependência nova |
-| Automação de tarefas | Makefiles | Em vez de comandos `rails`/`rake` diretos |
+| Frontend/UI | Blade + Livewire (com Alpine.js) | Telas renderizadas no servidor e interativas, sem frontend separado (React/Vue) |
+| CSS | Tailwind (via Vite) | Padrão do Laravel; Node/npm só como ferramenta de build |
+| Testes | PHPUnit, TDD | Padrão do Laravel, roda em paralelo |
+| Automação de tarefas | Makefiles | Em vez de comandos `artisan`/`composer`/`npm` diretos |
 | Containerização | Nenhuma (sem Docker) | Restrição explícita do projeto, dev e deploy |
-| Hospedagem | Servidor próprio da faculdade | systemd + Puma atrás de proxy reverso ([`docs/deploy.md`](docs/deploy.md)) |
+| Hospedagem | Servidor próprio da faculdade | nginx + PHP-FPM ([`docs/deploy.md`](docs/deploy.md)) |
 
 Justificativas completas de cada escolha (incluindo alternativas descartadas, como Supabase e Firebase) estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
 
 ## Como rodar
 
-Pré-requisitos do sistema (Ubuntu/Debian): um PostgreSQL local (16) com um superusuário com o seu nome
-de usuário do sistema — sem senha, pelo socket — e o Ruby 3.3.6 (fixado em `.ruby-version`/`.tool-versions`;
-com [asdf](https://asdf-vm.com) o `make` instala sozinho, com rbenv/mise basta instalar essa versão).
+Pré-requisitos do sistema (Ubuntu/Debian):
+
+- um PostgreSQL local (16) com um superusuário com o seu nome de usuário do sistema — sem senha, pelo socket;
+- PHP 8.4 com as extensões `pdo_pgsql`, `mbstring`, `intl`, `zip` e `gd`, mais o [Composer](https://getcomposer.org/download/)
+  (a versão exata está em `.tool-versions`; com [asdf](https://asdf-vm.com), `asdf install php` compila essa versão e
+  precisa das bibliotecas de desenvolvimento listadas no plugin asdf-php; também serve o PHP do sistema ou do PPA
+  `ondrej/php`, desde que seja a mesma versão);
+- Node.js (versão em `.tool-versions`), só para compilar o CSS.
 
 ```
-sudo apt install postgresql libpq-dev
+sudo apt install postgresql
 sudo -u postgres createuser -s $USER
 ```
 
 Depois, na pasta do projeto:
 
 ```
-make           # instala TODAS as dependências: Ruby (via asdf), gems, foreman e o CSS do Tailwind
+make           # instala TODAS as dependências: composer, npm, cria o .env e compila o CSS
 make db-setup  # cria o banco se preciso, aplica as migrações e carrega os dados de exemplo (pode repetir)
-make start     # sobe o servidor em http://localhost:3000 (Rails + Tailwind recompilando ao salvar)
+make start     # sobe o servidor em http://localhost:3001 (Laravel + Vite recompilando o CSS ao salvar)
 ```
 
-Não há Node/npm: Tailwind roda pela gem e o JavaScript vem por importmap. Também não é preciso
-`config/master.key` para desenvolver.
-
-Os bancos se chamam `citec_development` e `citec_test` (mais `citec_test_N`, um por processo nos
-testes em paralelo) e são criados pelo `make db-setup`/`make test`. Se o Postgres não estiver na porta
-padrão 5432, crie `.env` **e** `.env.test` (gitignored; o dotenv não lê o `.env` nos testes) com
-`PGPORT=<porta>`.
+Os bancos se chamam `citec_development` e `citec_test` (mais `citec_test_test_N`, um por processo nos
+testes em paralelo) e são criados pelo `make db-setup`/`make test`. A conexão fica no `.env` (gerado pelo
+`make` a partir do `.env.example`); se o Postgres não estiver na porta padrão 5432, ajuste `DB_PORT` nele —
+os testes usam o mesmo `.env`, trocando só o nome do banco (`phpunit.xml`).
 
 Outros comandos:
 
 ```
 make migrate   # aplica migrações novas (rode após puxar mudanças que tragam migrações)
-make test      # recria o banco de teste a partir do schema e roda a suíte em paralelo
-make lint      # rubocop
+make test      # roda a suíte em paralelo
+make lint      # Laravel Pint (estilo do código PHP)
 ```
 
 Produção (no servidor, sem Docker): `make assets`, `make migrate-prod` e `make backup-prod` — passo a passo em
@@ -126,12 +128,15 @@ Produção (no servidor, sem Docker): `make assets`, `make migrate-prod` e `make
 - **Branches:** a base é `develop`. Crie a sua a partir dela (`git switch develop && git pull && git switch -c feat/<nome>`)
   e abra o pull request de volta para `develop`. `main` só recebe `develop` em marcos estáveis.
 - **Antes do PR:** `make test` e `make lint` precisam passar.
-- **Frontend:** views ERB em `app/views` (partials com `_`), Stimulus em `app/javascript/controllers`,
-  estilos com classes Tailwind direto nas views (entrada em `app/assets/tailwind/application.css`).
+- **Backend:** models em `app/Models` (regras de negócio, busca e status calculado), telas como componentes
+  Livewire em `app/Livewire`, rotas em `routes/web.php`, migrações em `database/migrations`.
+- **Frontend:** views Blade em `resources/views` (`livewire/` para as telas, partials em `partials/`, `projetos/`
+  e `etapas/`), interações pequenas com Alpine.js direto no markup, estilos com classes Tailwind nas views
+  (entrada em `resources/css/app.css`).
   A paleta da marca, as regras mobile-first e os padrões de componente estão em
   [`.claude/skills/frontend-citec/SKILL.md`](.claude/skills/frontend-citec/SKILL.md) (tradução em
   [`docs/traducoes/skills/frontend-citec.md`](docs/traducoes/skills/frontend-citec.md)); as telas de
   referência do Figma estão em [`docs/figma/`](docs/figma/).
-- **Mudou uma view?** Os testes de controller conferem o HTML com `assert_select` — rode `make test`; se um teste
-  quebrar só porque o markup mudou de propósito, ajuste o teste junto no mesmo PR.
+- **Mudou uma view?** Os testes de tela (`tests/Feature/Telas`) conferem o HTML por seletor CSS — rode `make test`;
+  se um teste quebrar só porque o markup mudou de propósito, ajuste o teste junto no mesmo PR.
 - **Claude Code:** o repositório já traz agentes e skills em `.claude/` (ex.: o agente `frontend-dev`).

@@ -1,57 +1,67 @@
 .PHONY: install start db-setup migrate test lint assets migrate-prod backup-prod
 .DEFAULT_GOAL := install
 
-# `make` instala todas as dependências do projeto: o Ruby da versão fixada (se usar asdf), as gems,
-# o foreman (usado pelo `make start`) e gera o CSS do Tailwind. Pode rodar de novo a qualquer momento.
-# O PostgreSQL é do sistema (ver README); depois rode `make db-setup`.
+PORT ?= 3001
+# Porta do Postgres lida do .env (DB_PORT), para os comandos psql/createdb acharem o mesmo servidor.
+PGPORT := $(shell grep -s '^DB_PORT=' .env | cut -d= -f2)
+export PGPORT
+
+# `make` instala todas as dependências do projeto: os pacotes PHP (composer) e JS (npm), cria o .env
+# a partir do .env.example (com a chave da aplicação) e compila o CSS. Pode rodar de novo a qualquer
+# momento. O PHP e o PostgreSQL são do sistema (ver README); depois rode `make db-setup`.
 install:
-	@command -v pg_config >/dev/null || { echo "Falta a libpq (cabeçalhos do PostgreSQL): sudo apt install libpq-dev"; exit 1; }
-	@if command -v asdf >/dev/null; then asdf plugin list | grep -qx ruby || asdf plugin add ruby; asdf install ruby; fi
-	@ruby -e 'exit RUBY_VERSION == File.read(".ruby-version").strip.delete_prefix("ruby-")' || { echo "Ruby $$(ruby -e 'print RUBY_VERSION') ativo, o projeto pede $$(cat .ruby-version) (ver README)."; exit 1; }
-	bundle install
-	@gem list foreman -i --silent || gem install foreman
-	bin/rails tailwindcss:build
+	@php -r 'exit(PHP_VERSION === trim(explode(" ", file(".tool-versions")[0])[1]) ? 0 : 1);' || { echo "PHP $$(php -r 'echo PHP_VERSION;') ativo, o projeto pede o do .tool-versions (ver README)."; exit 1; }
+	@php -m | grep -qx pdo_pgsql || { echo "Falta a extensão pdo_pgsql do PHP (ver README)."; exit 1; }
+	composer install
+	@test -f .env || { cp .env.example .env && sed -i "s/^DB_USERNAME=$$/DB_USERNAME=$$USER/" .env && php artisan key:generate; }
+	npm install
+	npm run build
 	@echo "Dependências instaladas. Próximo passo: make db-setup && make start"
 
-# `make start` sobe o sistema (Rails + Tailwind em watch) em http://localhost:3000
+# `make start` sobe o sistema em http://localhost:3001 (servidor do Laravel + Vite recompilando o CSS ao salvar).
 start:
-	bin/dev
+	npx concurrently -k -n web,css -c blue,magenta "php artisan serve --port=$(PORT)" "npm run dev"
 
 # Prepara o banco local de desenvolvimento: cria se não existir, aplica as migrações e carrega os
 # dados de exemplo. Pode rodar de novo sem apagar nada.
 db-setup:
-	bin/rails db:prepare
-	bin/rails db:seed
+	@createdb citec_development 2>/dev/null || true
+	php artisan migrate --force
+	php artisan db:seed --force
 
 # Aplica migrações pendentes no banco de desenvolvimento.
 migrate:
-	bin/rails db:migrate
+	php artisan migrate
 
-# Recria o banco de teste a partir do db/schema.rb e roda a suíte (em paralelo, um banco por processo).
+# Roda a suíte em paralelo (um banco por processo, citec_test_test_N, criados e recriados sozinhos).
 test:
-	bin/rails db:test:prepare
-	bin/rails test
+	@createdb citec_test 2>/dev/null || true
+	php artisan config:clear --quiet
+	php artisan test --parallel
 
 lint:
-	bin/rubocop
+	vendor/bin/pint --test
 
-# --- Produção (no servidor, com as variáveis de ambiente do servidor; ver docs/deploy.md) ---
+# --- Produção (no servidor, com o .env de produção; ver docs/deploy.md) ---
 
-# Pré-compila CSS (Tailwind) e JS para public/assets. Não precisa das chaves nem do banco reais.
+# Dependências sem as de desenvolvimento, CSS compilado em public/build e caches do Laravel.
 assets:
-	RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
+	composer install --no-dev --optimize-autoloader
+	npm ci
+	npm run build
+	php artisan optimize
 
-# Aplica migrações no banco de produção (DATABASE_URL do servidor).
+# Aplica migrações no banco de produção (o do .env do servidor).
 migrate-prod:
-	@test -n "$$DATABASE_URL" || { echo "Defina DATABASE_URL (banco de produção; ver docs/deploy.md)."; exit 1; }
-	RAILS_ENV=production bin/rails db:migrate
+	@grep -qx 'APP_ENV=production' .env || { echo "O .env não é o de produção (APP_ENV=production; ver docs/deploy.md)."; exit 1; }
+	php artisan migrate --force
 
 # Cópia do banco de produção com data no nome; apaga as mais velhas que BACKUP_DIAS.
-# Restaurar: pg_restore --clean --if-exists --no-owner -d "$$DATABASE_URL" <arquivo>.dump (ver docs/deploy.md).
+# Restaurar: pg_restore --clean --if-exists --no-owner -d $(BACKUP_BANCO) <arquivo>.dump (ver docs/deploy.md).
 BACKUP_DIR ?= /var/backups/citec_projetos
 BACKUP_DIAS ?= 14
+BACKUP_BANCO ?= citec_production
 backup-prod:
-	@test -n "$$DATABASE_URL" || { echo "Defina DATABASE_URL (banco de produção; ver docs/deploy.md)."; exit 1; }
 	mkdir -p $(BACKUP_DIR)
-	pg_dump --format=custom --no-owner --file=$(BACKUP_DIR)/citec-$$(date +%Y%m%d-%H%M%S).dump "$$DATABASE_URL"
+	pg_dump --format=custom --no-owner --file=$(BACKUP_DIR)/citec-$$(date +%Y%m%d-%H%M%S).dump $(BACKUP_BANCO)
 	find $(BACKUP_DIR) -name 'citec-*.dump' -mtime +$(BACKUP_DIAS) -delete

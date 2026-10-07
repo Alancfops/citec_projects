@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Stringable;
+
+class Quadro extends Model implements Stringable
+{
+    protected $table = 'quadros';
+
+    protected $fillable = ['semestre'];
+
+    // Histórico permanente: quadro com projetos não é apagado (a FK no banco recusa).
+    public function projetos(): HasMany
+    {
+        return $this->hasMany(Projeto::class);
+    }
+
+    public static function regras(): array
+    {
+        return ['semestre' => ['required', 'string', 'regex:/\A\d{4}\.[12]\z/', Rule::unique('quadros', 'semestre')]];
+    }
+
+    public static function mensagens(): array
+    {
+        return [
+            'semestre.required' => 'deve estar no formato AAAA.1 ou AAAA.2',
+            'semestre.string' => 'deve estar no formato AAAA.1 ou AAAA.2',
+            'semestre.regex' => 'deve estar no formato AAAA.1 ou AAAA.2',
+            'semestre.unique' => 'já existe',
+        ];
+    }
+
+    public function scopeRecentesPrimeiro(Builder $query): void
+    {
+        $query->orderByDesc('semestre');
+    }
+
+    public static function vigente(): ?self
+    {
+        return static::recentesPrimeiro()->first();
+    }
+
+    // createOrFirst resolve a corrida de dois acessos simultâneos com o banco vazio.
+    public static function vigenteOuCriar(): self
+    {
+        return static::vigente() ?? static::createOrFirst(['semestre' => static::semestrePara(Carbon::today())]);
+    }
+
+    public static function semestrePara(Carbon $data): string
+    {
+        return $data->year.'.'.($data->month <= 6 ? 1 : 2);
+    }
+
+    public static function proximoSemestreSugerido(): string
+    {
+        return static::vigente()?->proximoSemestre() ?? static::semestrePara(Carbon::today());
+    }
+
+    // Dois cliques simultâneos: o índice único recusa o segundo (null = já existe). A transação vira
+    // savepoint quando já há uma aberta, para o erro não invalidar a transação de fora.
+    public static function criarProximo(string $semestre): ?self
+    {
+        try {
+            return DB::transaction(fn () => static::create(['semestre' => $semestre]));
+        } catch (UniqueConstraintViolationException) {
+            return null;
+        }
+    }
+
+    // Conta o quadro inteiro (independe de busca, filtro e página) numa única consulta agrupada.
+    public function contagensPorStatus(): array
+    {
+        $contagens = $this->projetos()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
+    }
+
+    public function proximoSemestre(): string
+    {
+        [$ano, $periodo] = array_map('intval', explode('.', $this->semestre));
+
+        return $periodo === 1 ? "{$ano}.2" : ($ano + 1).'.1';
+    }
+
+    public function ehVigente(): bool
+    {
+        return $this->is(static::vigente());
+    }
+
+    public function __toString(): string
+    {
+        return (string) $this->semestre;
+    }
+}

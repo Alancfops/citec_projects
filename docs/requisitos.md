@@ -54,9 +54,9 @@ semestre.
   quem fez a prototipagem no Figma (análogo aos devs responsáveis).
 - **Prazos** — *sugestão (30/09/2026), formato ainda a pensar* (prazo do projeto?
   por etapa? alertas de atraso?).
-- **Observação** — *sugestão (30/09/2026), a pensar* (por etapa, por projeto ou
-  ambos). Já tinha sido descartada na primeira versão das etapas; voltou como
-  pedido de quem viu a apresentação.
+- **Observação — implementada em 06/10/2026, por projeto** (não por etapa): texto
+  livre opcional (até 2.000 caracteres), editável direto na janela do projeto e na
+  página dele, também no formulário e nas planilhas de importação/exportação.
 - **Papéis de acesso** — *sugestão (30/09/2026), a desenhar.* Separar quem só
   visualiza (ex: alguém de fora que quer ver como está um projeto — sem editar
   nada), a equipe (edita tudo) e os estagiários (só algumas funções). Exige
@@ -67,9 +67,19 @@ semestre.
 - **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,
   adicionar imagens do projeto: telas, logo e outros. Conversa com a vitrine de
   apps.
-- **Importar/exportar CSV e Excel** — importar projetos a partir de uma planilha
-  modelo (adaptando para a tabela) e exportar a tabela nesses formatos. Aguarda
-  o Excel usado pelo setor, que define as colunas.
+- **Importar/exportar CSV, Excel e PDF — implementado em 06/10/2026.** Exporta os
+  projetos do semestre (com a busca/filtro da tela) em CSV, Excel e PDF. Importa
+  CSV/Excel com prévia antes de gravar; as colunas são reconhecidas pelo nome e
+  aceitam o layout da planilha que o setor já usa ("Projetos TCC 2026 - 2026.1.csv":
+  professora com "(aluno X)", devs com "e"; Categoria, Contato e Resumo são
+  ignoradas). Um segundo modelo de planilha ainda pode chegar e pedir ajuste.
+
+- **Filtro por finalidade e transferência entre semestres — implementados em 06/10/2026.**
+  O quadro filtra por uma ou várias finalidades (inclusive "não informada"). Um projeto
+  pode ser transferido para outro semestre pela janela dele: leva etapas, status e
+  observação, e passa a mostrar "Transferido de AAAA.N" (tabela, kanban, janela, busca
+  e planilha exportada). A página própria do projeto saiu (redundante com a janela);
+  o endereço antigo abre a janela no quadro do semestre do projeto.
 
 ## Modelo de dados — Projeto
 
@@ -100,27 +110,27 @@ caso o link circule além do público pretendido.
 
 ## Stack
 
-- **Ruby on Rails** — escolha justificada pelo perfil do sistema: CRUD interno,
-  poucos usuários simultâneos, gestão de registros com status. Rails + Active
-  Record cobre bem o modelo de dados relacional.
+- **Laravel (PHP)** — trocado pelo usuário em 06/10/2026 (antes: Ruby on Rails).
+  Atende o mesmo perfil: CRUD interno, poucos usuários simultâneos, gestão de
+  registros com status; Eloquent cobre bem o modelo de dados relacional.
 - **Banco de dados**: **PostgreSQL próprio**, instalado direto na máquina de
   desenvolvimento e no servidor da faculdade (sem serviço externo). Backup diário
   com `pg_dump` no servidor. Substituiu o Neon em 30/09/2026 por decisão do usuário.
 - **Sem Docker** — nem no ambiente de desenvolvimento, nem no deploy.
-- **Frontend/UI**: Hotwire (Turbo + Stimulus), padrão do Rails — evita precisar de
-  um frontend separado em React/Vue e de build com Node.
-- **CSS**: Tailwind (via gem, sem build Node separado).
+- **Frontend/UI**: Blade + Livewire (com Alpine.js, que vem junto) — telas
+  renderizadas no servidor e interativas sem um frontend separado em React/Vue.
+- **CSS**: Tailwind, compilado pelo Vite (Node/npm só como ferramenta de build).
 - **Autenticação**: nenhuma no MVP (ver seção "Acesso").
 - **Hospedagem da aplicação**: inicialmente em servidor próprio da faculdade, com
-  Puma gerenciado pelo systemd atrás de um proxy reverso (passo a passo em
+  PHP-FPM atrás de um servidor web (nginx), gerenciados pelo systemd (passo a passo em
   `docs/deploy.md`). Domínio e SO exatos ainda a confirmar com a faculdade.
 - **Automação de tarefas**: Makefiles (ex: setup, rodar servidor, migrations,
-  testes) em vez de scripts Rails/rake diretos na mão.
+  testes) em vez de comandos `artisan`/`composer`/`npm` diretos na mão.
 
 ## Decisões em aberto
 
 - Domínio e certificado HTTPS no servidor da faculdade (o processo de deploy já está
-  definido: systemd + Puma + proxy reverso, ver `docs/deploy.md`).
+  definido: nginx + PHP-FPM, ver `docs/deploy.md`).
 
 ## Status deste documento
 

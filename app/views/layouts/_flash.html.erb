@@ -1,5 +1,0 @@
-<% flash.each do |tipo, mensagem| %>
-  <div role="<%= tipo.to_s == "alert" ? "alert" : "status" %>" class="px-4 pt-4 sm:px-8">
-    <p class="rounded-md px-4 py-2 text-sm <%= tipo.to_s == "alert" ? "bg-accent-100 text-accent-900" : "bg-primary-100 text-primary-700" %>"><%= mensagem %></p>
-  </div>
-<% end %>

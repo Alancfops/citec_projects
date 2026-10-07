@@ -1,5 +1,0 @@
-<% if turbo_frame_request? %>
-  <%= turbo_frame_tag "painel" do %><%= yield %><% end %>
-<% else %>
-  <%= render layout: "quadros/quadro" do %><%= yield %><% end %>
-<% end %>
