@@ -7,7 +7,7 @@
   <style>
     @page { margin: 22px 26px 30px; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #18181b; }
-    .faixa { background: #2F4F95; color: #fff; padding: 10px 14px; border-radius: 6px; }
+    .faixa { background: #4A6296; color: #fff; padding: 10px 14px; border-radius: 6px; }
     .faixa table { width: 100%; border-collapse: collapse; }
     .selo { background: #fff; border-radius: 5px; padding: 3px; width: 34px; height: 34px; text-align: center; }
     .selo img { height: 34px; }

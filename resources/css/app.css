@@ -9,41 +9,44 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #2F4F95;
-  --color-primary-50: #EEF2FA;
-  --color-primary-100: #DAE3F5;
-  --color-primary-200: #B6C7EB;
-  --color-primary-300: #86A2DE;
-  --color-primary-400: #567DD0;
-  --color-primary-500: #325CB8;
-  --color-primary-600: #2A4D99;
-  --color-primary-700: #1C3569;
-  --color-primary-800: #112041;
-  --color-primary-900: #070C19;
+  /* Paleta suavizada (pedido do usuário em 07/10/2026): os tons oficiais da marca (#2F4F95, #00AFEF,
+     #FFCC29) ficaram mais apagados — menos saturados, azul e ciano um pouco mais claros, amarelo
+     pastel. Escala: 50–500 misturam o tom com branco, 700–900 com preto; contraste conferido. */
+  --color-primary: #4A6296;
+  --color-primary-50: #F4F6F9;
+  --color-primary-100: #E7EBF1;
+  --color-primary-200: #D0D6E4;
+  --color-primary-300: #AEB8D0;
+  --color-primary-400: #8091B5;
+  --color-primary-500: #6075A3;
+  --color-primary-600: #4A6296;
+  --color-primary-700: #35476C;
+  --color-primary-800: #26334E;
+  --color-primary-900: #192133;
 
-  --color-secondary: #00AFEF;
-  --color-secondary-50: #EAF9FF;
-  --color-secondary-100: #D1F2FF;
-  --color-secondary-200: #A3E6FE;
-  --color-secondary-300: #65D6FF;
-  --color-secondary-400: #28C5FF;
-  --color-secondary-500: #00ABEA;
-  --color-secondary-600: #00AEEF;
-  --color-secondary-700: #0082B1;
-  --color-secondary-800: #005C7E;
-  --color-secondary-900: #00374B;
+  --color-secondary: #49AFD4;
+  --color-secondary-50: #F4FAFC;
+  --color-secondary-100: #E7F5F9;
+  --color-secondary-200: #D0EAF4;
+  --color-secondary-300: #ADDBEC;
+  --color-secondary-400: #80C7E1;
+  --color-secondary-500: #5FB9D9;
+  --color-secondary-600: #49AFD4;
+  --color-secondary-700: #357E99;
+  --color-secondary-800: #265B6E;
+  --color-secondary-900: #193B48;
 
-  --color-accent: #FFCC29;
-  --color-accent-50: #FFFAEA;
-  --color-accent-100: #FFF4D1;
-  --color-accent-200: #FEE9A3;
-  --color-accent-300: #FFDA65;
-  --color-accent-400: #FFCB28;
-  --color-accent-500: #EAB200;
-  --color-accent-600: #FFCC29;
-  --color-accent-700: #B78B00;
-  --color-accent-800: #846500;
-  --color-accent-900: #5C4700;
+  --color-accent: #F6D46F;
+  --color-accent-50: #FEFCF6;
+  --color-accent-100: #FEF9EC;
+  --color-accent-200: #FDF4DA;
+  --color-accent-300: #FBECBE;
+  --color-accent-400: #F9E19A;
+  --color-accent-500: #F7D980;
+  --color-accent-600: #F6D46F;
+  --color-accent-700: #B19950;
+  --color-accent-800: #806E3A;
+  --color-accent-900: #544826;
 }
 
 /* Alpine: esconde o que tem x-cloak até o Alpine iniciar (evita a telinha piscar ao carregar). */
@@ -77,9 +80,17 @@
   }
 }
 
+/* Modo claro sem branco puro: o fundo da página fica cinza-gelo e o "branco" (cartões, campos, texto
+   sobre o azul) um quase-branco — menos brilho. Pela variável, e não sobrescrevendo .bg-white, para
+   não passar por cima de estados como peer-checked:bg-primary. zinc-500 sobre o fundo segue ≥ 4.5:1. */
+:root:not(.dark) {
+  --color-zinc-50: #F6F7F9;
+  --color-white: #FCFCFD;
+}
+
 /* ------------------------------------------------------------------------------------------------
-   Modo escuro. As cores oficiais da marca NÃO mudam: primary #2F4F95, secondary #00AFEF e accent
-   #FFCC29 seguem iguais (faixa do topo, botões, destaques). O que se adapta:
+   Modo escuro. As cores da marca NÃO mudam: primary, secondary e accent (os tons suavizados do @theme)
+   seguem iguais (faixa do topo, botões, destaques). O que se adapta:
    - neutros (zinc/gray) invertidos: fundo escuro, texto claro;
    - tons claros das cores (50–200), usados como fundo de selo/pílula, viram versões escuras do mesmo tom;
    - textos coloridos sobem para um tom mais claro da mesma família, para manter o contraste (WCAG AA).

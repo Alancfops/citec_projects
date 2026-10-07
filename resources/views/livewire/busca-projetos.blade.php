@@ -10,12 +10,15 @@
     </div>
   </header>
 
-  <main class="px-4 pb-10 sm:px-8">
-    <h1 class="pt-6 text-3xl font-extrabold tracking-tight text-zinc-900">Buscar em todos os semestres</h1>
+  {{-- Uma coluna central (não a largura toda), para a página não parecer vazia: título, busca e
+       filtros juntos no topo, resultados logo abaixo. --}}
+  <main class="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-8">
+    <h1 class="pt-8 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">Buscar em todos os semestres</h1>
+    <p class="mt-1 text-sm text-zinc-600">Procura no nome do projeto, no professor/cliente e nos devs, de qualquer semestre.</p>
     <form method="get" action="{{ route('projetos.index') }}" role="search" wire:submit="$refresh"
-          class="flex flex-col gap-3 py-4 xl:flex-row xl:items-center xl:justify-between">
-      <div class="flex w-full gap-2 sm:w-auto">
-        <div class="flex h-10 min-w-0 flex-1 overflow-hidden rounded-md border border-zinc-200 bg-white focus-within:border-primary focus-within:outline-2 focus-within:outline-primary sm:w-[34rem] sm:flex-none">
+          class="flex flex-col gap-3 pt-5 pb-5">
+      <div class="flex w-full gap-2">
+        <div class="flex h-11 min-w-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm transition-shadow focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-100">
           <div class="relative min-w-0 flex-1">
             <label for="q" class="sr-only">Buscar em todos os semestres</label>
             <img src="{{ asset('icones/busca.svg') }}" alt="" width="16" height="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
@@ -25,15 +28,15 @@
           </div>
           @include('partials.escopo-busca')
         </div>
-        <button type="submit" class="botao-primario cursor-pointer">Buscar</button>
+        <button type="submit" class="botao-primario cursor-pointer rounded-lg px-5">Buscar</button>
       </div>
 
-      <fieldset class="flex flex-wrap gap-2 xl:justify-end">
+      <fieldset class="flex flex-wrap gap-2">
         <legend class="sr-only">Filtrar por status</legend>
         @foreach (['' => 'Todos'] + \App\Models\Projeto::ROTULOS_STATUS as $valor => $rotulo)
           <label class="shrink-0">
             <input type="radio" name="status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
-            <span class="inline-flex cursor-pointer items-center rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-zinc-600 hover:border-primary-300 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+            <span class="inline-flex cursor-pointer items-center rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-zinc-600 peer-not-checked:hover:border-primary-300 peer-not-checked:hover:bg-primary-50 peer-not-checked:hover:text-primary-700 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
               {{ $rotulo }}
             </span>
           </label>
@@ -44,9 +47,12 @@
     <div id="resultados-busca" tabindex="-1" class="block scroll-mt-4 focus:outline-none"
          x-data x-on:pagina-trocada.window="$nextTick(() => { $el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $el.focus({ preventScroll: true }) })">
       @if ($projetos === null)
-        <div id="busca-vazia" class="rounded-lg border border-dashed border-zinc-300 bg-white px-6 py-12 text-center">
-          <p class="font-semibold text-zinc-900">Digite um termo para buscar em todos os semestres</p>
-          <p class="mt-1 text-sm text-zinc-600">A busca procura no nome do projeto, no professor/cliente e nos devs.</p>
+        <div id="busca-vazia" class="flex flex-col items-center px-6 py-10 text-center">
+          <span class="flex size-12 items-center justify-center rounded-full bg-primary-50 text-primary" aria-hidden="true">
+            <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+          </span>
+          <p class="mt-3 font-semibold text-zinc-900">Digite um termo para buscar em todos os semestres</p>
+          <p class="mt-1 text-sm text-zinc-600">Os resultados aparecem aqui enquanto você digita.</p>
         </div>
       @elseif ($projetos->isEmpty())
         <div id="sem-resultados" class="rounded-lg border border-zinc-200 bg-white px-6 py-12 text-center">

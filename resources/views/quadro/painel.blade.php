@@ -1,6 +1,6 @@
 {{-- Janela centralizada sobre o quadro (tela cheia no celular): detalhe do projeto, novo, editar ou
-     importar. O detalhe é largo e em duas colunas no computador, para caber sem rolar; formulários
-     usam uma janela mais estreita. Fecha com ✕, Esc ou clique no fundo. --}}
+     importar. Detalhe e formulário (novo/editar) são largos e em duas colunas no computador, para caber
+     sem rolar; a importação usa uma janela mais estreita. Fecha com ✕, Esc ou clique no fundo. --}}
 @if (in_array($painel, ['novo', 'importar'], true) || $aberto)
   @php
     $detalhe = $aberto && $painel === '';
@@ -13,7 +13,7 @@
        x-on:keydown.escape.window="$wire.fecharPainel()">
     <div class="absolute inset-0 bg-primary-900/40 backdrop-blur-[2px]" wire:click="fecharPainel" aria-hidden="true"></div>
     <aside role="dialog" aria-modal="true" aria-labelledby="painel-titulo"
-           class="relative flex w-full flex-col overflow-y-auto overscroll-contain bg-zinc-50 shadow-[0_24px_64px_rgba(17,32,65,0.28)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl {{ $detalhe ? 'sm:max-w-5xl' : 'sm:max-w-2xl' }}">
+           class="relative flex w-full flex-col overflow-y-auto overscroll-contain bg-zinc-50 shadow-[0_24px_64px_rgba(17,32,65,0.28)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl {{ $painel === 'importar' ? 'sm:max-w-2xl' : 'sm:max-w-5xl' }}">
       <div class="bg-primary px-6 pt-5 pb-5 text-white sm:px-8">
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">

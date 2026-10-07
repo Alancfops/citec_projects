@@ -1,6 +1,6 @@
 ---
 name: frontend-citec
-description: Frontend design and implementation guidance for the CITEC project manager (Laravel Blade + Livewire + Alpine + Tailwind). Use this whenever building or changing any Blade view, layout, partial, Livewire component markup, Alpine snippet, or CSS/Tailwind class in this project — new pages, forms, the project board, status badges, navigation, etc. Also use it before running Figma-to-code work or asking for a code review on frontend changes in this repo. Covers the project's official brand color system (blue #2F4F95, cyan-blue #00AFEF, yellow #FFCC29, white), mobile-first responsive rules, and which installed plugins to reach for at each stage (frontend-design for visual direction, figma for design import/handoff, code-review after implementation).
+description: Frontend design and implementation guidance for the CITEC project manager (Laravel Blade + Livewire + Alpine + Tailwind). Use this whenever building or changing any Blade view, layout, partial, Livewire component markup, Alpine snippet, or CSS/Tailwind class in this project — new pages, forms, the project board, status badges, navigation, etc. Also use it before running Figma-to-code work or asking for a code review on frontend changes in this repo. Covers the project's brand color system, softened (blue #4A6296, cyan-blue #49AFD4, yellow #F6D46F, off-white), mobile-first responsive rules, and which installed plugins to reach for at each stage (frontend-design for visual direction, figma for design import/handoff, code-review after implementation).
 ---
 
 # Frontend — CITEC Project Manager
@@ -17,31 +17,31 @@ The palette is four official brand colors, confirmed exactly by the user (not de
 
 **The one standing exception: WCAG 2 contrast compliance.** You may — and should — move a color to a different stop *within its own generated scale* (e.g. `accent-600` → `accent-900`) when the hex needed to meet WCAG 2 contrast isn't the exact brand `DEFAULT`. This isn't a loophole to relitigate the palette; it's required accessibility work, per WCAG 2.1 Success Criterion 1.4.3 (Contrast Minimum, AA): text needs ≥4.5:1 contrast against its background (≥3:1 for large text, 18pt+/14pt-bold+), and SC 1.4.11 (Non-text Contrast): UI components and meaningful graphics need ≥3:1. Switching to a *different hue family* still requires asking the user first — only movement within the same color's tint/shade scale is pre-approved.
 
-- **Blue `#2F4F95`** — primary. Main actions, links, active nav state, headers/board titles.
-- **Cyan-blue `#00AFEF`** — secondary. A brighter, more energetic blue for secondary actions, info states, icon accents, or anywhere `primary` would feel too heavy/dark. Keep `primary` and `secondary` visually distinct in the same view (e.g. primary for the main CTA, secondary for a lighter supporting action) rather than mixing them interchangeably.
-- **Yellow `#FFCC29`** — accent. Use sparingly for highlights, badges that need to stand out (e.g. a status pill), hover/focus accents. Yellow as a large background reads poorly — use it as accent, not surface.
-- **White `#FFFFFF`** — base surface. Cards, page background, content areas. Pair with light gray (`gray-50`/`gray-100`) for subtle separation between cards and background, since pure white-on-white has no depth.
+- **Blue `#4A6296`** — primary. Main actions, links, active nav state, headers/board titles.
+- **Cyan-blue `#49AFD4`** — secondary. A brighter, more energetic blue for secondary actions, info states, icon accents, or anywhere `primary` would feel too heavy/dark. Keep `primary` and `secondary` visually distinct in the same view (e.g. primary for the main CTA, secondary for a lighter supporting action) rather than mixing them interchangeably.
+- **Yellow `#F6D46F`** — accent. Use sparingly for highlights, badges that need to stand out (e.g. a status pill), hover/focus accents. Yellow as a large background reads poorly — use it as accent, not surface.
+- **White** — base surface. In light mode `--color-white` is redefined to the off-white `#FCFCFD` and the page background (`zinc-50`) to `#F6F7F9`, so `bg-white` cards sit on a soft ice-gray, never pure white. Logo badge keeps `bg-[#fff]`.
 
-These are the official brand hex values (user-confirmed 2026-09-22) — don't substitute different shades without asking. The source logo is saved at `docs/logo-cesmac-citec.png`; reuse it directly for the site header/favicon instead of recreating it.
+These are **softened versions** of the official brand colors (`#2F4F95`, `#00AFEF`, `#FFCC29`, user-confirmed 2026-09-22): on 2026-10-07 the user found the originals too strong and chose "tons mais suaves" — less saturated, blue/cyan slightly lighter, yellow pastel, same hue families and same color distribution (blue header and sidebar, yellow CTA). Don't go back to the originals or soften further without asking. The source logo is saved at `docs/logo-cesmac-citec.png`; reuse it directly for the site header/favicon instead of recreating it.
 
-**Verified contrast ratios** (computed against white, using the WCAG relative-luminance formula — don't eyeball this, the results are unintuitive):
+**Verified contrast ratios** (computed against pure white `#FFFFFF`, using the WCAG relative-luminance formula — don't eyeball this, the results are unintuitive):
 
 | Token | Hex | vs. white | WCAG result |
 |---|---|---|---|
-| `primary` DEFAULT/600 | `#2F4F95` | 7.86:1 | passes AA text |
-| `secondary` DEFAULT/600 | `#00AFEF` | 2.51:1 | **fails**, even large text |
-| `secondary-700` | `#0082B1` | 4.35:1 | passes large text/UI only, not normal text |
-| `secondary-800` | `#005C7E` | 7.41:1 | passes AA text |
-| `accent` DEFAULT/600 | `#FFCC29` | 1.51:1 | **fails badly** |
-| `accent-700` | `#B78B00` | 3.13:1 | passes large text/UI only |
-| `accent-800` | `#846500` | 5.47:1 | passes AA text |
-| `accent-900` | `#5C4700` | 8.91:1 | passes AA text |
+| `primary` DEFAULT/600 | `#4A6296` | 6.04:1 | passes AA text |
+| `secondary` DEFAULT/600 | `#49AFD4` | 2.51:1 | **fails**, even large text |
+| `secondary-700` | `#357E99` | 4.57:1 | passes AA text (barely — not on tinted backgrounds) |
+| `secondary-800` | `#265B6E` | 7.49:1 | passes AA text |
+| `accent` DEFAULT/600 | `#F6D46F` | 1.44:1 | **fails badly** |
+| `accent-700` | `#B19950` | 2.78:1 | **fails**, even large text |
+| `accent-800` | `#806E3A` | 4.99:1 | passes AA text |
+| `accent-900` | `#544826` | 9.01:1 | passes AA text |
 
 Practical rules that follow from this:
 - **`primary` is safe as-is** for solid buttons/white text or as body text on white — no adjustment needed.
 - **`secondary` DEFAULT/600 fails contrast outright.** Never use it as body text on white, nor as a solid button background with white text on top — use `secondary-800` for that (`bg-secondary-800 text-white`). Reserve `secondary` DEFAULT/600 for large decorative elements, icons, or borders where no text sits directly on/in it.
 - **`accent` DEFAULT/600 is decorative only** — never as text color, never as a solid background with white text. Use it as a small highlight (border, dot, icon) or thin background strip, not as a surface text sits on.
-- **Status-pill / badge pattern** (light background + darker text of the same family): use `bg-{color}-100 text-{color}-800` or `-900`, not `-700` — e.g. `bg-accent-100 text-accent-800` (4.97:1, passes) rather than `text-accent-700` (2.85:1, fails); `bg-secondary-100 text-secondary-800` (6.30:1) rather than `-700` (3.70:1, large-text only). `primary-700` on `primary-100` already passes comfortably (9.24:1) and doesn't need bumping.
+- **Status-pill / badge pattern** (light background + darker text of the same family): use `bg-{color}-100 text-{color}-800` or `-900`, not `-700` — e.g. `bg-accent-100 text-accent-800` (4.75:1, passes) rather than `text-accent-700` (2.65:1, fails); `bg-secondary-100 text-secondary-800` (6.71:1) rather than `-700` (4.10:1, large-text only). `primary-700` on `primary-100` already passes comfortably (7.73:1) and doesn't need bumping.
 
 Define them as Tailwind theme tokens instead of hardcoding hex values in views, so the palette stays a single source of truth:
 
@@ -49,16 +49,16 @@ They already live in `resources/css/app.css` as Tailwind v4 `@theme` variables (
 
 ```css
 @theme {
-  --color-primary: #2F4F95;   /* official brand blue */
-  --color-primary-50: #EEF2FA; /* ... 100–900: #DAE3F5 #B6C7EB #86A2DE #567DD0 #325CB8 #2A4D99 #1C3569 #112041 #070C19 */
-  --color-secondary: #00AFEF; /* official brand cyan-blue */
-  --color-secondary-50: #EAF9FF; /* ... 100–900: #D1F2FF #A3E6FE #65D6FF #28C5FF #00ABEA #00AEEF #0082B1 #005C7E #00374B */
-  --color-accent: #FFCC29;    /* official brand yellow */
-  --color-accent-50: #FFFAEA; /* ... 100–900: #FFF4D1 #FEE9A3 #FFDA65 #FFCB28 #EAB200 #FFCC29 #B78B00 #846500 #5C4700 */
+  --color-primary: #4A6296;   /* softened brand blue */
+  --color-primary-50: #F4F6F9; /* ... 100–900: #E7EBF1 #D0D6E4 #AEB8D0 #8091B5 #6075A3 #4A6296 #35476C #26334E #192133 */
+  --color-secondary: #49AFD4; /* softened brand cyan-blue */
+  --color-secondary-50: #F4FAFC; /* ... 100–900: #E7F5F9 #D0EAF4 #ADDBEC #80C7E1 #5FB9D9 #49AFD4 #357E99 #265B6E #193B48 */
+  --color-accent: #F6D46F;    /* softened brand yellow (pastel) */
+  --color-accent-50: #FEFCF6; /* ... 100–900: #FEF9EC #FDF4DA #FBECBE #F9E19A #F7D980 #F6D46F #B19950 #806E3A #544826 */
 }
 ```
 
-`primary`, `secondary`, and `accent` (`600`/`DEFAULT`) are the exact official colors; the other stops are a generated tint/shade scale for hover states, subtle backgrounds, and borders. `white` is Tailwind's built-in `#FFFFFF`, used as-is — no custom token needed. Use the semantic names in views (`bg-primary text-white`, `bg-secondary-100 text-secondary-800`, `bg-accent-100 text-accent-800` for a status pill — see the contrast table above for why `-800` and not `-700`) — not raw `blue-600`/`yellow-400` from Tailwind's default palette, which won't match the brand.
+`primary`, `secondary`, and `accent` (`600`/`DEFAULT`) are the softened brand colors; the other stops are a generated scale (50–500 mixed with white, 700–900 with black) for hover states, subtle backgrounds, and borders. `white` is redefined to `#FCFCFD` in light mode (via the variable, not by overriding `.bg-white`, so state variants like `peer-checked:bg-primary` still win). Use the semantic names in views (`bg-primary text-white`, `bg-secondary-100 text-secondary-800`, `bg-accent-100 text-accent-800` for a status pill — see the contrast table above for why `-800` and not `-700`) — not raw `blue-600`/`yellow-400` from Tailwind's default palette, which won't match the brand.
 
 **Status colors are the one approved exception to the locked palette** (user-confirmed 2026-09-28): they work as indicator lights (traffic-light style), not brand colors, so they follow the Figma base screens (`docs/figma/`). Pill pattern `bg-*-50 border-*-{100|200} text-*-{600|700|800}`, defined once in `App\Support\Cores::STATUS` (etapa states in `Cores::ESTADO`/`PONTO`/`MARCADOR`):
 
@@ -73,7 +73,7 @@ Green/orange stay reserved for status (and red for errors) — don't spread them
 
 ## Dark mode (added 2026-10-06)
 
-A class-based dark mode exists (`.dark` on `<html>`, set before CSS loads from the saved choice in `localStorage['tema']` or, without one, `prefers-color-scheme`; toggle button in `partials/alternar-tema`). **The brand colors don't change in dark mode**: the header band and primary buttons stay `#2F4F95`, accents stay `#FFCC29` with `accent-900` text on them. What adapts lives in one block at the end of `resources/css/app.css`:
+A class-based dark mode exists (`.dark` on `<html>`, set before CSS loads from the saved choice in `localStorage['tema']` or, without one, `prefers-color-scheme`; toggle button in `partials/alternar-tema`). **The brand colors don't change in dark mode**: the header band, sidebar and primary buttons stay `#4A6296`, accents stay `#F6D46F` with `accent-900` text on them. What adapts lives in one block at the end of `resources/css/app.css`:
 - neutral `zinc`/`gray` variables are inverted, and the light tints (`*-50`…`*-200`) of primary/secondary/accent/green/orange/red are redefined as dark versions of the same hue — so existing classes follow automatically, without `dark:` everywhere;
 - `bg-white` surfaces (and `.campo`, `.botao-secundario`) become the dark surface `#1c1f26`; `text-white` is untouched;
 - colored text classes used on tints (`text-primary`, `text-primary-700`, `text-secondary-800`, `text-accent-800`, `text-green-700`, `text-orange-700`, `text-red-600/700`) get a lighter stop of the same family; `text-primary-100` keeps its original light tone (it sits on the blue band).

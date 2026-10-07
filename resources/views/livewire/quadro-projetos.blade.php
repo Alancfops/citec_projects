@@ -9,10 +9,20 @@
   $total = array_sum($contagens);
   $menu = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-primary-50 hover:text-primary-700 focus-visible:bg-primary-50 focus-visible:outline-none';
 @endphp
-<div class="flex min-h-dvh flex-col">
+<div class="flex min-h-dvh" x-data="{ menu: false }" x-on:keydown.escape.window="menu = false">
+  @include('partials.menu-lateral')
+
+  <div class="flex min-w-0 flex-1 flex-col">
   <header class="bg-primary">
-    <div class="flex flex-wrap items-center justify-between gap-4 px-4 pt-4 md:px-8 md:pt-5">
-      @include('partials.marca')
+    <div class="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-8 md:py-5">
+      <div class="flex items-center gap-2">
+        {{-- No celular o menu lateral não aparece: este botão o abre. --}}
+        <button type="button" x-on:click="menu = true" aria-controls="menu-lateral" aria-label="Abrir menu de semestres"
+                class="-ml-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent md:hidden">
+          <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
+        </button>
+        @include('partials.marca')
+      </div>
 
       <div class="grid w-full grid-cols-[1fr_1fr_auto] gap-2 sm:flex sm:w-auto sm:items-center">
         {{-- Importar / Exportar: menus nativos (<details>), funcionam sem JS. --}}
@@ -44,34 +54,6 @@
         </a>
       </div>
     </div>
-
-    {{-- Semestres como abas de pasta: a ativa se funde com a página. --}}
-    <nav aria-label="Semestres" class="mt-5 overflow-x-auto px-4 [scrollbar-width:none] md:px-8 [&::-webkit-scrollbar]:hidden">
-      <ul class="flex items-end gap-1">
-        @foreach ($quadros as $opcao)
-          @php $atual = $opcao->is($quadro); @endphp
-          <li wire:key="aba-{{ $opcao->id }}">
-            <a href="{{ route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif
-               class="flex items-center gap-2 rounded-t-lg px-4 font-semibold whitespace-nowrap tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent {{ $atual ? 'bg-zinc-50 py-3 text-primary' : 'py-2 text-white/85 hover:bg-white/10 hover:text-white' }}">
-              {{ $opcao }}
-              @if ($loop->first)<span class="sr-only">(vigente)</span>@endif
-              <span class="rounded-full px-1.5 text-xs font-bold {{ $atual ? 'bg-accent text-accent-900' : 'bg-white/15 text-white' }}">{{ $opcao->projetos_count }}</span>
-            </a>
-          </li>
-        @endforeach
-        <li>
-          <form method="post" action="{{ route('quadros.store') }}"
-                onsubmit="return confirm('Criar o semestre {{ $proximo }}? Os projetos de {{ $vigente }} continuam no histórico.')">
-            @csrf
-            <input type="hidden" name="semestre" value="{{ $proximo }}">
-            <button type="submit" class="flex cursor-pointer items-center gap-1 rounded-t-lg px-3 py-2 text-sm font-semibold whitespace-nowrap text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-              <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
-              Novo semestre <span class="font-normal text-white/70">({{ $proximo }})</span>
-            </button>
-          </form>
-        </li>
-      </ul>
-    </nav>
   </header>
 
   @include('partials.flash')
@@ -101,7 +83,7 @@
         {{-- Busca: aplicada na hora pelo Livewire (sem JS, o formulário GET faz o mesmo). O alcance ao
              lado troca entre este semestre e a busca em todos, levando o termo junto. --}}
         <form method="get" action="{{ route('quadros.show', $quadro) }}" role="search" class="w-full lg:w-[30rem]">
-          <div class="flex h-10 w-full overflow-hidden rounded-md border border-zinc-200 bg-white focus-within:border-primary focus-within:outline-2 focus-within:outline-primary">
+          <div class="flex h-10 w-full overflow-hidden rounded-md border border-zinc-200 bg-white transition-shadow focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-100">
             <div class="relative min-w-0 flex-1">
               <label for="q" class="sr-only">Buscar projeto</label>
               <img src="{{ asset('icones/busca.svg') }}" alt="" width="16" height="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
@@ -126,7 +108,7 @@
             @foreach (['' => ['Todos', 'todos', $total]] + collect(\App\Models\Projeto::STATUS)->mapWithKeys(fn ($s) => [$s => [\App\Models\Projeto::rotuloDoStatus($s), $s, $contagens[$s]]])->all() as $valor => [$rotulo, $chave, $contagem])
               <label class="group shrink-0">
                 <input type="radio" name="status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
-                <span class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[13px] font-semibold text-zinc-600 hover:border-primary-300 hover:text-zinc-900 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                <span class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[13px] font-semibold text-zinc-600 peer-not-checked:hover:border-primary-300 peer-not-checked:hover:bg-primary-50 peer-not-checked:hover:text-primary-700 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
                   {{ $rotulo }}
                   <span id="contador_{{ $chave }}" class="rounded-[10px] bg-zinc-100 px-1.5 py-px text-[11px] font-bold text-zinc-600 group-has-checked:bg-white/20 group-has-checked:text-white">{{ $contagem }}</span>
                 </span>
@@ -170,7 +152,7 @@
             @php $ativa = $visao === $chave; @endphp
             <a href="{{ route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except(['visao', 'page'])->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"
                role="radio" aria-checked="{{ $ativa ? 'true' : 'false' }}" wire:click.prevent="mudarVisao('{{ $chave }}')"
-               class="inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary {{ $ativa ? 'bg-primary text-white' : 'text-zinc-600 hover:text-zinc-900' }}">
+               class="inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary {{ $ativa ? 'bg-primary text-white' : 'text-zinc-600 hover:bg-primary-50 hover:text-primary-700' }}">
               @if ($chave === 'etapas')
                 <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="7" rx="1"/><rect x="11" y="2.5" width="3.5" height="9" rx="1"/></svg>
               @else
@@ -238,4 +220,5 @@
 
     @include('quadro.painel')
   </main>
+  </div>
 </div>
