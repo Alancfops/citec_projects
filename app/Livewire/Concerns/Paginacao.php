@@ -12,6 +12,18 @@ trait Paginacao
 {
     protected int $porPagina = 50;
 
+    // Nome do parâmetro da página nos links e do evento depois da troca (a busca, no painel sobre o
+    // quadro, usa os seus para não mexer na tabela de trás).
+    protected function nomeDaPagina(): string
+    {
+        return 'page';
+    }
+
+    protected function eventoDaPagina(): string
+    {
+        return 'pagina-trocada';
+    }
+
     // Página além da última (link antigo, filtro que encolheu o resultado) mostra a última; inválida mostra a primeira.
     protected function paginar(Builder $consulta, string $caminho, array $parametros): LengthAwarePaginator
     {
@@ -22,13 +34,13 @@ trait Paginacao
 
         $itens = $total > 0 ? $consulta->forPage($this->page, $this->porPagina)->get() : collect();
 
-        return new LengthAwarePaginator($itens, $total, $this->porPagina, $this->page, ['path' => $caminho, 'query' => $parametros]);
+        return new LengthAwarePaginator($itens, $total, $this->porPagina, $this->page, ['path' => $caminho, 'query' => $parametros, 'pageName' => $this->nomeDaPagina()]);
     }
 
     public function irParaPagina(int $pagina): void
     {
         $this->page = max(1, $pagina);
         // A lista rola e recebe o foco (o link clicado some com a troca de página).
-        $this->dispatch('pagina-trocada');
+        $this->dispatch($this->eventoDaPagina());
     }
 }

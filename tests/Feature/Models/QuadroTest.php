@@ -31,6 +31,12 @@ class QuadroTest extends TestCase
         }
     }
 
+    public function test_periodo_por_extenso_do_semestre(): void
+    {
+        $this->assertSame('Janeiro — Junho, 2027', (new Quadro(['semestre' => '2027.1']))->periodo());
+        $this->assertSame('Julho — Dezembro, 2026', (new Quadro(['semestre' => '2026.2']))->periodo());
+    }
+
     public function test_semestre_e_unico(): void
     {
         $validador = Validator::make(['semestre' => '2026.2'], Quadro::regras(), Quadro::mensagens());

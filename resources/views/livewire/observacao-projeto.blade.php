@@ -1,6 +1,6 @@
-<section id="observacao-projeto-{{ $projeto->id }}" aria-labelledby="observacao-titulo-{{ $projeto->id }}" class="rounded-lg border border-zinc-200 bg-white p-4">
+<section id="observacao-projeto-{{ $projeto->id }}" aria-labelledby="observacao-titulo-{{ $projeto->id }}" class="rounded-lg border border-slate-200 bg-white p-4">
   <div class="flex items-center justify-between gap-3">
-    <h3 id="observacao-titulo-{{ $projeto->id }}" class="text-sm font-semibold text-zinc-900">Observação</h3>
+    <h3 id="observacao-titulo-{{ $projeto->id }}" class="text-sm font-semibold text-slate-900">Observação</h3>
     @if (! $editando && filled($projeto->observacao))
       <button type="button" wire:click="editar" class="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary">Editar</button>
     @endif
@@ -25,10 +25,10 @@
       </div>
     </form>
   @elseif (filled($projeto->observacao))
-    <p class="mt-1.5 text-sm leading-relaxed whitespace-pre-line text-zinc-800">{{ $projeto->observacao }}</p>
+    <p class="mt-1.5 text-sm leading-relaxed whitespace-pre-line text-slate-800">{{ $projeto->observacao }}</p>
   @else
     <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
-      <p class="text-sm text-zinc-500">Nenhuma observação.</p>
+      <p class="text-sm text-slate-500">Nenhuma observação.</p>
       <button type="button" wire:click="editar" class="cursor-pointer rounded-md border border-dashed border-primary-300 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary">+ Adicionar observação</button>
     </div>
   @endif

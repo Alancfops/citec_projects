@@ -9,7 +9,7 @@
           aria-label="Estado de {{ $etapa->rotuloNome() }}: {{ $rotulo }}"
           x-on:click="aberto = ! aberto; if (aberto) $nextTick(() => $refs.opcoes.querySelector('[aria-selected=true]').focus())"
           x-on:keydown.arrow-down.prevent="aberto = true; $nextTick(() => $refs.opcoes.querySelector('[aria-selected=true]').focus())"
-          class="flex w-full cursor-pointer items-center gap-2 rounded-full border py-1 pr-2 pl-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary {{ $erro ? 'border-red-600 bg-red-50 text-zinc-900' : \App\Support\Cores::estado($etapa->estado) }}"
+          class="flex w-full cursor-pointer items-center gap-2 rounded-full border py-1 pr-2 pl-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary {{ $erro ? 'border-red-600 bg-red-50 text-slate-900' : \App\Support\Cores::estado($etapa->estado) }}"
           @if ($erro) aria-invalid="true" @endif>
     <span class="size-2 shrink-0 rounded-full {{ \App\Support\Cores::ponto($etapa->estado) }}" aria-hidden="true"></span>
     <span class="flex-1 text-left whitespace-nowrap">{{ $rotulo }}</span>
@@ -20,12 +20,12 @@
        x-show="aberto" x-cloak x-transition.opacity.duration.100ms
        x-on:keydown.arrow-down.prevent="($event.target.nextElementSibling ?? $el.firstElementChild).focus()"
        x-on:keydown.arrow-up.prevent="($event.target.previousElementSibling ?? $el.lastElementChild).focus()"
-       class="absolute right-0 z-20 w-48 rounded-lg border border-zinc-200 bg-white p-1 shadow-[0_8px_24px_rgba(17,32,65,0.16)] {{ ($paraCima ?? false) ? 'bottom-full mb-1' : 'top-full mt-1' }}">
+       class="absolute right-0 z-20 w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(17,32,65,0.16)] {{ ($paraCima ?? false) ? 'bottom-full mb-1' : 'top-full mt-1' }}">
     @foreach (\App\Models\Etapa::ROTULOS_ESTADO as $chave => $nome)
       @php $marcada = $etapa->estado === $chave; @endphp
       <button type="button" role="option" aria-selected="{{ $marcada ? 'true' : 'false' }}"
               wire:click="mudarEstado({{ $etapa->id }}, '{{ $chave }}')" x-on:click="aberto = false"
-              class="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-zinc-800 hover:bg-zinc-50 focus:bg-primary-50 focus:outline-none {{ $marcada ? 'font-semibold' : '' }}">
+              class="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus:bg-primary-50 focus:outline-none {{ $marcada ? 'font-semibold' : '' }}">
         <span class="size-2.5 shrink-0 rounded-full {{ \App\Support\Cores::ponto($chave) }}" aria-hidden="true"></span>
         <span class="flex-1">{{ $nome }}</span>
         @if ($marcada)

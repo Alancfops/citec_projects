@@ -90,6 +90,14 @@ class Quadro extends Model implements Stringable
         return $periodo === 1 ? "{$ano}.2" : ($ano + 1).'.1';
     }
 
+    // Meses do semestre por extenso, para o cabeçalho do quadro (ex.: "Julho — Dezembro, 2026").
+    public function periodo(): string
+    {
+        [$ano, $periodo] = explode('.', $this->semestre);
+
+        return ($periodo === '1' ? 'Janeiro — Junho' : 'Julho — Dezembro').", {$ano}";
+    }
+
     public function ehVigente(): bool
     {
         return $this->is(static::vigente());

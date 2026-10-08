@@ -6,7 +6,7 @@
     </button>
   @else
     @php $erro = $errors->first('destino'); @endphp
-    <form wire:submit="transferir" class="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">
+    <form wire:submit="transferir" class="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
       <div class="space-y-1.5">
         <label for="semestre-destino" class="rotulo-campo {{ $erro ? 'text-red-600' : '' }}">Transferir para o semestre</label>
         <div class="relative">
@@ -19,7 +19,7 @@
           </select>
           <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="14" height="14" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
         </div>
-        <p id="semestre-destino-ajuda" class="text-xs {{ $erro ? 'font-medium text-red-600' : 'text-zinc-500' }}">
+        <p id="semestre-destino-ajuda" class="text-xs {{ $erro ? 'font-medium text-red-600' : 'text-slate-500' }}">
           {{ $erro ?: "O projeto sai de {$projeto->quadro} com etapas e observação, e passa a mostrar “Transferido de {$projeto->quadro}”." }}
         </p>
       </div>

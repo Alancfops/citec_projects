@@ -6,9 +6,10 @@ PORT ?= 3001
 PGPORT := $(shell grep -s '^DB_PORT=' .env | cut -d= -f2)
 export PGPORT
 
-# `make` instala todas as dependências do projeto: os pacotes PHP (composer) e JS (npm), cria o .env
-# a partir do .env.example (com a chave da aplicação) e compila o CSS. Pode rodar de novo a qualquer
-# momento. O PHP e o PostgreSQL são do sistema (ver README); depois rode `make db-setup`.
+# `make` (ou `make install`) deixa o projeto pronto para usar: os pacotes PHP (composer) e JS (npm), o
+# .env a partir do .env.example (com a chave da aplicação), o CSS compilado e o banco de desenvolvimento
+# com os dados de exemplo e de demonstração (make db-setup). Pode rodar de novo a qualquer momento. O PHP
+# e o PostgreSQL são do sistema (ver README); o Postgres precisa estar rodando.
 install:
 	@php -r 'exit(PHP_VERSION === trim(explode(" ", file(".tool-versions")[0])[1]) ? 0 : 1);' || { echo "PHP $$(php -r 'echo PHP_VERSION;') ativo, o projeto pede o do .tool-versions (ver README)."; exit 1; }
 	@php -m | grep -qx pdo_pgsql || { echo "Falta a extensão pdo_pgsql do PHP (ver README)."; exit 1; }
@@ -16,14 +17,15 @@ install:
 	@test -f .env || { cp .env.example .env && sed -i "s/^DB_USERNAME=$$/DB_USERNAME=$$USER/" .env && php artisan key:generate; }
 	npm install
 	npm run build
-	@echo "Dependências instaladas. Próximo passo: make db-setup && make start"
+	@$(MAKE) --no-print-directory db-setup
+	@echo "Pronto: dependências instaladas e banco com dados de exemplo. Suba com: make start"
 
 # `make start` sobe o sistema em http://localhost:3001 (servidor do Laravel + Vite recompilando o CSS ao salvar).
 start:
 	npx concurrently -k -n web,css -c blue,magenta "php artisan serve --port=$(PORT)" "npm run dev"
 
 # Prepara o banco local de desenvolvimento: cria se não existir, aplica as migrações e carrega os
-# dados de exemplo. Pode rodar de novo sem apagar nada.
+# dados de exemplo e de demonstração. Pode rodar de novo sem apagar nem duplicar nada.
 db-setup:
 	@createdb citec_development 2>/dev/null || true
 	php artisan migrate --force

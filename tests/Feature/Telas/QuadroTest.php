@@ -127,11 +127,12 @@ class QuadroTest extends TestCase
         $this->assertTrue($this->quadroDoSemestre('2026.2')->projetos()->exists(), 'histórico preservado');
     }
 
-    public function test_seletor_oferece_o_proximo_semestre_com_confirmacao(): void
+    public function test_janela_de_novo_semestre_oferece_o_proximo_com_o_periodo(): void
     {
-        $form = $this->assertSeletor($this->pagina('/'), 'form[action="'.route('quadros.store').'"][method=post]', 1);
-        $this->assertSame('2027.1', $form->filter('input[name=semestre]')->attr('value'));
-        $this->assertStringContainsString('Criar o semestre 2027.1?', $form->attr('onsubmit'));
+        $form = $this->assertSeletor($this->pagina('/'), 'form#novo-semestre[role=dialog][action="'.route('quadros.store').'"][method=post]', 1);
+        $this->assertSame('2027.1', $form->filter('input[name=semestre][readonly]')->attr('value'));
+        $this->assertSame('Janeiro — Junho, 2027', $form->filter('#novo-semestre-periodo')->attr('value'));
+        $this->assertSame(1, $form->filter('button[type=submit]')->reduce(fn ($botao) => str_contains($botao->text(), 'Criar semestre 2027.1'))->count());
     }
 
     public function test_duplo_clique_nao_cria_semestre_a_mais(): void

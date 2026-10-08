@@ -15,12 +15,20 @@ class SeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(['2026.2', '2026.1'], Quadro::recentesPrimeiro()->pluck('semestre')->all());
-        $this->assertSame(16, Projeto::count());
+        $this->assertSame(['2026.2', '2026.1', '2025.2'], Quadro::recentesPrimeiro()->pluck('semestre')->all());
+        $this->assertSame(16 + 12, Projeto::count());
         $inclusao = Projeto::where('nome', 'like', 'Inclusão digital%')->sole();
         $this->assertSame(['João Lima', 'Rafa Torres'], $inclusao->devs_responsaveis);
         $this->assertSame('em_andamento', $inclusao->status);
         $this->assertSame(['em_andamento', 'pendente'], $inclusao->etapas->pluck('estado')->unique()->values()->all());
+
+        // Demonstração: etapas variadas, revisão, transferência e não finalizado.
+        $dashboard = Projeto::where('nome', 'Dashboard de evasão escolar')->sole();
+        $this->assertSame(['concluida', 'concluida', 'em_revisao', 'pendente', 'pendente'], $dashboard->etapas->pluck('estado')->all());
+        $this->assertSame('em_andamento', $dashboard->status);
+        $mapa = Projeto::where('nome', 'Mapa de acessibilidade do campus')->sole();
+        $this->assertSame(['2026.2', '2026.1'], [$mapa->quadro->semestre, $mapa->quadroOrigem->semestre]);
+        $this->assertSame('nao_finalizado', Projeto::where('nome', 'Jogo educativo de anatomia')->value('status'));
     }
 
     public function test_seeder_nao_mexe_no_banco_em_producao(): void

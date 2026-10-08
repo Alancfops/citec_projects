@@ -65,6 +65,17 @@ class PainelTest extends TestCase
 
     // --- Não finalizado ---
 
+    public function test_marcar_como_nao_finalizado_pede_confirmacao_e_retomar_nao(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+        $botao = $this->assertSeletor($this->pagina("/?projeto={$projeto->id}"), '[role=dialog] button[wire\\:click=alternarNaoFinalizado]', 1);
+        $this->assertStringContainsString('como não finalizado?', $botao->attr('wire:confirm'));
+
+        $tela = Livewire::test(QuadroProjetos::class)->call('abrir', $projeto->id)->call('alternarNaoFinalizado');
+        $botao = $this->assertSeletor($tela->html(), '[role=dialog] button[wire\\:click=alternarNaoFinalizado]', 1, '/Retomar projeto/');
+        $this->assertNull($botao->attr('wire:confirm'));
+    }
+
     public function test_marcar_e_retomar_nao_finalizado_atualiza_painel_e_contadores(): void
     {
         $projeto = $this->projetoChamado('Biomedcells 2.0');
@@ -118,6 +129,36 @@ class PainelTest extends TestCase
 
         $novo = Projeto::where('nome', 'App Novo')->sole();
         $this->assertSame(['nao_iniciado', $quadro->id, ['Ana', 'João']], [$novo->status, $novo->quadro_id, $novo->devs_responsaveis]);
+    }
+
+    public function test_projeto_novo_pode_comecar_numa_etapa_adiante(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(FormularioProjeto::class, ['quadro' => $quadro, 'etapa' => 'design']);
+        $this->assertSeletor($tela->html(), 'select#etapa option[selected]', 1, 'Prototipagem');
+        $tela->set('nome', 'App Adiante')->call('salvar')->assertHasNoErrors();
+
+        $novo = Projeto::where('nome', 'App Adiante')->sole();
+        $this->assertSame('design', $novo->etapaAtual()->nome);
+        $this->assertSame(['em_andamento', 1], [$novo->status, $novo->etapasConcluidas()]);
+
+        Livewire::test(FormularioProjeto::class, ['quadro' => $quadro])->assertSet('etapa', 'requisitos')
+            ->set('nome', 'App Pronto')->set('etapa', 'concluido')->call('salvar');
+        $this->assertSame('concluido', Projeto::where('nome', 'App Pronto')->value('status'));
+
+        Livewire::test(FormularioProjeto::class, ['quadro' => $quadro, 'etapa' => 'inventada'])->assertSet('etapa', 'requisitos')
+            ->set('nome', 'App Comum')->set('etapa', 'inventada')->call('salvar');
+        $this->assertSame('nao_iniciado', Projeto::where('nome', 'App Comum')->value('status'));
+    }
+
+    public function test_mais_da_coluna_abre_o_projeto_novo_na_etapa_e_editar_nao_mostra_a_etapa(): void
+    {
+        $tela = Livewire::test(QuadroProjetos::class)->call('novo', 'validacao')->assertSet('painel', 'novo')->assertSet('etapa', 'validacao');
+        $this->assertSeletor($tela->html(), 'select#etapa option[selected]', 1, 'Validação');
+        $tela->call('fecharPainel')->assertSet('etapa', '')->call('novo', 'xyz')->assertSet('etapa', '');
+
+        $projeto = $this->quadroDoSemestre('2026.2')->projetos()->first();
+        $this->assertSeletor(Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])->html(), 'select#etapa', 0);
     }
 
     public function test_depois_de_salvar_o_quadro_mostra_o_projeto_na_tabela_e_o_detalhe_no_painel(): void

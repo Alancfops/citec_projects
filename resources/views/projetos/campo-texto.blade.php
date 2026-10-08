@@ -10,6 +10,6 @@
   @if ($erro)
     <p id="{{ $campo }}_ajuda" class="text-xs font-medium text-red-600">{{ $erro }}</p>
   @elseif ($dica ?? null)
-    <p id="{{ $campo }}_ajuda" class="text-xs text-zinc-500">{{ $dica }}</p>
+    <p id="{{ $campo }}_ajuda" class="text-xs text-slate-500">{{ $dica }}</p>
   @endif
 </div>

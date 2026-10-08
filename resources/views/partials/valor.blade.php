@@ -2,5 +2,5 @@
 @if (filled($valor))
 {{ $valor }}
 @else
-<span class="text-zinc-500">—</span>
+<span class="text-slate-500">—</span>
 @endif

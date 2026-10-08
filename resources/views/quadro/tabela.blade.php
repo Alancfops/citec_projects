@@ -1,8 +1,8 @@
 {{-- Visão "Tabela": lista paginada (50 por página), ordenável pelo cabeçalho. --}}
 <div id="tabela" tabindex="-1" class="block scroll-mt-4 px-4 pb-10 focus:outline-none md:px-8"
      x-data x-on:pagina-trocada.window="$nextTick(() => { $el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $el.focus({ preventScroll: true }) })">
-  <div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-    <div class="hidden border-b border-zinc-200 bg-primary-50 px-5 py-3 text-[13px] font-semibold text-zinc-700 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_9rem] md:gap-4 lg:grid-cols-[minmax(0,1fr)_220px_260px_160px] lg:gap-0">
+  <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div class="hidden border-b border-slate-200 bg-slate-100 px-5 py-3 text-[11px] font-bold tracking-wide text-slate-600 uppercase md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_9rem] md:gap-4 lg:grid-cols-[minmax(0,1fr)_220px_260px_160px] lg:gap-0">
       @foreach (['nome' => 'Nome do projeto', 'professor' => 'Professor / Cliente', 'devs' => 'Dev(s)', 'status' => 'Status'] as $coluna => $rotulo)
         @php
           $ativa = $colunaOrdenada === $coluna;
@@ -33,11 +33,11 @@
     @if ($projetos->isEmpty())
       <div id="vazio" class="px-6 py-12 text-center">
         @if ($q !== '' || $status !== '' || $finalidade !== '')
-          <p class="text-zinc-600">Nenhum projeto encontrado com esses filtros.</p>
+          <p class="text-slate-600">Nenhum projeto encontrado com esses filtros.</p>
           <a href="{{ route('quadros.show', $quadro) }}" class="mt-2 inline-block text-sm font-semibold text-primary underline">Limpar filtros</a>
         @else
-          <p class="text-zinc-600">Nenhum projeto neste semestre ainda.</p>
-          <p class="mt-1 text-sm text-zinc-500">Cadastre um a um ou importe uma planilha.</p>
+          <p class="text-slate-600">Nenhum projeto neste semestre ainda.</p>
+          <p class="mt-1 text-sm text-slate-500">Cadastre um a um ou importe uma planilha.</p>
         @endif
       </div>
     @endif

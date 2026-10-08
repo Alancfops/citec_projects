@@ -75,8 +75,9 @@ class ColunasProjeto
                 return $campo;
             }
         }
+        // Pela chave (planilhas antigas: "Design") ou pelo rótulo atual ("Prototipagem").
         foreach (Etapa::NOMES as $nome) {
-            if ($chave === $nome) {
+            if ($chave === $nome || $chave === preg_replace('/[^a-z0-9]/', '', self::normalizar(Etapa::ROTULOS_NOME[$nome]))) {
                 return "etapa:{$nome}";
             }
         }

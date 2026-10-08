@@ -52,14 +52,15 @@ class QuadroProjetos extends Component
     #[Url(except: 'tabela')]
     public string $visao = 'tabela';
 
-    // Alcance da busca: "todos" leva para a busca em todos os semestres, com o termo digitado.
-    public string $escopo = 'semestre';
-
     #[Url(history: true)]
     public $projeto = null;
 
     #[Url(except: '', history: true)]
     public string $painel = '';
+
+    // Etapa inicial do projeto novo (o "+" de uma coluna do kanban).
+    #[Url(except: '')]
+    public string $etapa = '';
 
     // Raiz (sem quadro na rota): o vigente, criado na hora se o banco estiver vazio.
     public function mount(?Quadro $quadro = null): void
@@ -129,38 +130,44 @@ class QuadroProjetos extends Component
     public function moverProjeto(int $id, string $destino): void
     {
         $projeto = $this->quadro->projetos()->whereKey($id)->first();
-        if (! $projeto || ($destino !== 'concluido' && ! in_array($destino, Etapa::NOMES, true))) {
+        if (! $projeto || ! Etapa::destinoValido($destino)) {
             return;
         }
 
         $projeto->moverPara($destino === 'concluido' ? null : $destino);
     }
 
-    public function updatedEscopo(): void
+    // Painel de busca geral (busca-projetos) sobre o quadro, levando o termo já digitado aqui.
+    public function buscar(): void
     {
-        if ($this->escopo === 'todos') {
-            $this->redirectRoute('projetos.index', array_filter(['q' => trim($this->q)]));
-        }
+        $this->projeto = null;
+        $this->etapa = '';
+        $this->painel = 'busca';
     }
 
-    // Só abre projeto deste quadro.
+    // Só abre projeto deste quadro. Também vem da busca geral (resultado deste quadro).
+    #[On('abrir-projeto')]
     public function abrir(int $id): void
     {
         if ($this->quadro->projetos()->whereKey($id)->exists()) {
             $this->projeto = $id;
+            $this->etapa = '';
             $this->painel = '';
         }
     }
 
-    public function novo(): void
+    // O "+" de uma coluna do kanban já escolhe a etapa em que o projeto entra.
+    public function novo(string $etapa = ''): void
     {
         $this->projeto = null;
+        $this->etapa = Etapa::destinoValido($etapa) ? $etapa : '';
         $this->painel = 'novo';
     }
 
     public function importar(): void
     {
         $this->projeto = null;
+        $this->etapa = '';
         $this->painel = 'importar';
     }
 
@@ -171,6 +178,7 @@ class QuadroProjetos extends Component
     public function editar(): void
     {
         if ($this->projetoAberto()) {
+            $this->etapa = '';
             $this->painel = 'editar';
         }
     }
@@ -178,6 +186,7 @@ class QuadroProjetos extends Component
     public function fecharPainel(): void
     {
         $this->projeto = null;
+        $this->etapa = '';
         $this->painel = '';
     }
 

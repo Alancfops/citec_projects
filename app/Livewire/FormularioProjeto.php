@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -40,9 +42,13 @@ class FormularioProjeto extends Component
 
     public ?string $observacao = '';
 
-    public function mount(Quadro $quadro, ?Projeto $projeto = null): void
+    // Só no projeto novo: a etapa em que ele entra (as anteriores ficam concluídas). "concluido" = todas.
+    public string $etapa = '';
+
+    public function mount(Quadro $quadro, ?Projeto $projeto = null, string $etapa = ''): void
     {
         abort_if($projeto && $projeto->quadro_id !== $quadro->id, 404);
+        $this->etapa = Etapa::destinoValido($etapa) ? $etapa : Etapa::NOMES[0];
 
         if ($projeto) {
             foreach (self::CAMPOS as $campo) {
@@ -64,9 +70,16 @@ class FormularioProjeto extends Component
             throw $erro;
         }
 
+        $novo = ! $this->projeto;
         $projeto = $this->projeto ?? new Projeto;
         $projeto->fill($dados);
-        $this->quadro->projetos()->save($projeto);
+        // Criar e já levar à etapa escolhida: tudo ou nada, para não sobrar projeto na etapa errada.
+        DB::transaction(function () use ($novo, $projeto) {
+            $this->quadro->projetos()->save($projeto);
+            if ($novo && Etapa::destinoValido($this->etapa) && $this->etapa !== Etapa::NOMES[0]) {
+                $projeto->moverPara($this->etapa === 'concluido' ? null : $this->etapa);
+            }
+        });
 
         $this->dispatch('projeto-salvo', id: $projeto->id);
     }

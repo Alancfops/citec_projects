@@ -9,7 +9,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 // Etapas de um projeto na janela do quadro: uma lista de estado por etapa. Trocar o estado recalcula
-// o status do projeto e avisa a tela ('etapas-alteradas').
+// o status do projeto e avisa a tela ('etapas-alteradas'); em andamento reabre as seguintes concluídas.
 class EtapasProjeto extends Component
 {
     #[Locked]
@@ -26,7 +26,7 @@ class EtapasProjeto extends Component
             return;
         }
 
-        $etapa->update(['estado' => $estado]);
+        $etapa->mudarPara($estado);
         $this->dispatch('etapas-alteradas');
     }
 

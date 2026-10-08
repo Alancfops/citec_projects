@@ -1,18 +1,18 @@
 @php $total = count(\App\Models\Etapa::NOMES); @endphp
 <div class="min-w-0">
   {{-- Lista compacta com troca rápida de estado (a barra de progresso fica na faixa da janela). --}}
-  <section id="etapas-resumo-{{ $projeto->id }}" aria-labelledby="etapas-resumo-titulo" class="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-4">
+  <section id="etapas-resumo-{{ $projeto->id }}" aria-labelledby="etapas-resumo-titulo" class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
     <div class="flex items-baseline justify-between gap-3">
-      <h3 id="etapas-resumo-titulo" class="text-sm font-semibold text-zinc-900">Etapas</h3>
-      <span class="text-xs font-semibold text-zinc-600">{{ $concluidas }} de {{ $total }} concluídas</span>
+      <h3 id="etapas-resumo-titulo" class="text-sm font-semibold text-slate-900">Etapas</h3>
+      <span class="text-xs font-semibold text-slate-600">{{ $concluidas }} de {{ $total }} concluídas</span>
     </div>
-    <ol class="divide-y divide-zinc-100">
+    <ol class="divide-y divide-slate-100">
       @foreach ($etapas as $etapa)
         @php $erro = $errors->first("estado.{$etapa->id}"); @endphp
         <li class="py-2" wire:key="resumo-{{ $etapa->id }}">
           <div class="flex items-center gap-2.5">
             <span class="size-2.5 shrink-0 rounded-full {{ \App\Support\Cores::ponto($etapa->estado) }}" aria-hidden="true"></span>
-            <span class="nome-etapa min-w-0 flex-1 truncate text-sm font-medium text-zinc-900">{{ $etapa->rotuloNome() }}</span>
+            <span class="nome-etapa min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{{ $etapa->rotuloNome() }}</span>
             @include('etapas.seletor', ['etapa' => $etapa, 'erro' => $erro, 'largura' => 'w-40', 'paraCima' => $loop->remaining < 2])
           </div>
           @if ($erro)

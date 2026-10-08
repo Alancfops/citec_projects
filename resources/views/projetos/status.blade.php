@@ -1,9 +1,10 @@
 {{-- Status geral: calculado pelas etapas; só "Não finalizado" é marcado à mão. --}}
 <div id="status-projeto-{{ $projeto->id }}" class="space-y-2">
-  <p class="text-sm font-semibold text-zinc-900">Status do projeto</p>
+  <p class="text-sm font-semibold text-slate-900">Status do projeto</p>
   <div class="flex flex-wrap items-center justify-between gap-3">
     @include('projetos.pilula-status', ['projeto' => $projeto])
-    <button type="button" wire:click="alternarNaoFinalizado" class="botao-secundario cursor-pointer px-3 py-1.5 text-xs">
+    <button type="button" wire:click="alternarNaoFinalizado" class="botao-secundario cursor-pointer px-3 py-1.5 text-xs"
+            @unless ($projeto->naoFinalizado()) wire:confirm="Marcar “{{ $projeto->nome }}” como não finalizado? O projeto sai do andamento até ser retomado." @endunless>
       {{ $projeto->naoFinalizado() ? 'Retomar projeto' : 'Marcar como não finalizado' }}
     </button>
   </div>

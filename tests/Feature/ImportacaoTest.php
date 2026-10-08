@@ -105,6 +105,14 @@ class ImportacaoTest extends TestCase
         $this->assertSame(['Status: “Talvez” não é um status válido', 'Requisitos: “quase” não é um estado válido (use Pendente, Em andamento, Em revisão ou Concluída)'], $resultado->erros[0]['mensagens']);
     }
 
+    public function test_coluna_da_etapa_design_aceita_o_rotulo_novo_e_o_antigo(): void
+    {
+        foreach (['Prototipagem', 'Design'] as $titulo) {
+            $resultado = $this->analisar([['Nome', $titulo], ['Com protótipo', 'Concluída']]);
+            $this->assertSame('concluida', $resultado->novos[0]['etapas']['design'], $titulo);
+        }
+    }
+
     public function test_campo_longo_demais_e_erro(): void
     {
         $resultado = $this->analisar([['Nome', 'Orientador'], ['X', str_repeat('a', 300)]]);

@@ -1,114 +1,98 @@
-@php $colunas = 'md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1fr)_minmax(0,1fr)_9rem] md:gap-4'; @endphp
+{{-- Conteúdo do painel de busca geral (o painel em si, com título e ✕, fica no quadro: quadro/busca).
+     Resultados na hora, enquanto digita; sem termo, lista o alcance escolhido. --}}
+@php
+  $segmento = 'flex h-8 flex-1 items-center justify-center rounded px-3 text-xs font-semibold whitespace-nowrap text-slate-600 peer-not-checked:hover:bg-slate-100 peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-primary';
+  $termo = trim($q);
+@endphp
 <div>
-  <header class="bg-primary">
-    <div class="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-8">
-      @include('partials.marca')
-      <div class="flex items-center gap-2">
-        @include('partials.alternar-tema')
-        <a href="{{ route('raiz') }}" class="inline-flex h-10 items-center rounded-md border border-white/25 px-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent">Voltar ao quadro</a>
-      </div>
+  <form method="get" action="{{ route('quadros.show', $quadro) }}" role="search" wire:submit="$refresh">
+    <input type="hidden" name="painel" value="busca">
+    <label for="busca" class="sr-only">Buscar projetos</label>
+    <div class="flex h-12 items-center gap-2.5 rounded-lg border border-primary bg-white pr-2 pl-3.5 text-primary ring-3 ring-primary-100">
+      <svg aria-hidden="true" class="size-[18px] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+      <input type="search" id="busca" name="busca" value="{{ $q }}" wire:model.live.debounce.300ms="q" placeholder="Projeto, professor ou dev"
+             autocomplete="off" autofocus
+             class="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-slate-900 placeholder:text-slate-500 focus:outline-none">
     </div>
-  </header>
 
-  {{-- Uma coluna central (não a largura toda), para a página não parecer vazia: título, busca e
-       filtros juntos no topo, resultados logo abaixo. --}}
-  <main class="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-8">
-    <h1 class="pt-8 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">Buscar em todos os semestres</h1>
-    <p class="mt-1 text-sm text-zinc-600">Procura no nome do projeto, no professor/cliente e nos devs, de qualquer semestre.</p>
-    <form method="get" action="{{ route('projetos.index') }}" role="search" wire:submit="$refresh"
-          class="flex flex-col gap-3 pt-5 pb-5">
-      <div class="flex w-full gap-2">
-        <div class="flex h-11 min-w-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm transition-shadow focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-100">
-          <div class="relative min-w-0 flex-1">
-            <label for="q" class="sr-only">Buscar em todos os semestres</label>
-            <img src="{{ asset('icones/busca.svg') }}" alt="" width="16" height="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
-            <input type="search" id="q" name="q" value="{{ $q }}" wire:model.live.debounce.300ms="q" placeholder="Projeto, professor ou dev"
-                   autocomplete="off" @if (blank(trim($q))) autofocus @endif
-                   class="h-full w-full border-0 bg-transparent pr-2 pl-9 text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none">
-          </div>
-          @include('partials.escopo-busca')
-        </div>
-        <button type="submit" class="botao-primario cursor-pointer rounded-lg px-5">Buscar</button>
-      </div>
+    <div class="mt-4 flex flex-col gap-3 border-b border-slate-200 pb-5">
+      <fieldset id="escopo" class="flex gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 sm:self-start">
+        <legend class="sr-only">Onde buscar</legend>
+        @foreach (['semestre' => "Semestre {$quadro}", 'todos' => 'Todos os semestres'] as $valor => $rotulo)
+          <label class="flex flex-1 cursor-pointer">
+            <input type="radio" name="busca_escopo" value="{{ $valor }}" wire:model.live="escopo" @checked($escopo === $valor) class="peer sr-only">
+            <span class="{{ $segmento }}">{{ $rotulo }}</span>
+          </label>
+        @endforeach
+      </fieldset>
 
-      <fieldset class="flex flex-wrap gap-2">
+      <fieldset class="flex flex-wrap gap-1.5">
         <legend class="sr-only">Filtrar por status</legend>
         @foreach (['' => 'Todos'] + \App\Models\Projeto::ROTULOS_STATUS as $valor => $rotulo)
           <label class="shrink-0">
-            <input type="radio" name="status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
-            <span class="inline-flex cursor-pointer items-center rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-zinc-600 peer-not-checked:hover:border-primary-300 peer-not-checked:hover:bg-primary-50 peer-not-checked:hover:text-primary-700 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+            <input type="radio" name="busca_status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
+            <span class="inline-flex h-7 cursor-pointer items-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 peer-not-checked:hover:border-primary-300 peer-checked:border-transparent peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
               {{ $rotulo }}
             </span>
           </label>
         @endforeach
       </fieldset>
-    </form>
-
-    <div id="resultados-busca" tabindex="-1" class="block scroll-mt-4 focus:outline-none"
-         x-data x-on:pagina-trocada.window="$nextTick(() => { $el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $el.focus({ preventScroll: true }) })">
-      @if ($projetos === null)
-        <div id="busca-vazia" class="flex flex-col items-center px-6 py-10 text-center">
-          <span class="flex size-12 items-center justify-center rounded-full bg-primary-50 text-primary" aria-hidden="true">
-            <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
-          </span>
-          <p class="mt-3 font-semibold text-zinc-900">Digite um termo para buscar em todos os semestres</p>
-          <p class="mt-1 text-sm text-zinc-600">Os resultados aparecem aqui enquanto você digita.</p>
-        </div>
-      @elseif ($projetos->isEmpty())
-        <div id="sem-resultados" class="rounded-lg border border-zinc-200 bg-white px-6 py-12 text-center">
-          <p class="text-zinc-600">Nenhum projeto encontrado para <strong class="text-zinc-900">“{{ trim($q) }}”</strong>{{ $status !== '' ? ' com esse status' : '' }}.</p>
-          @if ($status !== '')
-            <a href="{{ route('projetos.index', ['q' => $q]) }}" wire:click.prevent="$set('status', '')"
-               class="mt-2 inline-block text-sm font-semibold text-primary underline">Buscar em todos os status</a>
-          @endif
-        </div>
-      @else
-        <p class="pb-3 text-sm text-zinc-600">
-          <span class="font-semibold text-zinc-900">{{ $projetos->total() }}</span>
-          {{ $projetos->total() === 1 ? 'projeto encontrado' : 'projetos encontrados' }}
-          para <strong class="text-zinc-900">“{{ trim($q) }}”</strong>
-        </p>
-
-        <div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-          <div class="hidden border-b border-zinc-200 bg-gray-50 px-5 py-3 text-[13px] font-semibold text-zinc-600 md:grid {{ $colunas }}" aria-hidden="true">
-            <span>Nome do Projeto</span>
-            <span>Semestre</span>
-            <span>Professor / Cliente</span>
-            <span>Dev(s)</span>
-            <span>Status</span>
-          </div>
-
-          <ul id="resultados">
-            @foreach ($projetos as $projeto)
-              <li class="border-b border-zinc-200 last:border-b-0" wire:key="resultado-{{ $projeto->id }}">
-                {{-- Abre o projeto na janela do quadro do semestre dele, sem levar a busca geral junto. --}}
-                <a href="{{ route('quadros.show', ['quadro' => $projeto->quadro, 'projeto' => $projeto->id]) }}"
-                   class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-4 py-3.5 text-sm hover:bg-primary-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary md:items-center md:px-5 {{ $colunas }}">
-                  <span class="col-start-1 min-w-0">
-                    <span class="line-clamp-2 font-medium text-zinc-900 md:block md:truncate">{{ $projeto->nome }}</span>
-                    @include('projetos.selo-origem', ['projeto' => $projeto])
-                  </span>
-                  <span class="col-start-1 row-start-2 md:col-start-2 md:row-start-1">
-                    <span class="sr-only">Semestre </span>
-                    <span class="semestre inline-flex rounded-md border border-primary-100 bg-primary-50 px-2 py-0.5 text-xs font-bold text-primary tabular-nums">{{ $projeto->quadro->semestre }}</span>
-                  </span>
-                  <span class="col-start-1 row-start-3 text-zinc-600 md:col-start-3 md:row-start-1 md:truncate">
-                    <span class="md:hidden">Prof.: </span>@include('partials.valor', ['valor' => $projeto->professor_cliente])
-                  </span>
-                  <span class="col-start-1 row-start-4 text-zinc-600 md:col-start-4 md:row-start-1 md:truncate">
-                    <span class="md:hidden">Dev: </span>@include('partials.valor', ['valor' => $projeto->devs_texto])
-                  </span>
-                  <span class="col-start-2 row-span-4 row-start-1 self-start md:col-start-5 md:row-span-1 md:self-center">
-                    @include('projetos.pilula-status', ['projeto' => $projeto])
-                  </span>
-                </a>
-              </li>
-            @endforeach
-          </ul>
-        </div>
-
-        @include('partials.paginacao', ['paginador' => $projetos])
-      @endif
     </div>
-  </main>
+  </form>
+
+  <div id="resultados-busca" tabindex="-1" class="block scroll-mt-4 focus:outline-none"
+       x-data x-on:pagina-busca-trocada.window="$nextTick(() => { $el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $el.focus({ preventScroll: true }) })">
+    <div class="mt-5 mb-2.5 flex items-center justify-between gap-3 text-xs text-slate-600">
+      <span>
+        @if ($termo !== '')
+          Resultados para <strong class="text-slate-900">“{{ $termo }}”</strong>
+        @else
+          Projetos {{ $escopo === 'semestre' ? "do semestre {$quadro}" : 'de todos os semestres' }}
+        @endif
+      </span>
+      <strong id="total-busca" class="grid h-6 min-w-6 place-items-center rounded-md bg-primary-100 px-1.5 text-primary-700 tabular-nums">{{ $projetos->total() }}</strong>
+    </div>
+
+    @if ($projetos->isEmpty())
+      <div id="sem-resultados" class="flex min-h-56 flex-col items-center justify-center gap-2 text-center text-sm text-slate-600">
+        <svg aria-hidden="true" class="size-6 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+        <strong class="text-[15px] text-slate-900">Nenhum projeto encontrado</strong>
+        <span>
+          @if ($termo !== '')
+            Nada para <strong class="text-slate-900">“{{ $termo }}”</strong>{{ $status !== '' ? ' com esse status' : '' }}.
+          @else
+            Tente outro alcance ou outro status.
+          @endif
+        </span>
+        @if ($status !== '')
+          <a href="{{ route('quadros.show', ['quadro' => $quadro, 'painel' => 'busca', 'busca' => $q, 'busca_escopo' => $escopo === 'todos' ? null : $escopo]) }}"
+             wire:click.prevent="$set('status', '')" class="font-semibold text-primary underline">Buscar em todos os status</a>
+        @endif
+      </div>
+    @else
+      <ul id="resultados" class="flex flex-col gap-2">
+        @foreach ($projetos as $projeto)
+          <li wire:key="resultado-{{ $projeto->id }}">
+            <a href="{{ route('quadros.show', ['quadro' => $projeto->quadro, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
+               class="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <span class="flex min-w-0 flex-1 flex-col gap-1">
+                <strong class="line-clamp-2 text-sm leading-snug text-slate-900">{{ $projeto->nome }}</strong>
+                <small class="truncate text-xs text-slate-600">
+                  {{ collect([$projeto->professor_cliente, filled($projeto->devs_texto) ? "Dev: {$projeto->devs_texto}" : null])->filter()->implode(' · ') ?: 'Sem professor nem dev' }}
+                </small>
+                <span class="self-start">@include('projetos.selo-origem', ['projeto' => $projeto])</span>
+              </span>
+              <span class="flex shrink-0 flex-col items-end gap-1.5">
+                <small class="text-xs text-slate-600"><span class="sr-only">Semestre </span><span class="semestre tabular-nums">{{ $projeto->quadro->semestre }}</span></small>
+                @include('projetos.pilula-status', ['projeto' => $projeto])
+              </span>
+              <svg aria-hidden="true" class="hidden size-4 shrink-0 text-slate-500 sm:block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>
+            </a>
+          </li>
+        @endforeach
+      </ul>
+
+      @include('partials.paginacao', ['paginador' => $projetos])
+    @endif
+  </div>
 </div>

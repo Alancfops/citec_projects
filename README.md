@@ -102,9 +102,16 @@ sudo -u postgres createuser -s $USER
 Depois, na pasta do projeto:
 
 ```
-make           # instala TODAS as dependências: composer, npm, cria o .env e compila o CSS
-make db-setup  # cria o banco se preciso, aplica as migrações e carrega os dados de exemplo (pode repetir)
+make install   # (ou só `make`) instala TUDO: composer, npm, .env, CSS e o banco com dados de demonstração
 make start     # sobe o servidor em http://localhost:3001 (Laravel + Vite recompilando o CSS ao salvar)
+```
+
+O `make install` já roda o `make db-setup`, que cria o banco se preciso, aplica as migrações e carrega dados
+fictícios para testar: 3 semestres (2025.2, 2026.1, 2026.2) e ~28 projetos em todas as etapas, com
+projetos em revisão, transferidos, não finalizados e com observação. Pode repetir sem duplicar nada:
+
+```
+make db-setup  # só o banco (migrações + dados de exemplo)
 ```
 
 Os bancos se chamam `citec_development` e `citec_test` (mais `citec_test_test_N`, um por processo nos

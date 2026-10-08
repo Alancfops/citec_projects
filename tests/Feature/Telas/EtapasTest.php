@@ -34,7 +34,7 @@ class EtapasTest extends TestCase
         $html = $this->etapas()->html();
         $botao = $this->assertSeletor($html, "button#etapa-{$etapa->id}-estado[aria-haspopup=listbox]", 1);
         $this->assertMatchesRegularExpression('/Pendente/', $botao->text());
-        $this->assertMatchesRegularExpression('/Design/', $botao->attr('aria-label'));
+        $this->assertMatchesRegularExpression('/Prototipagem/', $botao->attr('aria-label'));
 
         $opcoes = $this->assertSeletor($html, "#etapa-{$etapa->id}-opcoes[role=listbox] [role=option]", 4);
         $this->assertSame(array_values(Etapa::ROTULOS_ESTADO), $opcoes->each(fn ($opcao) => trim($opcao->text())));
@@ -50,6 +50,32 @@ class EtapasTest extends TestCase
 
         $this->assertSame('em_revisao', $etapa->fresh()->estado);
         $this->assertSame('em_andamento', $this->projeto()->status);
+    }
+
+    public function test_etapa_em_andamento_reabre_as_seguintes_que_estavam_concluidas(): void
+    {
+        $projeto = $this->projeto();
+        $projeto->moverPara(null); // todas concluídas
+        $this->etapas()->call('mudarEstado', $this->etapa('desenvolvimento')->id, 'em_andamento')->assertDispatched('etapas-alteradas');
+
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_andamento', 'publicacao' => 'em_andamento'],
+            $projeto->etapas()->pluck('estado', 'nome')->all());
+        $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
+
+    public function test_seguintes_pendentes_ou_em_revisao_nao_mudam_e_outros_estados_nao_reabrem(): void
+    {
+        $projeto = $this->projeto();
+        $projeto->moverPara(null);
+        $this->etapa('validacao')->update(['estado' => 'em_revisao']);
+        $this->etapa('publicacao')->update(['estado' => 'pendente']);
+        $this->etapas()->call('mudarEstado', $this->etapa('design')->id, 'em_andamento');
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_andamento', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_revisao', 'publicacao' => 'pendente'],
+            $projeto->etapas()->pluck('estado', 'nome')->all());
+
+        $projeto->moverPara(null);
+        $this->etapas()->call('mudarEstado', $this->etapa('design')->id, 'em_revisao');
+        $this->assertSame('concluida', $this->etapa('desenvolvimento')->estado);
     }
 
     public function test_estado_invalido_mostra_o_erro_e_nao_muda_nada(): void

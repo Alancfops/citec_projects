@@ -9,7 +9,7 @@ use Tests\TestCase;
 class ExportacaoTest extends TestCase
 {
     private const CABECALHO = ['Semestre', 'Nome do projeto', 'Professor/Cliente', 'Aluno solicitante', 'Dev(s)', 'Curso/setor',
-        'Finalidade', 'Orientador', 'Observação', 'Status', 'Requisitos', 'Design', 'Desenvolvimento', 'Validação', 'Publicação', 'Transferido de'];
+        'Finalidade', 'Orientador', 'Observação', 'Status', 'Requisitos', 'Prototipagem', 'Desenvolvimento', 'Validação', 'Publicação', 'Transferido de'];
 
     private function linhasCsv(string $conteudo): array
     {

@@ -2,9 +2,6 @@
 
 namespace Tests\Feature\Telas;
 
-use App\Livewire\BuscaProjetos;
-use App\Livewire\QuadroProjetos;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 // Faixa da CITEC com as abas de semestre, o resumo do semestre e o alcance da busca.
@@ -18,11 +15,14 @@ class CabecalhoTest extends TestCase
         return $resposta->getContent();
     }
 
-    public function test_cabecalho_tem_a_logo_e_o_nome_da_citec(): void
+    public function test_cabecalho_tem_o_nome_da_citec_e_a_logo_fica_no_icone_da_aba(): void
     {
         $html = $this->pagina('/');
-        $this->assertSeletor($html, 'header img[src$="logo-cesmac-citec.png"]', 1);
-        $this->assertSeletor($html, 'header', texto: '/CITEC/');
+        $this->assertSeletor($html, 'header a', 1, 'CITEC');
+        $this->assertSeletor($html, 'head link[rel=icon][href$="logo-cesmac-citec.svg"]', 1);
+        $logo = $this->assertSeletor($html, '#menu-lateral a[title="Ir para o semestre vigente"]', 1);
+        $this->assertSame(route('raiz'), $logo->attr('href'));
+        $this->assertSame(1, $logo->filter('img[src$="logo-cesmac-citec.svg"]')->count());
     }
 
     public function test_abas_de_semestre_com_contagem_e_a_ativa_marcada(): void
@@ -33,14 +33,14 @@ class CabecalhoTest extends TestCase
         $this->assertSame('page', $abas->eq(0)->attr('aria-current'));
         $this->assertMatchesRegularExpression('/2026\.1.*\b4\b/s', $abas->eq(1)->text());
         $this->assertSame(route('quadros.show', $this->quadroDoSemestre('2026.1')), $abas->eq(1)->attr('href'));
-        $this->assertSeletor($html, 'nav[aria-label=Semestres] form button', 1, '/Novo semestre/');
+        $this->assertSeletor($html, 'nav[aria-label=Semestres] button#abrir-novo-semestre[aria-haspopup=dialog]', 1, '/Novo semestre/');
     }
 
     public function test_resumo_do_semestre(): void
     {
         $html = $this->pagina('/');
         $this->assertSeletor($html, 'h1', 1, 'Semestre 2026.2');
-        $this->assertSeletor($html, '#resumo-semestre', 1, '/12 projetos, 2 concluídos/');
+        $this->assertSeletor($html, '#resumo-semestre', 1, '/12 projetos\s*·\s*2 concluídos/');
     }
 
     public function test_quadro_mostra_a_tabela_sem_as_etapas(): void
@@ -50,41 +50,34 @@ class CabecalhoTest extends TestCase
         $this->assertSeletor($html, '[data-etapa]', 0);
     }
 
-    // --- Alcance da busca (no lugar do link "Buscar em todos os semestres") ---
-
-    public function test_busca_do_quadro_tem_o_alcance_neste_semestre(): void
+    public function test_periodo_do_semestre_e_indicadores_so_nas_etapas(): void
     {
         $html = $this->pagina('/');
-        $this->assertSeletor($html, 'a', 0, '/Buscar em todos os semestres/');
-        $grupo = $this->assertSeletor($html, 'fieldset#escopo', 1);
-        $this->assertSame('Onde buscar', trim($grupo->filter('legend')->text()));
-        $this->assertSame('semestre', $grupo->filter('input[type=radio][name=escopo][checked]')->attr('value'));
-        $this->assertSame(['Este semestre', 'Todos'], $grupo->filter('label')->each(fn ($rotulo) => trim($rotulo->text())));
+        $this->assertSeletor($html, '#periodo-semestre', 1, '/Julho — Dezembro, 2026/');
+        $this->assertSeletor($html, 'nav[aria-label=Caminho]', 0);
+        $this->assertSeletor($html, '#indicadores-kanban', 0);
+
+        $indicadores = $this->assertSeletor($this->pagina('/?visao=etapas'), '#indicadores-kanban', 1, '/12 de 12 projetos neste quadro.*Etapa atual.*Em revisão.*Etapa concluída/s');
+        $this->assertLessThan(strpos($this->pagina('/?visao=etapas'), '<h1'), strpos($this->pagina('/?visao=etapas'), 'indicadores-kanban'), 'acima do título');
     }
 
-    public function test_trocar_o_alcance_para_todos_leva_a_busca_geral_com_o_termo(): void
-    {
-        Livewire::test(QuadroProjetos::class)
-            ->set('q', 'tacy')
-            ->set('escopo', 'todos')
-            ->assertRedirect(route('projetos.index', ['q' => 'tacy']));
-    }
+    // --- Atalho para a busca geral (no lugar do alcance "Este semestre / Todos") ---
 
-    public function test_na_busca_geral_o_alcance_volta_para_o_semestre_vigente_com_o_termo(): void
+    public function test_busca_do_quadro_tem_o_atalho_para_todos_os_semestres(): void
     {
-        $html = $this->pagina(route('projetos.index', ['q' => 'tacy']));
-        $this->assertSame('todos', $this->assertSeletor($html, 'fieldset#escopo input[name=escopo][checked]', 1)->attr('value'));
-
-        Livewire::withQueryParams(['q' => 'tacy'])->test(BuscaProjetos::class)
-            ->set('escopo', 'semestre')
-            ->assertRedirect(route('raiz', ['q' => 'tacy']));
+        $html = $this->pagina('/');
+        $this->assertSeletor($html, 'fieldset#escopo', 0);
+        $atalho = $this->assertSeletor($html, 'form[role=search] a#buscar-todos', 1, '/Todos os semestres/');
+        $this->assertSame('buscar', $atalho->attr('wire:click.prevent'));
+        $this->assertStringContainsString('painel=busca', $atalho->attr('href'));
+        $this->assertSeletor($html, '#menu-lateral a[wire\:click\.prevent=buscar]', 1, '/Buscar projetos/');
     }
 
     // --- Modo escuro ---
 
-    public function test_botao_de_tema_no_cabecalho_do_quadro_e_da_busca(): void
+    public function test_botao_de_tema_no_cabecalho_do_quadro(): void
     {
-        foreach (['/', route('projetos.index')] as $url) {
+        foreach (['/', '/?painel=busca'] as $url) {
             $botao = $this->assertSeletor($this->pagina($url), 'header button#alternar-tema', 1);
             $this->assertSame('false', $botao->attr('aria-pressed'));
             $this->assertSame('Modo escuro', $botao->attr('aria-label'));
