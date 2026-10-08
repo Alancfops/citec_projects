@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\Quadro;
+use App\Planilhas\ImportadorProjetos;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+
+// Importar planilha no painel do quadro: escolher o arquivo → prévia (novos, já existentes, erros) →
+// confirmar. Nada é gravado antes da confirmação.
+class ImportarProjetos extends Component
+{
+    use WithFileUploads;
+
+    #[Locked]
+    public Quadro $quadro;
+
+    /** @var TemporaryUploadedFile|null */
+    public $arquivo = null;
+
+    #[Locked]
+    public string $etapa = 'escolher'; // escolher | previa | concluida
+
+    #[Locked]
+    public string $nomeArquivo = '';
+
+    // Prévia já conferida no servidor; travada para o navegador não trocar o que será gravado.
+    #[Locked]
+    public array $novos = [];
+
+    #[Locked]
+    public array $existentes = [];
+
+    #[Locked]
+    public array $erros = [];
+
+    #[Locked]
+    public array $errosGerais = [];
+
+    #[Locked]
+    public array $colunasIgnoradas = [];
+
+    #[Locked]
+    public int $importados = 0;
+
+    public function updatedArquivo(ImportadorProjetos $importador): void
+    {
+        $this->validate(
+            ['arquivo' => ['required', 'file', 'max:5120', 'extensions:csv,txt,xlsx']],
+            ['arquivo.max' => 'O arquivo pode ter no máximo 5 MB.', 'arquivo.*' => 'Envie uma planilha .xlsx ou .csv.'],
+        );
+
+        $extensao = strtolower($this->arquivo->getClientOriginalExtension());
+        $resultado = $importador->analisar($this->quadro, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao));
+
+        $this->nomeArquivo = $this->arquivo->getClientOriginalName();
+        $this->novos = $resultado->novos;
+        $this->existentes = $resultado->existentes;
+        $this->erros = $resultado->erros;
+        $this->errosGerais = $resultado->errosGerais;
+        $this->colunasIgnoradas = $resultado->colunasIgnoradas;
+        $this->etapa = 'previa';
+        $this->arquivo->delete();
+        $this->arquivo = null;
+    }
+
+    public function importar(ImportadorProjetos $importador): void
+    {
+        if ($this->etapa !== 'previa' || $this->novos === []) {
+            return;
+        }
+
+        $this->importados = $importador->importar($this->quadro, $this->novos);
+        $this->etapa = 'concluida';
+        $this->dispatch('projetos-importados');
+    }
+
+    public function recomecar(): void
+    {
+        $this->reset('arquivo', 'nomeArquivo', 'novos', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'importados');
+        $this->etapa = 'escolher';
+        $this->resetValidation();
+    }
+
+    public function render(): View
+    {
+        return view('livewire.importar-projetos');
+    }
+}

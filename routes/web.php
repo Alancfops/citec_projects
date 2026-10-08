@@ -1,0 +1,25 @@
+<?php
+
+use App\Http\Controllers\ExportacaoController;
+use App\Http\Controllers\QuadroController;
+use App\Livewire\QuadroProjetos;
+use App\Models\Projeto;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', QuadroProjetos::class)->name('raiz');
+Route::get('/quadros/{quadro}', QuadroProjetos::class)->name('quadros.show');
+Route::post('/quadros', [QuadroController::class, 'store'])->name('quadros.store');
+
+// Endereço antigo da busca geral: hoje ela é o painel de busca sobre o quadro vigente.
+Route::get('/projetos', fn (Request $request) => to_route('raiz', array_filter([
+    'painel' => 'busca', 'busca' => $request->string('q')->toString(), 'busca_status' => $request->string('status')->toString(),
+], fn ($valor) => $valor !== '')))->name('projetos.index');
+// O projeto abre na janela do quadro do semestre dele (o endereço antigo da página própria continua valendo).
+Route::get('/projetos/{projeto}', fn (Projeto $projeto) => to_route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]))
+    ->name('projetos.show');
+
+Route::get('/quadros/{quadro}/exportar/{formato}', [ExportacaoController::class, 'projetos'])
+    ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->name('quadros.exportar');
+Route::get('/importacao/modelo.{formato}', [ExportacaoController::class, 'modelo'])
+    ->whereIn('formato', ['csv', 'xlsx'])->name('importacao.modelo');

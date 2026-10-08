@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Support;
+
+// Classes Tailwind de status e estado. Cores indicadoras (tipo semáforo): azul para o que está em
+// andamento, verde (emerald) para o concluído, como nas telas de referência do Lovable (ver
+// .claude/skills/frontend-citec).
+class Cores
+{
+    public const STATUS = [
+        'nao_iniciado' => 'bg-slate-100 border-slate-200 text-slate-600',
+        'em_andamento' => 'bg-primary-50 border-primary-200 text-primary-700',
+        'concluido' => 'bg-emerald-50 border-emerald-200 text-emerald-700',
+        'nao_finalizado' => 'bg-orange-50 border-orange-100 text-orange-700',
+    ];
+
+    // Mesmas cores dos status equivalentes; "Em revisão" usa o amarelo da marca (contraste AA).
+    public const ESTADO = [
+        'pendente' => self::STATUS['nao_iniciado'],
+        'em_andamento' => self::STATUS['em_andamento'],
+        'em_revisao' => 'bg-accent-50 border-accent-200 text-accent-800',
+        'concluida' => self::STATUS['concluido'],
+    ];
+
+    // Pontos do resumo: decorativos, o rótulo do estado sempre vem junto.
+    public const PONTO = [
+        'pendente' => 'bg-slate-300',
+        'em_andamento' => 'bg-primary',
+        'em_revisao' => 'bg-accent',
+        'concluida' => 'bg-emerald-700',
+    ];
+
+    // Marcadores numerados da linha do tempo (texto AA sobre a cor; concluída mostra só o ✓, gráfico ≥ 3:1).
+    public const MARCADOR = [
+        'pendente' => 'bg-slate-200 text-slate-700',
+        'em_andamento' => 'bg-primary text-white',
+        'em_revisao' => 'bg-accent text-accent-900',
+        'concluida' => 'bg-emerald-600 text-white',
+    ];
+
+    public static function status(?string $status): string
+    {
+        return self::STATUS[$status] ?? self::STATUS['nao_iniciado'];
+    }
+
+    public static function estado(?string $estado): string
+    {
+        return self::ESTADO[$estado] ?? self::ESTADO['pendente'];
+    }
+
+    public static function ponto(?string $estado): string
+    {
+        return self::PONTO[$estado] ?? self::PONTO['pendente'];
+    }
+
+    public static function marcador(?string $estado): string
+    {
+        return self::MARCADOR[$estado] ?? self::MARCADOR['pendente'];
+    }
+}

@@ -1,0 +1,296 @@
+<?php
+
+namespace Tests\Feature\Telas;
+
+use App\Livewire\FormularioProjeto;
+use App\Livewire\QuadroProjetos;
+use App\Models\Projeto;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+// Painel lateral do quadro: detalhe, novo e editar projeto, e o botão "Não finalizado".
+class PainelTest extends TestCase
+{
+    private function pagina(string $url): string
+    {
+        $resposta = $this->get($url);
+        $resposta->assertOk();
+
+        return $resposta->getContent();
+    }
+
+    // --- Detalhe ---
+
+    public function test_detalhe_mostra_todos_os_campos_sobre_o_quadro(): void
+    {
+        $projeto = $this->projetoChamado('Inclusão digital e o apoio à tomada de decisão p/ microempreendedores de Maceió (Plat. Web + I.A.)');
+        $html = $this->pagina("/?projeto={$projeto->id}");
+        $this->assertSeletor($html, '[role=dialog] h2', 1, '/Inclusão digital/');
+        $this->assertSeletor($html, '#projetos-linhas', 1); // o quadro continua atrás da gaveta
+        $this->assertSeletor($html, 'dt', 1, 'Aluno solicitante');
+        $this->assertSeletor($html, 'dd', 1, 'Carlos Silva');
+        $this->assertSeletor($html, 'dd', 1, 'João Lima, Rafa Torres');
+        $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1, 'Editar projeto');
+    }
+
+    public function test_campo_vazio_no_detalhe_aparece_como_traco(): void
+    {
+        $this->assertSeletor($this->pagina('/?projeto='.$this->projetoChamado('S/N')->id), 'dd span', texto: '—');
+    }
+
+    public function test_detalhe_mostra_o_rotulo_da_finalidade(): void
+    {
+        $nossoLar = $this->projetoChamado('Nosso Lar'); // quadro 2026.1
+        $this->assertSeletor($this->pagina(route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id])), 'dd', 1, 'Projeto de extensão');
+        $this->assertSeletor($this->pagina('/?projeto='.$this->projetoChamado('Identifica foto')->id), 'dd', 1, 'Uso interno');
+    }
+
+    public function test_painel_mostra_o_resumo_editavel_das_etapas(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+        $html = $this->pagina("/?projeto={$projeto->id}&q=bio");
+        $this->assertSeletor($html, "#status-projeto-{$projeto->id} button", 1, 'Marcar como não finalizado');
+        $this->assertSeletor($html, "[role=dialog] [role=progressbar][aria-valuenow='0'][aria-valuemax='5']", 1);
+        $this->assertSeletor($html, '[role=dialog]', 1, '/Etapa atual: Requisitos/');
+        $this->assertSeletor($html, "#etapas-resumo-{$projeto->id} button[aria-haspopup=listbox]", 5);
+        $this->assertSeletor($html, '[role=dialog] [data-cartao-projeto]', 0);
+        $this->assertSeletor($html, '[role=dialog] a', 0, 'Abrir projeto');
+    }
+
+    public function test_projeto_inexistente_na_url_nao_abre_painel(): void
+    {
+        $this->assertSeletor($this->pagina('/?projeto=999'), 'aside[role=dialog]', 0);
+    }
+
+    // --- Não finalizado ---
+
+    public function test_marcar_como_nao_finalizado_pede_confirmacao_e_retomar_nao(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+        $botao = $this->assertSeletor($this->pagina("/?projeto={$projeto->id}"), '[role=dialog] button[wire\\:click=alternarNaoFinalizado]', 1);
+        $this->assertStringContainsString('como não finalizado?', $botao->attr('wire:confirm'));
+
+        $tela = Livewire::test(QuadroProjetos::class)->call('abrir', $projeto->id)->call('alternarNaoFinalizado');
+        $botao = $this->assertSeletor($tela->html(), '[role=dialog] button[wire\\:click=alternarNaoFinalizado]', 1, '/Retomar projeto/');
+        $this->assertNull($botao->attr('wire:confirm'));
+    }
+
+    public function test_marcar_e_retomar_nao_finalizado_atualiza_painel_e_contadores(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+        $tela = Livewire::test(QuadroProjetos::class)->call('abrir', $projeto->id)
+            ->call('alternarNaoFinalizado')
+            ->assertSee('Retomar projeto');
+        $this->assertSame('nao_finalizado', $projeto->fresh()->status);
+        $this->assertSeletor($tela->html(), '#contador_nao_finalizado', 1, '2');
+
+        $tela->call('alternarNaoFinalizado')->assertSee('Marcar como não finalizado');
+        $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
+
+    public function test_nao_finalizado_com_outro_campo_invalido_mostra_o_erro_e_mantem_o_status(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        DB::table('projetos')->where('id', $projeto->id)->update(['finalidade' => 'outro', 'finalidade_outro' => null]);
+
+        $tela = Livewire::test(QuadroProjetos::class)->call('abrir', $projeto->id)->call('alternarNaoFinalizado');
+        $this->assertSame('concluido', $projeto->fresh()->status);
+        $this->assertSeletor($tela->html(), "#status-projeto-{$projeto->id} span", 1, 'Concluído');
+        $this->assertSeletor($tela->html(), "#status-projeto-{$projeto->id} p", 1, '/não pode ficar em branco/');
+    }
+
+    // --- Novo projeto ---
+
+    public function test_novo_projeto_abre_formulario_vazio_no_painel(): void
+    {
+        $html = $this->pagina('/?painel=novo');
+        $this->assertSeletor($html, '[role=dialog] h2', 1, 'Novo projeto');
+        $this->assertSeletor($html, '[role=dialog] form input#nome[wire\:model=nome][required]', 1);
+        $this->assertSeletor($html, 'input#devs_texto', 1);
+        $this->assertSeletor($html, 'button[wire\:click="$parent.fecharPainel()"]', 1, 'Cancelar');
+    }
+
+    public function test_botao_novo_projeto_abre_o_painel(): void
+    {
+        Livewire::test(QuadroProjetos::class)->call('novo')
+            ->assertSet('painel', 'novo')->assertSet('projeto', null)
+            ->assertSee('Novo projeto');
+    }
+
+    public function test_cria_projeto_como_nao_iniciado_no_quadro(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $quadro])
+            ->set('nome', '  App Novo ')->set('professor_cliente', 'Lima')->set('devs_texto', 'Ana, João')
+            ->call('salvar')
+            ->assertHasNoErrors()
+            ->assertDispatched('projeto-salvo', id: Projeto::where('nome', 'App Novo')->value('id'));
+
+        $novo = Projeto::where('nome', 'App Novo')->sole();
+        $this->assertSame(['nao_iniciado', $quadro->id, ['Ana', 'João']], [$novo->status, $novo->quadro_id, $novo->devs_responsaveis]);
+    }
+
+    public function test_projeto_novo_pode_comecar_numa_etapa_adiante(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(FormularioProjeto::class, ['quadro' => $quadro, 'etapa' => 'design']);
+        $this->assertSeletor($tela->html(), 'select#etapa option[selected]', 1, 'Prototipagem');
+        $tela->set('nome', 'App Adiante')->call('salvar')->assertHasNoErrors();
+
+        $novo = Projeto::where('nome', 'App Adiante')->sole();
+        $this->assertSame('design', $novo->etapaAtual()->nome);
+        $this->assertSame(['em_andamento', 1], [$novo->status, $novo->etapasConcluidas()]);
+
+        Livewire::test(FormularioProjeto::class, ['quadro' => $quadro])->assertSet('etapa', 'requisitos')
+            ->set('nome', 'App Pronto')->set('etapa', 'concluido')->call('salvar');
+        $this->assertSame('concluido', Projeto::where('nome', 'App Pronto')->value('status'));
+
+        Livewire::test(FormularioProjeto::class, ['quadro' => $quadro, 'etapa' => 'inventada'])->assertSet('etapa', 'requisitos')
+            ->set('nome', 'App Comum')->set('etapa', 'inventada')->call('salvar');
+        $this->assertSame('nao_iniciado', Projeto::where('nome', 'App Comum')->value('status'));
+    }
+
+    public function test_mais_da_coluna_abre_o_projeto_novo_na_etapa_e_editar_nao_mostra_a_etapa(): void
+    {
+        $tela = Livewire::test(QuadroProjetos::class)->call('novo', 'validacao')->assertSet('painel', 'novo')->assertSet('etapa', 'validacao');
+        $this->assertSeletor($tela->html(), 'select#etapa option[selected]', 1, 'Validação');
+        $tela->call('fecharPainel')->assertSet('etapa', '')->call('novo', 'xyz')->assertSet('etapa', '');
+
+        $projeto = $this->quadroDoSemestre('2026.2')->projetos()->first();
+        $this->assertSeletor(Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])->html(), 'select#etapa', 0);
+    }
+
+    public function test_depois_de_salvar_o_quadro_mostra_o_projeto_na_tabela_e_o_detalhe_no_painel(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $antes = $quadro->projetos()->count();
+        $novo = $quadro->projetos()->create(['nome' => 'App Novo']);
+
+        $tela = Livewire::test(QuadroProjetos::class)->call('novo')->dispatch('projeto-salvo', id: $novo->id)
+            ->assertSet('projeto', $novo->id)->assertSet('painel', '');
+        $this->assertSeletor($tela->html(), '#projetos-linhas a', 1, '/App Novo/');
+        $this->assertSeletor($tela->html(), '#contador_todos', 1, (string) ($antes + 1));
+        $this->assertSeletor($tela->html(), '[role=dialog] h2', 1, 'App Novo');
+    }
+
+    public function test_criar_sem_nome_mostra_erro_no_campo(): void
+    {
+        $tela = Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('nome', '   ')->call('salvar')
+            ->assertHasErrors(['nome'])
+            ->assertNotDispatched('projeto-salvo');
+        $this->assertSeletor($tela->html(), 'input#nome[aria-invalid=true][aria-describedby=nome_ajuda]', 1);
+        $this->assertSeletor($tela->html(), '#nome_ajuda', 1, 'não pode ficar em branco');
+    }
+
+    public function test_cria_projeto_com_finalidade_outro_e_o_texto_digitado(): void
+    {
+        Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('nome', 'App Extensão')->set('finalidade', 'outro')->set('finalidade_outro', 'Extensão')
+            ->call('salvar')->assertHasNoErrors();
+        $novo = Projeto::where('nome', 'App Extensão')->sole();
+        $this->assertSame(['outro', 'Extensão'], [$novo->finalidade, $novo->finalidade_outro]);
+    }
+
+    public function test_formulario_tem_finalidade_como_lista_com_opcao_em_branco_e_campo_para_outra(): void
+    {
+        $html = Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.2')])->html();
+        $this->assertSeletor($html, 'select#finalidade option', count(Projeto::FINALIDADES) + 1);
+        $this->assertSeletor($html, 'select#finalidade option[value=""]', 1, 'Não informada');
+        $this->assertSeletor($html, 'select#finalidade option[value=pos_graduacao]', 1, 'Pós-graduação');
+        $this->assertSeletor($html, 'label[for=finalidade_outro]', 1, 'Qual finalidade?*');
+        // Escondido até marcar "Outro" (CSS :has, sem depender de JS).
+        $this->assertSeletor($html, '#finalidade_outro_campo.hidden input#finalidade_outro[x-ref=outro]', 1);
+    }
+
+    // --- Editar ---
+
+    public function test_editar_pela_url_abre_formulario_preenchido(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        $html = $this->pagina("/?projeto={$projeto->id}&painel=editar");
+        $this->assertSeletor($html, '[role=dialog] h2', 1, 'Editar projeto');
+        $this->assertSeletor($html, 'input#nome[value="Identifica foto"]', 1);
+        $this->assertSeletor($html, 'input#devs_texto[value="Bia Rocha"]', 1);
+        $this->assertSeletor($html, 'select#finalidade option[selected][value=uso_interno]', 1);
+        $this->assertSeletor($html, "button[wire\\:click=\"\$parent.abrir({$projeto->id})\"]", 1, 'Cancelar');
+    }
+
+    public function test_botao_editar_troca_o_painel_para_o_formulario(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        Livewire::test(QuadroProjetos::class)->call('abrir', $projeto->id)->call('editar')
+            ->assertSet('painel', 'editar')->assertSee('Editar projeto');
+    }
+
+    public function test_editar_projeto_com_outra_finalidade_ja_traz_outro_marcado_e_o_texto_digitado(): void
+    {
+        $nossoLar = $this->projetoChamado('Nosso Lar'); // quadro 2026.1
+        $html = $this->pagina(route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar']));
+        $this->assertSeletor($html, 'select#finalidade option[selected][value=outro]', 1);
+        $this->assertSeletor($html, 'input#finalidade_outro[value="Projeto de extensão"]', 1);
+    }
+
+    public function test_atualiza_campos(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])
+            ->set('orientador', 'Prof. Reis')->call('salvar')
+            ->assertHasNoErrors()->assertDispatched('projeto-salvo', id: $projeto->id);
+        $this->assertSame('Prof. Reis', $projeto->fresh()->orientador);
+        $this->assertSame('concluido', $projeto->fresh()->status);
+    }
+
+    public function test_editar_com_nome_em_branco_mostra_erro(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])
+            ->set('nome', '')->call('salvar')->assertHasErrors(['nome' => 'não pode ficar em branco']);
+        $this->assertSame('Identifica foto', $projeto->fresh()->nome);
+    }
+
+    public function test_edita_finalidade_para_outro_com_o_texto_digitado(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])
+            ->set('finalidade', 'outro')->set('finalidade_outro', 'Pesquisa')->call('salvar')->assertHasNoErrors();
+        $this->assertSame('Pesquisa', $projeto->fresh()->rotuloFinalidade());
+    }
+
+    public function test_outro_sem_texto_mostra_o_campo_marcado_como_invalido(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        $tela = Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])
+            ->set('finalidade', 'outro')->set('finalidade_outro', '')->call('salvar')
+            ->assertHasErrors(['finalidade_outro']);
+        $this->assertSeletor($tela->html(), 'input#finalidade_outro[aria-invalid=true][aria-describedby=finalidade_outro_ajuda]', 1);
+        $this->assertSeletor($tela->html(), '#finalidade_outro_ajuda', 1, 'não pode ficar em branco');
+        $this->assertSeletor($tela->html(), 'select#finalidade[aria-invalid=true]', 0);
+    }
+
+    public function test_finalidade_fora_da_lista_marca_a_lista_como_invalida_e_nao_salva(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        $tela = Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])
+            ->set('finalidade', 'Doutorado')->call('salvar')
+            ->assertHasErrors(['finalidade' => 'não é válida']);
+        $this->assertSeletor($tela->html(), 'select#finalidade[aria-invalid=true][aria-describedby=finalidade_ajuda]', 1);
+        $this->assertSame('uso_interno', $projeto->fresh()->finalidade);
+    }
+
+    public function test_finalidade_em_branco_salva_como_nao_informada(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $projeto->quadro, 'projeto' => $projeto])
+            ->set('finalidade', '')->set('finalidade_outro', '')->call('salvar')->assertHasNoErrors();
+        $this->assertNull($projeto->fresh()->finalidade);
+    }
+
+    public function test_projeto_de_outro_quadro_nao_e_editado_por_este_formulario(): void
+    {
+        $projeto = $this->projetoChamado('Identifica foto');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.1'), 'projeto' => $projeto])
+            ->assertNotFound();
+    }
+}

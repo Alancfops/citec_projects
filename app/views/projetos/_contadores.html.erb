@@ -1,5 +1,0 @@
-<% contagens = quadro.contagens_por_status %>
-<%= turbo_stream.update "contador_todos", contagens.values.sum.to_s %>
-<% contagens.each do |status, total| %>
-  <%= turbo_stream.update "contador_#{status}", total.to_s %>
-<% end %>

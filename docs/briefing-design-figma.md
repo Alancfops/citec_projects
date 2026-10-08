@@ -32,4 +32,4 @@ Sistema interno do CITEC (CESMAC) que substitui o quadro branco dos projetos de 
 
 ## Limites
 
-Rails + Tailwind, interações simples. Sem gráficos, drag-and-drop ou exclusão de projeto. pt-BR.
+Laravel (Livewire) + Tailwind, interações simples. Sem gráficos, drag-and-drop ou exclusão de projeto. pt-BR.

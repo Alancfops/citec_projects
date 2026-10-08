@@ -1,0 +1,249 @@
+<?php
+
+namespace App\Planilhas;
+
+use App\Models\Etapa;
+use App\Models\Projeto;
+use App\Models\Quadro;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use OpenSpout\Reader\XLSX\Reader;
+
+// Lê uma planilha (CSV ou Excel), confere cada linha e grava os projetos novos num semestre.
+class ImportadorProjetos
+{
+    public const MAXIMO_LINHAS = 1000;
+
+    private const FINALIDADES = [
+        'tcc' => 'tcc',
+        'mestrado' => 'mestrado',
+        'pos graduacao' => 'pos_graduacao',
+        'posgraduacao' => 'pos_graduacao',
+        'pos' => 'pos_graduacao',
+        'uso interno' => 'uso_interno',
+        'interno' => 'uso_interno',
+        'outro' => 'outro',
+    ];
+
+    private const ESTADOS = [
+        'pendente' => 'pendente',
+        'em andamento' => 'em_andamento',
+        'andamento' => 'em_andamento',
+        'em revisao' => 'em_revisao',
+        'revisao' => 'em_revisao',
+        'concluida' => 'concluida',
+        'concluido' => 'concluida',
+    ];
+
+    private const STATUS = [
+        'nao iniciado' => 'nao_iniciado',
+        'em andamento' => 'em_andamento',
+        'concluido' => 'concluido',
+        'concluida' => 'concluido',
+        'nao finalizado' => 'nao_finalizado',
+    ];
+
+    // Linhas da planilha como listas de textos (a primeira é o cabeçalho).
+    public function lerArquivo(string $caminho, string $extensao): array
+    {
+        return strtolower($extensao) === 'xlsx' ? $this->lerXlsx($caminho) : $this->lerCsv($caminho);
+    }
+
+    public function analisar(Quadro $quadro, array $linhas): ResultadoImportacao
+    {
+        $resultado = new ResultadoImportacao;
+        $linhas = array_slice($linhas, 0, self::MAXIMO_LINHAS + 1);
+        $titulos = array_map(fn ($titulo) => trim((string) $titulo), $linhas[0] ?? []);
+        $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
+        $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
+
+        if (! in_array('nome', $colunas, true)) {
+            $resultado->errosGerais[] = 'A planilha precisa de uma coluna “Nome do projeto” na primeira linha.';
+
+            return $resultado;
+        }
+
+        $vistos = $this->nomesExistentes($quadro);
+        foreach (array_slice($linhas, 1) as $indice => $linha) {
+            $numero = $indice + 2; // linha 1 é o cabeçalho
+            $valores = [];
+            foreach ($colunas as $posicao => $campo) {
+                if ($campo !== null && ! array_key_exists($campo, $valores)) {
+                    // Quebras de linha e espaços repetidos dentro da célula viram um espaço só.
+                    $valores[$campo] = trim(preg_replace('/\s+/u', ' ', (string) ($linha[$posicao] ?? '')));
+                }
+            }
+            if (implode('', $valores) === '') {
+                continue;
+            }
+
+            [$item, $mensagens] = $this->interpretar($valores);
+            if ($mensagens !== []) {
+                $resultado->erros[] = ['linha' => $numero, 'mensagens' => $mensagens];
+
+                continue;
+            }
+
+            $chave = ColunasProjeto::normalizar($item['atributos']['nome']);
+            if (isset($vistos[$chave])) {
+                $resultado->existentes[] = ['linha' => $numero, 'nome' => $item['atributos']['nome']];
+
+                continue;
+            }
+            $vistos[$chave] = true;
+            $resultado->novos[] = ['linha' => $numero, ...$item];
+        }
+
+        return $resultado;
+    }
+
+    // Grava os projetos novos (de uma prévia). Confere de novo os repetidos: alguém pode ter
+    // cadastrado o mesmo projeto entre a prévia e a confirmação. Devolve quantos entraram.
+    public function importar(Quadro $quadro, array $novos): int
+    {
+        return DB::transaction(function () use ($quadro, $novos) {
+            $existentes = $this->nomesExistentes($quadro);
+            $importados = 0;
+
+            foreach ($novos as $novo) {
+                $chave = ColunasProjeto::normalizar($novo['atributos']['nome']);
+                if (isset($existentes[$chave])) {
+                    continue;
+                }
+                $existentes[$chave] = true;
+
+                $projeto = new Projeto($novo['atributos']);
+                $quadro->projetos()->save($projeto); // nasce com as 5 etapas pendentes
+
+                foreach ($novo['etapas'] as $nome => $estado) {
+                    Etapa::where('projeto_id', $projeto->id)->where('nome', $nome)->update(['estado' => $estado]);
+                }
+                $projeto->status = $novo['nao_finalizado'] ? 'nao_finalizado' : $projeto->statusPelasEtapas();
+                $projeto->saveQuietly();
+                $importados++;
+            }
+
+            return $importados;
+        });
+    }
+
+    // [atributos, etapas, nao_finalizado] de uma linha, ou as mensagens de erro dela.
+    private function interpretar(array $valores): array
+    {
+        $mensagens = [];
+
+        // Planilha do setor: "Isabele (aluno Luiz Antonio)" = professora + aluno solicitante.
+        $professor = $valores['professor_cliente'] ?? '';
+        $aluno = $valores['aluno_solicitante'] ?? '';
+        if (preg_match('/^(.*?)\s*\(\s*alun[oa]s?\s*:?\s*([^)]+?)\s*\)\s*$/iu', $professor, $partes)) {
+            $professor = $partes[1];
+            $aluno = $aluno !== '' ? $aluno : $partes[2];
+        }
+
+        $finalidade = $valores['finalidade'] ?? '';
+        $chaveFinalidade = self::FINALIDADES[ColunasProjeto::normalizar($finalidade)] ?? null;
+        $atributos = Projeto::normalizarEntrada([
+            'nome' => $valores['nome'] ?? '',
+            'professor_cliente' => $professor,
+            'aluno_solicitante' => $aluno,
+            // Devs separados por vírgula, ponto e vírgula ou " e " ("Arthur e Hugo").
+            'devs_texto' => preg_replace('/;|\s+e\s+/iu', ',', $valores['devs_texto'] ?? ''),
+            'curso_setor_solicitante' => $valores['curso_setor_solicitante'] ?? '',
+            // Texto que não está na lista vira "Outro", guardando o que foi escrito.
+            'finalidade' => $finalidade === '' ? '' : ($chaveFinalidade ?? 'outro'),
+            'finalidade_outro' => $finalidade !== '' && $chaveFinalidade === null ? $finalidade : '',
+            'orientador' => $valores['orientador'] ?? '',
+            'observacao' => $valores['observacao'] ?? '',
+        ]);
+        $atributos['devs_texto'] = implode(', ', array_filter(array_map('trim', explode(',', (string) $atributos['devs_texto']))));
+
+        $validador = Validator::make($atributos, Projeto::regras(), Projeto::mensagens());
+        foreach ($validador->errors()->messages() as $campo => $lista) {
+            $rotulo = ColunasProjeto::CAMPOS[$campo] ?? ($campo === 'finalidade_outro' ? 'Finalidade' : $campo);
+            $mensagens[] = "{$rotulo}: {$lista[0]}";
+        }
+
+        $status = null;
+        if (($valores['status'] ?? '') !== '') {
+            $status = self::STATUS[ColunasProjeto::normalizar($valores['status'])] ?? null;
+            if ($status === null) {
+                $mensagens[] = "Status: “{$valores['status']}” não é um status válido";
+            }
+        }
+
+        $etapas = [];
+        foreach (Etapa::NOMES as $nome) {
+            $texto = $valores["etapa:{$nome}"] ?? '';
+            if ($texto === '') {
+                continue;
+            }
+            $estado = self::ESTADOS[ColunasProjeto::normalizar($texto)] ?? null;
+            if ($estado === null) {
+                $mensagens[] = Etapa::ROTULOS_NOME[$nome].": “{$texto}” não é um estado válido (use Pendente, Em andamento, Em revisão ou Concluída)";
+            } else {
+                $etapas[$nome] = $estado;
+            }
+        }
+        // Sem as colunas das etapas, o status da planilha define etapas coerentes (como nos dados de exemplo).
+        if ($etapas === [] && $status !== null) {
+            $etapas = Etapa::estadosIniciais($status);
+        }
+
+        $atributos['devs_texto'] = $atributos['devs_texto'] === '' ? null : $atributos['devs_texto'];
+
+        return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado'], $mensagens];
+    }
+
+    private function nomesExistentes(Quadro $quadro): array
+    {
+        return $quadro->projetos()->pluck('nome')->mapWithKeys(fn ($nome) => [ColunasProjeto::normalizar($nome) => true])->all();
+    }
+
+    // CSV salvo pelo Excel brasileiro costuma vir com ";" e em Windows-1252; o nosso sai em UTF-8 com BOM.
+    private function lerCsv(string $caminho): array
+    {
+        $conteudo = (string) file_get_contents($caminho);
+        $conteudo = preg_replace('/^\xEF\xBB\xBF/', '', $conteudo);
+        if (! mb_check_encoding($conteudo, 'UTF-8')) {
+            $conteudo = mb_convert_encoding($conteudo, 'UTF-8', 'Windows-1252');
+        }
+
+        $primeira = strtok($conteudo, "\r\n") ?: '';
+        $separador = substr_count($primeira, ';') > substr_count($primeira, ',') ? ';' : ',';
+
+        $arquivo = fopen('php://temp', 'r+');
+        fwrite($arquivo, $conteudo);
+        rewind($arquivo);
+        $linhas = [];
+        while (($linha = fgetcsv($arquivo, null, $separador, '"', '')) !== false) {
+            if ($linha !== [null]) {
+                $linhas[] = array_map(fn ($valor) => (string) $valor, $linha);
+            }
+            if (count($linhas) > self::MAXIMO_LINHAS + 1) {
+                break;
+            }
+        }
+        fclose($arquivo);
+
+        return $linhas;
+    }
+
+    private function lerXlsx(string $caminho): array
+    {
+        $leitor = new Reader;
+        $leitor->open($caminho);
+        $linhas = [];
+        foreach ($leitor->getSheetIterator() as $planilha) {
+            foreach ($planilha->getRowIterator() as $linha) {
+                $linhas[] = array_map(fn ($valor) => $valor instanceof \DateTimeInterface ? $valor->format('d/m/Y') : trim((string) $valor), $linha->toArray());
+                if (count($linhas) > self::MAXIMO_LINHAS + 1) {
+                    break 2;
+                }
+            }
+            break; // só a primeira aba
+        }
+        $leitor->close();
+
+        return $linhas;
+    }
+}

@@ -1,67 +1,70 @@
 # Deploy — servidor da faculdade (sem Docker)
 
-Processo escolhido: **Puma gerenciado pelo systemd, atrás de um proxy reverso** (nginx, Apache ou
-Caddy), com o PostgreSQL instalado no mesmo servidor. Sem Docker, sem Capistrano: `git pull` + targets
-do Makefile.
+Processo escolhido: **nginx servindo `public/` e repassando o PHP para o PHP-FPM**, os dois
+gerenciados pelo systemd, com o PostgreSQL instalado no mesmo servidor. Sem Docker, sem ferramenta de
+deploy: `git pull` + targets do Makefile.
 
 ```
-navegador ──HTTPS──> proxy reverso (TLS) ──HTTP──> Puma 127.0.0.1:3000 ──socket──> PostgreSQL (citec_production)
+navegador ──HTTPS──> nginx (TLS, arquivos de public/) ──FastCGI/socket──> PHP-FPM ──socket──> PostgreSQL (citec_production)
 ```
 
 > Nada neste documento foi executado no servidor ainda. Antes do primeiro deploy, confira cada passo.
 
 ## 1. Pré-requisitos no servidor
 
-- Linux com `git`, `build-essential` (gcc/make), `libpq-dev` (cliente do PostgreSQL, para a gem
-  `pg`), `libyaml-dev` e o servidor `postgresql` (16 ou mais novo). Em Debian/Ubuntu:
-  `sudo apt install git build-essential libpq-dev libyaml-dev postgresql`
+- Linux com `git`, `nginx`, `unzip` e o servidor `postgresql` (16 ou mais novo).
+- **PHP 8.4** com FPM e as extensões `pdo_pgsql`, `mbstring`, `intl`, `bcmath`, `curl`, `xml`,
+  `zip` (importar/exportar Excel) e `gd` (logo no PDF exportado). Em Debian/Ubuntu, pelos pacotes do sistema (ou do PPA `ondrej/php` se a versão da
+  distribuição for mais antiga):
+  `sudo apt install php8.4-fpm php8.4-pgsql php8.4-mbstring php8.4-intl php8.4-bcmath php8.4-curl php8.4-xml php8.4-zip php8.4-gd`
+  A versão usada no desenvolvimento está em `.tool-versions`.
+- **Composer** (https://getcomposer.org/download/) e **Node.js** (versão em `.tool-versions`) — o
+  Node só é usado para compilar o CSS (`npm run build`), não roda em produção.
 - Um usuário de sistema próprio para a aplicação, ex.: `citec`
   (`sudo adduser --system --group --home /home/citec --shell /bin/bash citec`).
-- **Ruby 3.3.6 via asdf**, instalado para o usuário `citec` (a versão está fixada em
-  `.tool-versions`; 3.3.0 quebra o Rails 8.1):
-  ```
-  asdf plugin add ruby
-  asdf install ruby 3.3.6
-  ```
-- Não precisa de Node: o Tailwind vem como binário pela gem `tailwindcss-rails`.
 - **Banco:** um papel no Postgres com o mesmo nome do usuário `citec` (autenticação *peer* pelo
   socket — sem senha, sem porta aberta na rede) e o banco `citec_production`, dono `citec`:
   ```
   sudo -u postgres createuser citec
   sudo -u postgres createdb -O citec citec_production
   ```
-  O papel não precisa ser superusuário: a migração que habilita a extensão `unaccent` (busca sem
-  acento) funciona para o dono do banco, porque a extensão é *trusted* desde o PostgreSQL 13.
+  Como o PHP-FPM do site roda como `citec` (seção 4), a conexão pelo socket entra como esse papel.
+  A extensão `unaccent` (busca sem acento) é criada pela primeira migração; se o papel `citec` não
+  puder criá-la, rode uma vez `sudo -u postgres psql citec_production -c 'CREATE EXTENSION unaccent'`.
 
-## 2. Variáveis de ambiente
+## 2. Arquivo .env de produção
 
-Ficam num arquivo lido pelo systemd, ex.: `/etc/citec_projetos.env`, com dono `root:citec` e
-permissão `640`. **Nunca commitar.** Formato `NOME=valor`, uma por linha, **sem aspas**.
+`/srv/citec_projetos/.env` (dono `citec`, `chmod 600`), a partir do `.env.example`:
 
-| Variável | Obrigatória | Para quê |
-|---|---|---|
-| `RAILS_ENV` | sim | `production` |
-| `SECRET_KEY_BASE` | sim* | Assina cookies/sessão. Gerar uma vez com `bin/rails secret`. |
-| `RAILS_MASTER_KEY` | não* | Só se preferir usar `config/credentials.yml.enc` em vez de `SECRET_KEY_BASE`. |
-| `DATABASE_URL` | sim | `postgresql:///citec_production` — banco local, pelo socket, com o usuário do sistema (`citec`). |
-| `RAILS_ALLOWED_HOSTS` | recomendada | Domínios aceitos, separados por vírgula. Sem ela, qualquer `Host` é aceito. |
-| `RAILS_ASSUME_SSL` | não | Padrão `true` (o proxy termina o TLS). `false` só sem HTTPS. |
-| `RAILS_FORCE_SSL` | não | Padrão `true` (redireciona para HTTPS, cookies seguros, HSTS). `false` só sem HTTPS. |
-| `PORT` | não | Porta do Puma, padrão `3000`. |
-| `PUMA_BIND_HOST` | recomendada | `127.0.0.1`: o Puma só atende o proxy, não a rede. |
-| `RAILS_MAX_THREADS` | não | Threads do Puma (padrão 3). |
-| `WEB_CONCURRENCY` | não | Processos do Puma (padrão 1; suficiente para o uso interno). |
-| `RAILS_LOG_LEVEL` | não | Padrão `info`. |
-| `BUNDLE_DEPLOYMENT` / `BUNDLE_WITHOUT` | recomendada | `1` e `development:test`, para instalar só as gems de produção. |
+```
+APP_NAME="Projetos CITEC"
+APP_ENV=production
+APP_KEY=                 # gerado na primeira instalação (php artisan key:generate)
+APP_DEBUG=false
+APP_URL=https://projetos.exemplo.edu.br
 
-\* Um dos dois basta; o recomendado é `SECRET_KEY_BASE`.
+APP_LOCALE=pt_BR
+APP_FALLBACK_LOCALE=pt_BR
 
-**HTTPS:** o padrão é seguro. Se o servidor da faculdade não tiver certificado (acesso só por HTTP
-na rede interna), defina `RAILS_ASSUME_SSL=false` e `RAILS_FORCE_SSL=false` — mas o ideal é colocar
-TLS no proxy e deixar os padrões. O endpoint de saúde `/up` fica fora do redirecionamento para HTTPS
-e da checagem de host, para monitoramento local.
+LOG_CHANNEL=daily
+LOG_LEVEL=warning
 
-Os logs vão para o STDOUT, que o systemd guarda no journal (`journalctl -u citec_projetos`).
+DB_CONNECTION=pgsql
+DB_HOST=/var/run/postgresql
+DB_PORT=5432
+DB_DATABASE=citec_production
+DB_USERNAME=citec
+DB_PASSWORD=
+
+SESSION_DRIVER=file
+SESSION_SECURE_COOKIE=true
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+```
+
+O `APP_KEY` assina sessões e o estado das telas do Livewire: guarde-o fora do servidor também e não
+troque depois de publicado (trocar desloga quem estiver usando, sem perder dados). Os logs ficam em
+`storage/logs/laravel-AAAA-MM-DD.log`.
 
 ## 3. Primeira instalação
 
@@ -70,59 +73,43 @@ Como usuário `citec`:
 ```
 git clone git@github.com:Alancfops/citec_projects.git /srv/citec_projetos
 cd /srv/citec_projetos
-bundle config set --local deployment true
-bundle config set --local without "development test"
-make            # bundle install
-make assets     # pré-compila CSS/JS em public/assets (não precisa das chaves nem do banco)
+cp .env.example .env   # e edite como na seção 2
+php artisan key:generate
+make assets            # composer sem pacotes de dev, CSS em public/build e caches do Laravel
+make migrate-prod      # cria as tabelas no citec_production
 ```
 
-Depois, com as variáveis carregadas (ver seção 6), aplique as migrações no banco de produção:
+Não rode `db:seed`/`make db-setup` em produção: os dados de exemplo só existem para desenvolvimento
+(e o `DatabaseSeeder` já se recusa a rodar com `APP_ENV=production`).
 
-```
-make migrate-prod
-```
+## 4. PHP-FPM
 
-Não rode `db:seed` em produção: os dados de exemplo só existem para desenvolvimento (e o
-`db/seeds.rb` já se recusa a rodar em produção).
-
-## 4. Serviço systemd
-
-`/etc/systemd/system/citec_projetos.service`:
+Um pool próprio, rodando como `citec`, em `/etc/php/8.4/fpm/pool.d/citec.conf`:
 
 ```ini
-[Unit]
-Description=CITEC - Gerenciador de Projetos (Puma)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=citec
-Group=citec
-WorkingDirectory=/srv/citec_projetos
-EnvironmentFile=/etc/citec_projetos.env
-Environment=PATH=/home/citec/.asdf/shims:/home/citec/.asdf/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/citec/.asdf/shims/bundle exec puma -C config/puma.rb
-Restart=always
-RestartSec=5
-TimeoutStopSec=30
-
-[Install]
-WantedBy=multi-user.target
+[citec]
+user = citec
+group = citec
+listen = /run/php/citec.sock
+listen.owner = www-data
+listen.group = www-data
+pm = ondemand
+pm.max_children = 10
+pm.process_idle_timeout = 30s
 ```
 
 ```
-sudo systemctl daemon-reload
-sudo systemctl enable --now citec_projetos
-sudo systemctl status citec_projetos
-curl -s http://127.0.0.1:3000/up     # deve responder 200
-journalctl -u citec_projetos -f      # acompanhar os logs
+sudo systemctl reload php8.4-fpm
+sudo systemctl status php8.4-fpm
 ```
 
-## 5. Proxy reverso
+`storage/` e `bootstrap/cache/` precisam ser graváveis pelo `citec` (já são, se o clone foi feito por
+ele).
 
-O proxy atende em 443 (HTTPS), termina o TLS e repassa para `127.0.0.1:3000`, preservando o `Host` e
-informando o protocolo original. Exemplo em nginx:
+## 5. nginx
+
+O nginx atende em 443 (HTTPS), serve direto os arquivos de `public/` (CSS compilado, ícones, logo) e
+manda o resto para o PHP-FPM:
 
 ```nginx
 server {
@@ -130,11 +117,23 @@ server {
   server_name projetos.exemplo.edu.br;
   # ssl_certificate / ssl_certificate_key: certificado da faculdade (ou Let's Encrypt)
 
+  root /srv/citec_projetos/public;
+  index index.php;
+  charset utf-8;
+
   location / {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto https;
+    try_files $uri $uri/ /index.php?$query_string;
+  }
+
+  location ~ \.php$ {
+    fastcgi_pass unix:/run/php/citec.sock;
+    fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+    include fastcgi_params;
+    fastcgi_hide_header X-Powered-By;
+  }
+
+  location ~ /\.(?!well-known) {
+    deny all;
   }
 }
 
@@ -145,8 +144,12 @@ server {
 }
 ```
 
-O domínio usado aqui precisa estar em `RAILS_ALLOWED_HOSTS`. O Puma serve os arquivos de
-`public/` (inclusive `public/assets`), então o proxy não precisa de configuração extra para eles.
+```
+sudo nginx -t && sudo systemctl reload nginx
+curl -s https://projetos.exemplo.edu.br/up     # deve responder 200
+```
+
+O endpoint `/up` responde 200 quando a aplicação sobe, para monitoramento.
 
 ## 6. Migrações em produção
 
@@ -154,30 +157,28 @@ Antes de migrar, faça um backup (seção 8). Depois:
 
 ```
 cd /srv/citec_projetos
-export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env)
 make backup-prod
 make migrate-prod
 ```
 
-O `make migrate-prod` se recusa a rodar sem `DATABASE_URL`. Os valores do arquivo de variáveis não
-podem ter espaços (o `export $(...)` separa por espaço), o que já vale para todas as variáveis acima.
-Nunca rode `make migrate`, `make db-setup` ou `make test` no servidor — esses alvos são do ambiente
-de desenvolvimento.
+O `make migrate-prod` se recusa a rodar se o `.env` não tiver `APP_ENV=production`. Nunca rode
+`make migrate`, `make db-setup` ou `make test` no servidor — esses alvos são do ambiente de
+desenvolvimento.
 
 ## 7. Atualizar para uma nova versão
 
 ```
 cd /srv/citec_projetos
+php artisan down       # página de manutenção durante a troca
 git pull
-make                 # gems novas, se houver
-make assets
-export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env)
-make backup-prod     # cópia do banco antes de qualquer migração
-make migrate-prod    # se houver migração nova (é seguro rodar sempre)
-sudo systemctl restart citec_projetos
+make assets            # pacotes novos, CSS recompilado e caches refeitos
+make backup-prod       # cópia do banco antes de qualquer migração
+make migrate-prod      # se houver migração nova (é seguro rodar sempre)
+sudo systemctl reload php8.4-fpm
+php artisan up
 ```
 
-Para voltar uma versão: `git checkout <commit anterior>`, `make assets` e reiniciar o serviço. Se a
+Para voltar uma versão: `git checkout <commit anterior>`, `make assets` e recarregar o PHP-FPM. Se a
 versão nova tinha migração, prefira restaurar o backup feito antes dela (seção 8) a desfazer
 migrações à mão.
 
@@ -185,8 +186,8 @@ migrações à mão.
 
 Com o banco no próprio servidor, o backup é nosso. O `make backup-prod` grava uma cópia completa
 (`pg_dump` em formato *custom*) com data e hora no nome, em `/var/backups/citec_projetos`, e apaga as
-cópias com mais de 14 dias. Os dois valores podem ser trocados: `make backup-prod BACKUP_DIR=...
-BACKUP_DIAS=30`.
+cópias com mais de 14 dias. Os valores podem ser trocados: `make backup-prod BACKUP_DIR=...
+BACKUP_DIAS=30 BACKUP_BANCO=citec_production`.
 
 Preparar a pasta uma vez:
 
@@ -209,7 +210,6 @@ Type=oneshot
 User=citec
 Group=citec
 WorkingDirectory=/srv/citec_projetos
-EnvironmentFile=/etc/citec_projetos.env
 ExecStart=/usr/bin/make backup-prod
 ```
 
@@ -239,11 +239,11 @@ As cópias ficam no mesmo disco do banco: protegem contra erro humano e migraç�
 perda do servidor. Vale combinar com a equipe de TI da faculdade uma cópia periódica dessa pasta para
 outra máquina.
 
-**Restaurar** uma cópia (pare a aplicação antes; `--clean` apaga e recria as tabelas):
+**Restaurar** uma cópia (coloque a aplicação em manutenção antes; `--clean` apaga e recria as tabelas):
 
 ```
-sudo systemctl stop citec_projetos
-export $(grep -Ev '^[[:space:]]*(#|$)' /etc/citec_projetos.env)
-pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /var/backups/citec_projetos/citec-AAAAMMDD-HHMMSS.dump
-sudo systemctl start citec_projetos
+cd /srv/citec_projetos
+php artisan down
+pg_restore --clean --if-exists --no-owner -d citec_production /var/backups/citec_projetos/citec-AAAAMMDD-HHMMSS.dump
+php artisan up
 ```

@@ -1,4 +1,0 @@
-<%= turbo_stream.remove "vazio" %>
-<%= turbo_stream.append "projetos-linhas", partial: "projetos/linha", locals: { projeto: @projeto } %>
-<%= render "projetos/contadores", quadro: @projeto.quadro %>
-<%= turbo_stream.update "painel", partial: "projetos/detalhe", locals: { projeto: @projeto } %>

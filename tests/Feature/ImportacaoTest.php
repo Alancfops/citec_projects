@@ -1,0 +1,239 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\ImportarProjetos;
+use App\Livewire\QuadroProjetos;
+use App\Models\Projeto;
+use App\Planilhas\ImportadorProjetos;
+use Illuminate\Http\UploadedFile;
+use Livewire\Livewire;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
+use Tests\TestCase;
+
+// Importar projetos de uma planilha (CSV ou Excel) para o semestre aberto: prévia primeiro, depois grava.
+class ImportacaoTest extends TestCase
+{
+    private function analisar(array $linhas)
+    {
+        return (new ImportadorProjetos)->analisar($this->quadroDoSemestre('2026.2'), $linhas);
+    }
+
+    private function csv(string $conteudo, string $nome = 'projetos.csv'): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent($nome, $conteudo);
+    }
+
+    // --- Análise (regras) ---
+
+    public function test_le_as_colunas_pelo_nome_do_cabecalho_em_qualquer_ordem_e_grafia(): void
+    {
+        $resultado = $this->analisar([
+            ['ORIENTADOR', 'Nome do Projeto', 'professor / cliente', 'Devs', 'Curso', 'Aluno solicitante', 'Finalidade', 'Semestre', 'Obs.'],
+            ['Prof. Reis', 'App Novo', 'Lima', 'Ana; João', 'Medicina', 'Bia', 'Pós-graduação', '1999.1', 'Começa em março'],
+        ]);
+
+        $this->assertSame([], $resultado->erros);
+        $this->assertCount(1, $resultado->novos);
+        $this->assertSame([
+            'nome' => 'App Novo', 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
+            'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'finalidade_outro' => null, 'orientador' => 'Prof. Reis',
+            'observacao' => 'Começa em março',
+        ], $resultado->novos[0]['atributos']);
+    }
+
+    // Layout da planilha que o setor já usa ("Projetos TCC 2026 - 2026.1.csv"), com dados fictícios.
+    public function test_aceita_a_planilha_do_setor_com_professora_aluno_entre_parenteses_e_devs_com_e(): void
+    {
+        $resultado = $this->analisar([
+            ['Nome do Projeto', 'Curso', 'Categoria', 'Professora Responsável', 'Contato', 'Devs', 'Resumo ?'],
+            ["Plataforma de\nensino clínico", 'Odontologia', 'CNPq', 'Joana Prado', '(+55 82 0000-0000)', 'Arthur e Hugo', 'FALSE'],
+            ['OdontoGame', 'MPPs', '', 'Evelin (Aluna Thaís)', '', ' Gabriel ', 'FALSE'],
+        ]);
+
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame(['Categoria', 'Contato', 'Resumo ?'], $resultado->colunasIgnoradas);
+        [$primeiro, $segundo] = array_column($resultado->novos, 'atributos');
+        $this->assertSame(['Plataforma de ensino clínico', 'Joana Prado', null, 'Arthur, Hugo', 'Odontologia'],
+            [$primeiro['nome'], $primeiro['professor_cliente'], $primeiro['aluno_solicitante'], $primeiro['devs_texto'], $primeiro['curso_setor_solicitante']]);
+        $this->assertSame(['Evelin', 'Thaís', 'Gabriel'], [$segundo['professor_cliente'], $segundo['aluno_solicitante'], $segundo['devs_texto']]);
+    }
+
+    public function test_finalidade_fora_da_lista_vira_outro_com_o_texto(): void
+    {
+        $resultado = $this->analisar([['Nome', 'Finalidade'], ['A', 'tcc'], ['B', 'Doutorado'], ['C', '']]);
+        $this->assertSame([['tcc', null], ['outro', 'Doutorado'], [null, null]],
+            array_map(fn ($novo) => [$novo['atributos']['finalidade'], $novo['atributos']['finalidade_outro']], $resultado->novos));
+    }
+
+    public function test_sem_coluna_de_nome_e_um_erro_geral(): void
+    {
+        $resultado = $this->analisar([['Projeto X', 'Orientador'], ['a', 'b']]);
+        $this->assertSame(['A planilha precisa de uma coluna “Nome do projeto” na primeira linha.'], $resultado->errosGerais);
+        $this->assertSame([], $resultado->novos);
+    }
+
+    public function test_linhas_vazias_sao_puladas_e_linha_sem_nome_e_erro_com_o_numero_da_linha(): void
+    {
+        $resultado = $this->analisar([['Nome', 'Orientador'], ['', ''], ['', 'Tacy'], ['Ok', '']]);
+        $this->assertCount(1, $resultado->novos);
+        $this->assertSame([['linha' => 3, 'mensagens' => ['Nome do projeto: não pode ficar em branco']]], $resultado->erros);
+    }
+
+    public function test_projeto_que_ja_existe_no_semestre_ou_repetido_na_planilha_e_ignorado(): void
+    {
+        $resultado = $this->analisar([['Nome'], ['identifica FOTO'], ['Novo'], ['novo']]);
+        $this->assertSame(['Novo'], array_column(array_column($resultado->novos, 'atributos'), 'nome'));
+        $this->assertSame([['linha' => 2, 'nome' => 'identifica FOTO'], ['linha' => 4, 'nome' => 'novo']], $resultado->existentes);
+    }
+
+    public function test_estados_das_etapas_e_status(): void
+    {
+        $resultado = $this->analisar([
+            ['Nome', 'Status', 'Requisitos', 'Design', 'Desenvolvimento', 'Validação', 'Publicação'],
+            ['Com etapas', '', 'Concluída', 'em revisão', 'Em andamento', '', 'pendente'],
+            ['Só status', 'Concluído', '', '', '', '', ''],
+            ['Pausado', 'Não finalizado', 'Concluída', '', '', '', ''],
+            ['Errado', 'Talvez', 'quase', '', '', '', ''],
+        ]);
+
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_revisao', 'desenvolvimento' => 'em_andamento', 'publicacao' => 'pendente'], $resultado->novos[0]['etapas']);
+        $this->assertSame(array_fill_keys(['requisitos', 'design', 'desenvolvimento', 'validacao', 'publicacao'], 'concluida'), $resultado->novos[1]['etapas']);
+        $this->assertTrue($resultado->novos[2]['nao_finalizado']);
+        $this->assertSame(5, $resultado->erros[0]['linha']);
+        $this->assertSame(['Status: “Talvez” não é um status válido', 'Requisitos: “quase” não é um estado válido (use Pendente, Em andamento, Em revisão ou Concluída)'], $resultado->erros[0]['mensagens']);
+    }
+
+    public function test_coluna_da_etapa_design_aceita_o_rotulo_novo_e_o_antigo(): void
+    {
+        foreach (['Prototipagem', 'Design'] as $titulo) {
+            $resultado = $this->analisar([['Nome', $titulo], ['Com protótipo', 'Concluída']]);
+            $this->assertSame('concluida', $resultado->novos[0]['etapas']['design'], $titulo);
+        }
+    }
+
+    public function test_campo_longo_demais_e_erro(): void
+    {
+        $resultado = $this->analisar([['Nome', 'Orientador'], ['X', str_repeat('a', 300)]]);
+        $this->assertSame(['Orientador: é muito longo (máximo de 255 caracteres)'], $resultado->erros[0]['mensagens']);
+    }
+
+    public function test_importar_grava_os_projetos_com_etapas_e_status(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($quadro, [
+            ['Nome', 'Devs', 'Requisitos', 'Design', 'Status'],
+            ['Importado 1', 'Ana, Bia', 'Concluída', 'Em revisão', ''],
+            ['Importado 2', '', '', '', 'Não finalizado'],
+        ]);
+
+        $this->assertSame(2, $importador->importar($quadro, $resultado->novos));
+
+        $primeiro = Projeto::where('nome', 'Importado 1')->sole();
+        $this->assertSame([$quadro->id, ['Ana', 'Bia'], 'em_andamento'], [$primeiro->quadro_id, $primeiro->devs_responsaveis, $primeiro->status]);
+        $this->assertSame(['concluida', 'em_revisao', 'pendente', 'pendente', 'pendente'], $primeiro->etapas->pluck('estado')->all());
+        $this->assertSame('nao_finalizado', Projeto::where('nome', 'Importado 2')->value('status'));
+    }
+
+    public function test_importar_confere_de_novo_os_repetidos(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $importador = new ImportadorProjetos;
+        $novos = $importador->analisar($quadro, [['Nome'], ['Duplo']])->novos;
+        $quadro->projetos()->create(['nome' => 'duplo']); // outra pessoa importou antes
+        $this->assertSame(0, $importador->importar($quadro, $novos));
+        $this->assertSame(1, Projeto::whereRaw('lower(nome) = ?', ['duplo'])->count());
+    }
+
+    // --- Leitura de arquivos ---
+
+    public function test_le_csv_do_excel_brasileiro_com_ponto_e_virgula_e_acentos_em_windows_1252(): void
+    {
+        $conteudo = mb_convert_encoding("Nome do projeto;Orientador\r\nGestão Acadêmica;João\r\n", 'Windows-1252', 'UTF-8');
+        $arquivo = $this->csv($conteudo); // a variável segura o arquivo temporário
+        $linhas = (new ImportadorProjetos)->lerArquivo($arquivo->getRealPath(), 'csv');
+        $this->assertSame([['Nome do projeto', 'Orientador'], ['Gestão Acadêmica', 'João']], $linhas);
+    }
+
+    public function test_le_csv_utf8_com_bom_e_virgula(): void
+    {
+        $arquivo = $this->csv("\u{FEFF}Nome,Devs\n\"App, com vírgula\",\"Ana, Bia\"\n");
+        $linhas = (new ImportadorProjetos)->lerArquivo($arquivo->getRealPath(), 'csv');
+        $this->assertSame([['Nome', 'Devs'], ['App, com vírgula', 'Ana, Bia']], $linhas);
+    }
+
+    public function test_le_xlsx(): void
+    {
+        $arquivo = tempnam(sys_get_temp_dir(), 'imp').'.xlsx';
+        $escritor = new Writer;
+        $escritor->openToFile($arquivo);
+        $escritor->addRow(Row::fromValues(['Nome do projeto', 'Orientador']));
+        $escritor->addRow(Row::fromValues(['Planilha Excel', 'Tacy']));
+        $escritor->close();
+
+        $this->assertSame([['Nome do projeto', 'Orientador'], ['Planilha Excel', 'Tacy']], (new ImportadorProjetos)->lerArquivo($arquivo, 'xlsx'));
+        unlink($arquivo);
+    }
+
+    // --- Tela ---
+
+    public function test_painel_de_importar_abre_pelo_quadro(): void
+    {
+        $html = $this->get('/?painel=importar')->assertOk()->getContent();
+        $this->assertSeletor($html, '[role=dialog] h2', 1, 'Importar projetos');
+        $this->assertSeletor($html, 'input[type=file]#arquivo[accept]', 1);
+        $this->assertSeletor($html, 'a[href="'.route('importacao.modelo', 'xlsx').'"]', 1);
+        $this->assertSeletor($html, 'a[href="'.route('importacao.modelo', 'csv').'"]', 1);
+
+        Livewire::test(QuadroProjetos::class)->call('importar')->assertSet('painel', 'importar')->assertSet('projeto', null);
+    }
+
+    public function test_enviar_arquivo_mostra_a_previa_e_confirmar_importa(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->set('arquivo', $this->csv("Nome;Orientador\nNovo A;Tacy\nNovo B;\nIdentifica foto;\n;Sem nome\n"))
+            ->assertHasNoErrors()
+            ->assertSet('etapa', 'previa')
+            ->assertSee('2 projetos novos')
+            ->assertSee('1 já existe no semestre')
+            ->assertSee('1 linha com erro')
+            ->assertSee('Linha 5')
+            ->assertDontSee('Colunas ignoradas');
+        $this->assertSame(12, $quadro->projetos()->count(), 'nada é gravado antes de confirmar');
+
+        $tela->call('importar')
+            ->assertSet('etapa', 'concluida')
+            ->assertSee('2 projetos importados para 2026.2')
+            ->assertDispatched('projetos-importados');
+        $this->assertSame(14, $quadro->projetos()->count());
+    }
+
+    public function test_arquivo_de_tipo_errado_e_recusado(): void
+    {
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', UploadedFile::fake()->create('foto.png', 10, 'image/png'))
+            ->assertHasErrors(['arquivo'])
+            ->assertSet('etapa', 'escolher');
+    }
+
+    public function test_planilha_sem_nenhum_projeto_novo_nao_oferece_importar(): void
+    {
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', $this->csv("Nome\nIdentifica foto\n"))
+            ->assertSet('etapa', 'previa')
+            ->assertSee('Nenhum projeto novo para importar')
+            ->assertDontSeeHtml('wire:click="importar"');
+    }
+
+    public function test_recomecar_volta_para_a_escolha_do_arquivo(): void
+    {
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', $this->csv("Nome\nX\n"))
+            ->call('recomecar')
+            ->assertSet('etapa', 'escolher')
+            ->assertSet('novos', []);
+    }
+}
