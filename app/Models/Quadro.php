@@ -43,12 +43,14 @@ class Quadro extends Model implements Stringable
         $query->orderByDesc('semestre');
     }
 
+    // O semestre da data da máquina (não o mais recente: um semestre futuro criado antes da hora
+    // só vira o vigente quando a data chegar).
     public static function vigente(): ?self
     {
-        return static::recentesPrimeiro()->first();
+        return static::where('semestre', static::semestrePara(Carbon::today()))->first();
     }
 
-    // createOrFirst resolve a corrida de dois acessos simultâneos com o banco vazio.
+    // createOrFirst resolve a corrida de dois acessos simultâneos quando o semestre ainda não existe.
     public static function vigenteOuCriar(): self
     {
         return static::vigente() ?? static::createOrFirst(['semestre' => static::semestrePara(Carbon::today())]);
@@ -61,7 +63,7 @@ class Quadro extends Model implements Stringable
 
     public static function proximoSemestreSugerido(): string
     {
-        return static::vigente()?->proximoSemestre() ?? static::semestrePara(Carbon::today());
+        return static::recentesPrimeiro()->first()?->proximoSemestre() ?? static::semestrePara(Carbon::today());
     }
 
     // Dois cliques simultâneos: o índice único recusa o segundo (null = já existe). A transação vira

@@ -49,7 +49,7 @@ class QuadroTest extends TestCase
         $this->assertSame(['2026.2', '2026.1'], Quadro::recentesPrimeiro()->pluck('semestre')->all());
     }
 
-    public function test_vigente_e_o_quadro_mais_recente(): void
+    public function test_vigente_e_o_quadro_do_semestre_da_data(): void
     {
         $this->assertSame('2026.2', Quadro::vigente()->semestre);
         $this->assertTrue(Quadro::vigente()->ehVigente());
@@ -85,7 +85,7 @@ class QuadroTest extends TestCase
         $this->assertSame('2027.1', (new Quadro(['semestre' => '2026.2']))->proximoSemestre());
     }
 
-    public function test_proximo_semestre_sugerido_segue_o_vigente(): void
+    public function test_proximo_semestre_sugerido_segue_o_mais_recente(): void
     {
         $this->assertSame('2027.1', Quadro::proximoSemestreSugerido());
     }

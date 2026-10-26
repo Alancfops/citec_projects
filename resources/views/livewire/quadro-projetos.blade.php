@@ -5,7 +5,7 @@
   $resumoFinalidade = match (count($finalidades)) { 0 => 'todas', 1 => $rotulosFinalidade[$finalidades[0]], default => count($finalidades).' selecionadas' };
   $colunaOrdenada = $this->colunaOrdenada();
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
-  $vigente = $quadros->first();
+  $vigente = \App\Models\Quadro::vigente();
   $total = array_sum($contagens);
   $menu = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-700 focus-visible:bg-primary-50 focus-visible:outline-none';
 @endphp

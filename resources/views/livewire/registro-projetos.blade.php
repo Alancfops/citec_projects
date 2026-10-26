@@ -1,7 +1,7 @@
 @php
   $filtros = $this->filtros();
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
-  $vigente = $quadros->first();
+  $vigente = \App\Models\Quadro::vigente();
   $total = array_sum($contagens);
   $registrados = $contagens['registrado'];
 @endphp

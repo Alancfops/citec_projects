@@ -21,6 +21,9 @@ abstract class TestCase extends BaseTestCase
 
     protected function setUp(): void
     {
+        // Data fixa (antes dos dados de exemplo serem gravados): o semestre vigente vem do calendário,
+        // e os dados de exemplo são de 2026.1 e 2026.2.
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::create(2026, 10, 15, 10));
         parent::setUp();
         $this->withoutVite(); // os testes não dependem do CSS compilado
     }
