@@ -66,7 +66,7 @@ class MenuLateralTest extends TestCase
         $conta = $this->assertSeletor($this->pagina('/'), '#menu-lateral #conta-menu', 1);
 
         $this->assertMatchesRegularExpression('/Usuários e permissões.*Sair/s', $conta->text());
-        $this->assertSame(2, $conta->filter('button[aria-disabled=true]')->count());
+        $this->assertSame(1, $conta->filter('button[aria-disabled=true]')->count(), 'só Usuários e permissões: o Sair já leva ao login');
         $this->assertMatchesRegularExpression('/Em breve/', $conta->text());
     }
 

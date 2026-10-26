@@ -88,6 +88,150 @@ html:has([data-trava-rolagem]) {
   overflow: hidden;
 }
 
+/* Tela de login (prévia): a estampa de Cesmaquinhos no lado azul e o Cesmaquinho que espia por cima
+   do cartão. As poses ficam empilhadas e só a .ativa aparece; o estado (Alpine) inclina, levanta ou
+   mostra o "zzz". Sem animação para quem pede menos movimento. */
+.estampa-login {
+  position: absolute;
+  inset: -4rem;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 1.1rem 0.6rem;
+  align-items: end;
+  opacity: 0.15;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+
+.estampa-login img {
+  width: 100%;
+  height: 4rem;
+  object-fit: contain;
+}
+
+.estampa-login img:nth-child(2n) {
+  translate: 0 1.6rem;
+}
+
+.cesmaquinho {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: calc(100% - 5.25rem);
+  width: 14rem;
+  height: 13.5rem;
+  translate: -50% 0;
+  transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.cesmaquinho img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 13.5rem;
+  translate: -50% 0;
+  scale: 0.92;
+  opacity: 0;
+  transition: opacity 0.18s, scale 0.3s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.cesmaquinho img.ativa,
+.cesmaquinho[data-estado='inicio'] img[data-pose='olhos-abertos'] {
+  opacity: 1;
+  scale: 1;
+}
+
+.cesmaquinho img[data-pose='sono'] {
+  height: 12.5rem;
+}
+
+.cesmaquinho[data-estado='usuario'] {
+  transform: translateY(-0.9rem) rotate(-5deg);
+}
+
+.cesmaquinho[data-estado='erro'] {
+  transform: translateY(-0.5rem);
+}
+
+.fala-cesmaquinho {
+  position: absolute;
+  z-index: 20;
+  left: calc(50% + 5.25rem);
+  bottom: calc(100% + 4.75rem);
+  width: max-content;
+  max-width: 11rem;
+  border-radius: 0.75rem;
+  background: #fff; /* balão sempre branco com texto escuro, também no tema escuro */
+  padding: 0.45rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0f172a;
+  box-shadow: 0 8px 20px rgba(15, 23, 43, 0.15);
+}
+
+/* Celular: pouco espaço à direita do Cesmaquinho, o balão fica mais estreito (quebra em 2 ou 3 linhas). */
+@media (width < 44rem) {
+  .fala-cesmaquinho {
+    left: calc(50% + 4.6rem);
+    max-width: 6.5rem;
+  }
+}
+
+.fala-cesmaquinho::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  bottom: -0.3rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  background: inherit;
+  rotate: 45deg;
+}
+
+.zzz-cesmaquinho {
+  position: absolute;
+  z-index: 20;
+  left: calc(50% + 3.25rem);
+  bottom: calc(100% + 3.5rem);
+  font-weight: 800;
+  color: var(--color-slate-600);
+}
+
+.zzz-cesmaquinho span {
+  display: inline-block;
+  animation: zzz 1.8s ease-in-out infinite;
+}
+
+.zzz-cesmaquinho span:nth-child(2) {
+  font-size: 0.95rem;
+  animation-delay: 0.3s;
+}
+
+.zzz-cesmaquinho span:nth-child(3) {
+  font-size: 1.2rem;
+  animation-delay: 0.6s;
+}
+
+@keyframes zzz {
+  0%, 100% { translate: 0 0; opacity: 0.35; }
+  50% { translate: 0 -0.4rem; opacity: 1; }
+}
+
+.treme {
+  animation: treme 0.4s;
+}
+
+@keyframes treme {
+  20%, 60% { translate: -0.4rem 0; }
+  40%, 80% { translate: 0.4rem 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cesmaquinho, .cesmaquinho img { transition: none; }
+  .zzz-cesmaquinho span, .treme { animation: none; }
+}
+
 /* Alpine: esconde o que tem x-cloak até o Alpine iniciar (evita a telinha piscar ao carregar). */
 [x-cloak] {
   display: none !important;
@@ -111,7 +255,7 @@ html:has([data-trava-rolagem]) {
     @apply inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
-  /* Ação destrutiva (excluir semestre): contorno vermelho; preenche de vermelho ao passar o mouse
+  /* Ação destrutiva (excluir semestre, excluir projeto): contorno vermelho; preenche de vermelho ao passar o mouse
      ou ao tocar/clicar (no celular não há hover, só o :active). */
   .botao-perigo {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-red-600 px-3 text-[0.8125rem] font-semibold text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600;
