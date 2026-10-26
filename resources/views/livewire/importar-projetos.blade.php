@@ -4,15 +4,10 @@
 <div class="flex flex-col gap-6">
   @if ($etapa === 'escolher')
     <section class="flex flex-col gap-4">
-      <div class="space-y-1.5 text-sm text-slate-700">
-        <p>Envie uma planilha do Excel (.xlsx) ou um CSV com um projeto por linha e os nomes das colunas no topo; só <strong>Projeto</strong> (ou Título) é obrigatória.</p>
-        <p class="text-slate-600">Colunas reconhecidas: Dev(s), Professor(a), Aluno solicitante, Curso, Orientador, Finalidade, Status e uma por etapa. Na planilha de TCC (Aluno, Tipo, Título, Orientador), o aluno entra como dev e os artigos ficam de fora. Título repetido vira um projeto só; projeto que já existe no semestre só ganha os alunos que faltam.</p>
-      </div>
-
       <label for="arquivo"
              class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center hover:border-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {{ $errors->has('arquivo') ? 'border-red-600 bg-red-50' : 'border-primary-200 bg-white' }}">
         <svg aria-hidden="true" class="size-8 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M12 18v-6m0 0-2.5 2.5M12 12l2.5 2.5"/></svg>
-        <span class="text-sm font-semibold text-primary">Escolher planilha</span>
+        <span class="text-sm font-semibold text-primary">Escolher arquivo</span>
         <span class="text-xs text-slate-500">.xlsx ou .csv, até 5 MB</span>
         <input type="file" id="arquivo" wire:model="arquivo" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                class="sr-only" @if ($errors->has('arquivo')) aria-invalid="true" aria-describedby="arquivo_ajuda" @endif>
@@ -22,11 +17,24 @@
         <p id="arquivo_ajuda" class="text-sm font-medium text-red-600">{{ $message }}</p>
       @enderror
 
-      <p class="text-sm text-slate-600">
-        Não tem a planilha pronta? Baixe o modelo:
-        <a href="{{ route('importacao.modelo', 'xlsx') }}" class="font-semibold text-primary underline">Excel</a> ou
-        <a href="{{ route('importacao.modelo', 'csv') }}" class="font-semibold text-primary underline">CSV</a>.
-      </p>
+      <details class="group border-y border-slate-200">
+        <summary class="flex cursor-pointer list-none items-center justify-between py-3.5 text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+          Sobre o arquivo
+          <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="12" height="12" class="transition-transform group-open:rotate-180">
+        </summary>
+        <div class="space-y-2 pb-4 text-[0.8125rem] leading-relaxed text-slate-600">
+          <p>Planilha do Excel (.xlsx) ou CSV com um projeto por linha e os nomes das colunas no topo; só <strong class="text-slate-800">Projeto</strong> (ou Título) é obrigatória.</p>
+          <p>Colunas reconhecidas: Dev(s), Professor(a), Aluno solicitante, Curso, Orientador, Finalidade, Status e uma por etapa. Na planilha de TCC (Aluno, Tipo, Título, Orientador), o aluno entra como dev e os artigos ficam de fora.</p>
+          <p>Título repetido vira um projeto só; projeto que já existe no semestre só ganha os alunos que faltam. Nada é gravado antes de você conferir a prévia.</p>
+          <p>
+            Não tem a planilha pronta? Baixe o modelo:
+            <a href="{{ route('importacao.modelo', 'xlsx') }}" class="font-semibold text-primary underline">Excel</a> ou
+            <a href="{{ route('importacao.modelo', 'csv') }}" class="font-semibold text-primary underline">CSV</a>.
+          </p>
+        </div>
+      </details>
+
+      <button type="button" wire:click="$parent.fecharPainel()" class="botao-secundario w-full cursor-pointer">Cancelar</button>
     </section>
 
   @elseif ($etapa === 'previa')

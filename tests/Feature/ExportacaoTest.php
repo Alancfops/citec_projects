@@ -214,16 +214,16 @@ class ExportacaoTest extends TestCase
         $html = $this->get('/?status=concluido')->getContent();
         $aviso = $this->assertSeletor($html, '[data-aviso-exportacao]', 1)->text();
         $this->assertMatchesRegularExpression('/Vai exportar\s+2 de 12 projetos\s+de 2026\.2, filtrados por Status: Concluído/', $aviso);
-        $inteiro = $this->assertSeletor($html, '[data-exportar-inteiro] a[href*="/exportar/csv"]', 1)->attr('href');
+        $inteiro = $this->assertSeletor($html, 'input[name=formato][value=csv]', 1)->attr('data-inteiro');
         $this->assertStringNotContainsString('status=', $inteiro);
-        $this->assertSeletor($html, 'summary', null, '/Exportar o semestre inteiro/');
+        $this->assertSeletor($html, 'label', null, '/Semestre inteiro/');
     }
 
     public function test_aviso_com_filtro_que_zera_a_lista(): void
     {
         $html = $this->get('/?q=zzzz-nada')->getContent();
         $this->assertMatchesRegularExpression('/0 de 12 projetos/', $this->assertSeletor($html, '[data-aviso-exportacao]', 1)->text());
-        $this->assertSeletor($html, '[data-exportar-inteiro]', 1);
+        $this->assertSeletor($html, 'input[name=escopo][value=inteiro]', 1);
 
         $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $this->quadroDoSemestre('2026.2'), 'formato' => 'csv', 'q' => 'zzzz-nada']))->streamedContent());
         $this->assertCount(2, $linhas, 'resumo + cabeçalho, nenhum projeto');
@@ -233,8 +233,6 @@ class ExportacaoTest extends TestCase
     {
         $html = $this->get(route('registro'))->getContent();
         $this->assertSeletor($html, '[data-aviso-exportacao]', 1, '/Vai exportar/');
-        $this->assertSeletor($html, 'a[href*="/registro/exportar/pdf"]', 1);
-        // No registro o botão fica na borda direita: o painel abre para a esquerda (não estoura no celular).
-        $this->assertSeletor($html, 'div.right-0 > [data-aviso-exportacao]', 1);
+        $this->assertStringContainsString('/registro/exportar/pdf', $this->assertSeletor($html, 'input[name=formato][value=pdf]', 1)->attr('data-filtrado'));
     }
 }

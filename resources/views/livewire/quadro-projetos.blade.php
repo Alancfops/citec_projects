@@ -10,13 +10,17 @@
 @endphp
 {{-- Etapas no computador: a página tem a altura da tela e o quadro ocupa o que sobra (as colunas rolam
      por dentro), sem rolagem da página. --}}
-<div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
+<div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
   @include('partials.menu-lateral')
+  @include('partials.janela-exportar', [
+    'rota' => 'quadros.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
+    'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
+  ])
 
   <div class="flex min-w-0 flex-1 flex-col md:min-h-0">
   <header class="border-b border-slate-200 bg-white">
-    <div class="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:h-[5.5rem] md:px-8 md:py-0">
-      <div class="flex items-center gap-2">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 md:h-[5.5rem] md:px-8 md:py-0">
+      <div class="flex min-w-0 items-center gap-2">
         {{-- No celular o menu lateral não aparece: este botão o abre. --}}
         <button type="button" x-on:click="menu = true" aria-controls="menu-lateral" aria-label="Abrir menu de semestres" class="botao-icone -ml-2 md:hidden">
           <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
@@ -24,26 +28,27 @@
         @include('partials.marca')
       </div>
 
-      <div class="grid w-full grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex sm:w-auto">
-        @include('partials.aviso-exportacao', [
-          'rota' => 'quadros.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
-          'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
-        ])
+      {{-- Computador: as ações à vista. Celular: no menu ⋯ (e "Novo projeto" ao lado do título). --}}
+      <div class="hidden items-center gap-2 md:flex">
+        <button type="button" aria-haspopup="dialog" aria-controls="janela-exportar" x-on:click="exportar = true" class="botao-secundario h-9 cursor-pointer px-3 py-0">
+          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12v1.5h10V12"/></svg>
+          Exportar
+        </button>
 
         <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'importar']) }}" wire:click.prevent="importar" class="botao-secundario h-9 px-3 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 12v1.5h10V12"/></svg>
           Importar
         </a>
 
-        <span class="mx-1.5 hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true"></span>
+        <span class="mx-1.5 h-6 w-px bg-slate-200" aria-hidden="true"></span>
         @include('partials.alternar-tema')
 
-        <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo']) }}" wire:click.prevent="novo"
-           class="botao-acao order-first col-span-3 h-9 py-0 sm:order-none">
+        <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo']) }}" wire:click.prevent="novo" class="botao-acao h-9 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
           Novo projeto
         </a>
       </div>
+      @include('partials.menu-acoes', ['importar' => route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'importar'])])
     </div>
   </header>
 
@@ -58,16 +63,21 @@
     <div class="flex flex-col px-4 md:px-8">
       @include('partials.aviso-semestre', ['rotaVigente' => 'raiz'])
 
-      <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-        <div>
-          <h1 class="text-[1.75rem] leading-tight font-extrabold tracking-tight text-slate-900">Semestre {{ $quadro }}</h1>
-          <p id="resumo-semestre" class="mt-2 flex items-center gap-2 text-[0.8125rem] text-slate-600">
+      <div class="flex items-start justify-between gap-x-5 gap-y-2 md:flex-wrap md:items-center">
+        <div class="min-w-0">
+          <h1 class="text-[1.3rem] leading-tight font-extrabold tracking-tight whitespace-nowrap text-slate-900 sm:text-[1.5rem] md:text-[1.75rem]">Semestre {{ $quadro }}</h1>
+          <p id="resumo-semestre" class="mt-2 flex items-center gap-2 text-[0.8125rem] whitespace-nowrap text-slate-600">
             <span>{{ $total }} {{ $total === 1 ? 'projeto' : 'projetos' }}</span><span aria-hidden="true">·</span>
             <span class="size-1.5 rounded-full bg-emerald-700" aria-hidden="true"></span>
             <span>{{ $contagens['concluido'] }} {{ $contagens['concluido'] === 1 ? 'concluído' : 'concluídos' }}</span>
           </p>
         </div>
-        <p id="periodo-semestre" class="hidden items-center gap-2 text-xs text-slate-600 sm:flex">
+        <a id="novo-projeto-movel" href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo']) }}" wire:click.prevent="novo"
+           class="botao-acao h-9 shrink-0 px-3 py-0 md:hidden">
+          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+          Novo <span class="max-sm:sr-only">projeto</span>
+        </a>
+        <p id="periodo-semestre" class="hidden items-center gap-2 text-xs text-slate-600 md:flex">
           <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
           {{ $quadro->periodo() }}
         </p>
@@ -95,7 +105,7 @@
           @if ($dir !== '')<input type="hidden" name="dir" value="{{ $dir }}">@endif
         </form>
 
-        <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex self-end rounded-md border border-slate-200 bg-white p-0.5 md:self-auto">
+        <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex self-start rounded-md border border-slate-200 bg-white p-0.5 md:self-auto">
           @foreach (['tabela' => 'Tabela', 'etapas' => 'Etapas'] as $chave => $rotulo)
             @php $ativa = $visao === $chave; @endphp
             <a href="{{ route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except(['visao', 'page'])->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"
@@ -112,11 +122,9 @@
         </div>
       </div>
 
-      {{-- Computador: status e finalidade numa linha. Celular: um botão "Filtros" abre uma telinha com
-           os dois, para a barra não ficar cheia. --}}
-      @php $filtrosAtivos = ($status !== '' ? 1 : 0) + count($finalidades); @endphp
-      <div class="mt-5 mb-6 flex items-center gap-2" x-data="{ filtrosAbertos: false }" x-on:keydown.escape.window="filtrosAbertos = false">
-        <div id="filtros-linha" class="hidden md:flex md:flex-wrap md:items-center md:gap-2">
+      {{-- Status (chips com contagem) e finalidade (menu de várias escolhas), à vista também no celular. --}}
+      <div class="mt-5 mb-6 flex items-center gap-2">
+        <div id="filtros-linha" class="flex flex-wrap items-center gap-2">
           <fieldset class="flex flex-wrap gap-2">
             <legend class="sr-only">Filtrar por status</legend>
             @foreach (['' => ['Todos', 'todos', $total]] + collect(\App\Models\Projeto::STATUS)->mapWithKeys(fn ($s) => [$s => [\App\Models\Projeto::rotuloDoStatus($s), $s, $contagens[$s]]])->all() as $valor => [$rotulo, $chave, $contagem])
@@ -152,61 +160,6 @@
           </details>
         </div>
 
-        <button type="button" id="abrir-filtros" x-on:click="filtrosAbertos = true" aria-haspopup="dialog"
-                class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-semibold md:hidden {{ $filtrosAtivos ? 'border-transparent bg-primary-100 text-primary-700' : 'border-slate-200 bg-white text-slate-700' }}">
-          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>
-          Filtros
-          @if ($filtrosAtivos)
-            <span class="quantidade rounded-full bg-primary px-1.5 text-xs font-bold text-white">{{ $filtrosAtivos }}</span>
-          @endif
-        </button>
-
-        {{-- Telinha de filtros (celular): sobe de baixo, aplica na hora e "Ver projetos" fecha. --}}
-        <div x-show="filtrosAbertos" x-cloak x-bind:data-trava-rolagem="filtrosAbertos" class="fixed inset-0 z-40 md:hidden">
-          <div class="absolute inset-0 bg-slate-950/40" x-on:click="filtrosAbertos = false" aria-hidden="true"></div>
-          <div id="filtros-movel" role="dialog" aria-modal="true" aria-labelledby="filtros-movel-titulo"
-               class="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(17,32,65,0.18)]">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <h2 id="filtros-movel-titulo" class="text-lg font-bold text-slate-900">Filtros</h2>
-              <button type="button" x-on:click="filtrosAbertos = false" aria-label="Fechar filtros" class="cursor-pointer rounded-lg p-2 text-slate-600 hover:bg-slate-100">
-                <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
-              </button>
-            </div>
-
-            <div class="flex-1 space-y-6 overflow-y-auto px-5 py-4">
-              <fieldset>
-                <legend class="mb-2 text-sm font-semibold text-slate-900">Status</legend>
-                <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  @foreach (['' => ['Todos', $total]] + collect(\App\Models\Projeto::STATUS)->mapWithKeys(fn ($s) => [$s => [\App\Models\Projeto::rotuloDoStatus($s), $contagens[$s]]])->all() as $valor => [$rotulo, $contagem])
-                    <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm text-slate-800 has-checked:bg-primary-50">
-                      <input type="radio" name="status_movel" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="size-4 accent-primary">
-                      <span class="flex-1">{{ $rotulo }}</span>
-                      <span class="text-xs font-semibold text-slate-500 tabular-nums">{{ $contagem }}</span>
-                    </label>
-                  @endforeach
-                </div>
-              </fieldset>
-
-              <fieldset>
-                <legend class="mb-2 text-sm font-semibold text-slate-900">Finalidade</legend>
-                <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  @foreach ($rotulosFinalidade as $chave => $rotulo)
-                    <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm text-slate-800 has-checked:bg-primary-50">
-                      <input type="checkbox" name="finalidade_movel[]" value="{{ $chave }}" wire:model.live="finalidades" @checked(in_array($chave, $finalidades, true)) class="size-4 accent-primary">
-                      {{ $rotulo }}
-                    </label>
-                  @endforeach
-                </div>
-                <p class="mt-1.5 text-xs text-slate-500">Nenhuma marcada mostra todas.</p>
-              </fieldset>
-            </div>
-
-            <div class="flex gap-2 border-t border-slate-100 px-5 py-4">
-              <button type="button" wire:click="limparFiltros" class="botao-secundario cursor-pointer" @disabled(! $filtrosAtivos)>Limpar</button>
-              <button type="button" x-on:click="filtrosAbertos = false" class="botao-acao flex-1 cursor-pointer">Ver projetos</button>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
 

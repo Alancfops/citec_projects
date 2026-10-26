@@ -57,20 +57,28 @@
 
   --shadow-cartao: 0 2px 3px rgb(15 23 43 / 0.025), 0 5px 15px rgb(15 23 43 / 0.025);
 
-  /* Pontos de troca do layout 10% maiores, junto com a base de 110% (abaixo): o sistema fica igual ao
-     zoom de 110% do navegador, que o usuário achou mais legível (23/10/2026). Media query em rem não
-     segue o font-size do html, por isso os valores já vêm multiplicados (padrão × 1,1). */
+  /* Pontos de troca do layout acompanhando a escala (abaixo). Media query em rem não segue o font-size
+     do html, por isso os valores já vêm multiplicados. Celular (sm, md): padrão × 1,1, como a base de
+     110%. Computador (lg em diante): × 0,99, como o zoom de 90% sobre os 110% que o usuário achou mais
+     confortável no computador (26/10/2026). */
   --breakpoint-sm: 44rem;
   --breakpoint-md: 52.8rem;
-  --breakpoint-lg: 70.4rem;
-  --breakpoint-xl: 88rem;
-  --breakpoint-2xl: 105.6rem;
+  --breakpoint-lg: 63.36rem;
+  --breakpoint-xl: 79.2rem;
+  --breakpoint-2xl: 95.04rem;
 }
 
-/* Base 10% maior que a do navegador (respeita quem já aumentou a fonte padrão). Tudo em rem cresce
-   junto: textos, espaçamentos, ícones. Medidas novas: rem, não px (px não acompanha). */
+/* Celular: base 10% maior que a do navegador (23/10/2026; respeita quem já aumentou a fonte padrão).
+   Computador (a partir do md): 90% disso, 99% (26/10/2026: o zoom de 90% ficou mais confortável no
+   monitor). Tudo em rem acompanha: textos, espaçamentos, ícones. Medidas novas: rem, não px. */
 html {
   font-size: 110%;
+}
+
+@media (width >= 52.8rem) {
+  html {
+    font-size: 99%;
+  }
 }
 
 /* Janela ou painel aberto (painel do projeto, busca geral, novo semestre, filtros do celular): a página

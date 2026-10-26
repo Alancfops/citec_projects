@@ -18,7 +18,7 @@
       <div class="bg-white px-6 pt-5 sm:px-7 {{ $painel === 'importar' ? '' : 'border-b border-slate-200 pb-4' }}">
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="sobretitulo tabular-nums">{{ $painel === 'importar' ? 'Importação' : "Semestre {$quadro}" }}</span>
+            <span class="sobretitulo tabular-nums">{{ $painel === 'importar' ? 'Arquivos' : "Semestre {$quadro}" }}</span>
             @if ($detalhe && $aberto->rotuloFinalidade())
               <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600">{{ $aberto->rotuloFinalidade() }}</span>
             @endif
@@ -46,7 +46,7 @@
         @elseif ($painel === 'novo')
           <p class="mt-1 text-[0.8125rem] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>
         @elseif ($painel === 'importar')
-          <p class="mt-1 text-[0.8125rem] text-slate-600">Os projetos da planilha entram no semestre {{ $quadro }}.</p>
+          <p class="mt-1 text-[0.8125rem] text-slate-600">Selecione a planilha com os projetos. Eles entram no semestre {{ $quadro }}.</p>
         @endif
       </div>
 

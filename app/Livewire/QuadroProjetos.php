@@ -77,12 +77,6 @@ class QuadroProjetos extends Component
         $this->page = 1;
     }
 
-    public function limparFiltros(): void
-    {
-        $this->status = '';
-        $this->limparFinalidades();
-    }
-
     public function limparFinalidades(): void
     {
         $this->finalidades = [];

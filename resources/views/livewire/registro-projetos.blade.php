@@ -8,27 +8,33 @@
 {{-- Área "Acompanhar publicação" (registro de software): mesma moldura do quadro de desenvolvimento
      (menu lateral, cabeçalho, busca, Tabela/Etapas), com os concluídos do semestre. Etapas no computador:
      a página tem a altura da tela e as colunas rolam por dentro. --}}
-<div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
+<div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
   @include('partials.menu-lateral', ['area' => 'registro'])
+  @php $filtrosExportacao = collect($filtros)->only(['q', 'etapa'])->all(); @endphp
+  @include('partials.janela-exportar', [
+    'rota' => 'quadros.registro.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
+    'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
+  ])
 
   <div class="flex min-w-0 flex-1 flex-col md:min-h-0">
   <header class="border-b border-slate-200 bg-white">
-    <div class="flex items-center justify-between gap-4 px-4 py-4 md:h-[5.5rem] md:px-8 md:py-0">
-      <div class="flex items-center gap-2">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 md:h-[5.5rem] md:px-8 md:py-0">
+      <div class="flex min-w-0 items-center gap-2">
         <button type="button" x-on:click="menu = true" aria-controls="menu-lateral" aria-label="Abrir menu de semestres" class="botao-icone -ml-2 md:hidden">
           <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
         </button>
         @include('partials.marca')
       </div>
-      <div class="flex items-center gap-2">
-        @php $filtrosExportacao = collect($filtros)->only(['q', 'etapa'])->all(); @endphp
-        @include('partials.aviso-exportacao', [
-          'rota' => 'quadros.registro.exportar', 'alinhar' => 'direita', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
-          'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
-        ])
-        <span class="mx-1.5 hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true"></span>
+      {{-- Computador: as ações à vista. Celular: no menu ⋯. --}}
+      <div class="hidden items-center gap-2 md:flex">
+        <button type="button" aria-haspopup="dialog" aria-controls="janela-exportar" x-on:click="exportar = true" class="botao-secundario h-9 cursor-pointer px-3 py-0">
+          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12v1.5h10V12"/></svg>
+          Exportar
+        </button>
+        <span class="mx-1.5 h-6 w-px bg-slate-200" aria-hidden="true"></span>
         @include('partials.alternar-tema')
       </div>
+      @include('partials.menu-acoes')
     </div>
   </header>
 
@@ -63,7 +69,7 @@
           @if ($visao === 'etapas')<input type="hidden" name="visao" value="etapas">@endif
         </form>
 
-        <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex self-end rounded-md border border-slate-200 bg-white p-0.5 md:self-auto">
+        <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex self-start rounded-md border border-slate-200 bg-white p-0.5 md:self-auto">
           @foreach (['tabela' => 'Tabela', 'etapas' => 'Etapas'] as $chave => $rotulo)
             @php $ativa = $visao === $chave; @endphp
             <a href="{{ route('quadros.registro', ['quadro' => $quadro, ...collect($filtros)->except('visao')->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"

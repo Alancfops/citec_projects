@@ -73,29 +73,11 @@ class FiltroFinalidadeTest extends TestCase
         $quadro = $this->quadroDoSemestre('2026.2');
         $html = $this->get('/?finalidade=uso_interno')->getContent();
         $this->assertStringContainsString('finalidade=uso_interno', $this->assertSeletor($html, '#projetos-linhas a', null)->first()->attr('href'));
-        $exportar = $this->assertSeletor($html, '[data-aviso-exportacao] ~ a[href*="/exportar/csv"]', 1)->attr('href');
+        $exportar = $this->assertSeletor($html, 'input[name=formato][value=csv]', 1)->attr('data-filtrado');
         $this->assertStringContainsString('finalidade=uso_interno', $exportar);
 
         $csv = $this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', 'finalidade' => 'uso_interno']))->streamedContent();
         $this->assertSame(5, count(preg_split('/\r?\n/', trim($csv))), 'resumo + cabeçalho + 3 projetos de uso interno');
     }
 
-    // --- Celular: os filtros ficam numa telinha aberta pelo botão "Filtros" ---
-
-    public function test_no_celular_um_botao_abre_a_telinha_com_status_e_finalidade(): void
-    {
-        $html = $this->get('/?status=concluido&finalidade=tcc')->getContent();
-        $botao = $this->assertSeletor($html, 'button#abrir-filtros', 1, '/Filtros/');
-        $this->assertStringContainsString('md:hidden', $botao->attr('class'));
-        $this->assertSeletor($html, '#abrir-filtros .quantidade', 1, '2'); // status + 1 finalidade
-
-        $telinha = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
-        $this->assertSame(5, $telinha->filter('input[type=radio][name=status_movel]')->count());
-        $this->assertSame('concluido', $telinha->filter('input[name=status_movel][checked]')->attr('value'));
-        $this->assertSame(6, $telinha->filter('input[type=checkbox][name="finalidade_movel[]"]')->count());
-        $this->assertSame(1, $telinha->filter('button')->reduce(fn ($b) => str_contains($b->text(), 'Ver projetos'))->count());
-
-        // Os filtros em linha continuam no computador (escondidos no celular).
-        $this->assertStringContainsString('hidden md:flex', $this->assertSeletor($html, '#filtros-linha', 1)->attr('class'));
-    }
 }
