@@ -5,8 +5,8 @@
   @if ($etapa === 'escolher')
     <section class="flex flex-col gap-4">
       <div class="space-y-1.5 text-sm text-slate-700">
-        <p>Envie uma planilha do Excel (.xlsx) ou um CSV com um projeto por linha. A primeira linha precisa ter os nomes das colunas; só <strong>Nome do projeto</strong> é obrigatória.</p>
-        <p class="text-slate-600">Colunas reconhecidas: Professor/Cliente, Aluno solicitante, Dev(s), Curso/setor, Finalidade, Orientador, Status e uma por etapa (Requisitos, Prototipagem, Desenvolvimento, Validação, Publicação). Projetos que já existem no semestre ficam de fora.</p>
+        <p>Envie uma planilha do Excel (.xlsx) ou um CSV com um projeto por linha e os nomes das colunas no topo; só <strong>Projeto</strong> (ou Título) é obrigatória.</p>
+        <p class="text-slate-600">Colunas reconhecidas: Dev(s), Professor(a), Aluno solicitante, Curso, Orientador, Finalidade, Status e uma por etapa. Na planilha de TCC (Aluno, Tipo, Título, Orientador), o aluno entra como dev e os artigos ficam de fora. Título repetido vira um projeto só; projeto que já existe no semestre só ganha os alunos que faltam.</p>
       </div>
 
       <label for="arquivo"
@@ -41,12 +41,13 @@
       @endforeach
 
       @if ($errosGerais === [])
-        <ul class="grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-3">
+        <ul class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($novos) }}</span><span class="text-sm text-slate-600">{{ count($novos) === 1 ? 'projeto novo' : 'projetos novos' }}</span></li>
+          <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($atualizados) }}</span><span class="text-sm text-slate-600">{{ count($atualizados) === 1 ? 'ganha alunos' : 'ganham alunos' }}</span></li>
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-slate-700 tabular-nums">{{ count($existentes) }}</span><span class="text-sm text-slate-600">{{ count($existentes) === 1 ? 'já existe no semestre' : 'já existem no semestre' }}</span></li>
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold tabular-nums {{ $erros ? 'text-red-600' : 'text-slate-700' }}">{{ count($erros) }}</span><span class="text-sm text-slate-600">{{ count($erros) === 1 ? 'linha com erro' : 'linhas com erro' }}</span></li>
         </ul>
-        <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
+        <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ count($atualizados) === 1 ? '1 ganha alunos' : count($atualizados).' ganham alunos' }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
 
         @if ($colunasIgnoradas)
           <p class="text-sm text-slate-600">Colunas ignoradas (não existem no sistema): {{ implode(', ', $colunasIgnoradas) }}.</p>
@@ -59,7 +60,21 @@
               @foreach ($novos as $novo)
                 <li class="flex justify-between gap-3 px-4 py-2" wire:key="novo-{{ $novo['linha'] }}">
                   <span class="min-w-0 truncate text-slate-900">{{ $novo['atributos']['nome'] }}</span>
-                  <span class="shrink-0 text-xs text-slate-500">linha {{ $novo['linha'] }}</span>
+                  <span class="shrink-0 text-xs text-slate-500">{{ count($novo['linhas']) === 1 ? 'linha' : 'linhas' }} {{ implode(', ', $novo['linhas']) }}</span>
+                </li>
+              @endforeach
+            </ul>
+          </details>
+        @endif
+
+        @if ($atualizados)
+          <details class="rounded-lg border border-slate-200 bg-white" open>
+            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900">Vão ganhar alunos ({{ count($atualizados) }})</summary>
+            <ul class="max-h-64 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 text-sm">
+              @foreach ($atualizados as $atualizado)
+                <li class="flex justify-between gap-3 px-4 py-2" wire:key="atualizado-{{ $atualizado['id'] }}">
+                  <span class="min-w-0 text-slate-900"><span class="block truncate">{{ $atualizado['nome'] }}</span><span class="font-semibold text-primary-700">+ {{ implode(', ', $atualizado['devs']) }}</span></span>
+                  <span class="shrink-0 text-xs text-slate-500">{{ count($atualizado['linhas']) === 1 ? 'linha' : 'linhas' }} {{ implode(', ', $atualizado['linhas']) }}</span>
                 </li>
               @endforeach
             </ul>
@@ -96,12 +111,18 @@
       @endif
 
       <div class="flex flex-col gap-2 sm:flex-row">
-        @if ($novos)
+        @if ($novos || $atualizados)
           <button type="button" wire:click="importar" wire:loading.attr="disabled" class="botao-acao flex-1 cursor-pointer py-2.5">
-            Importar {{ $plural(count($novos), 'projeto', 'projetos') }}
+            @if ($novos && $atualizados)
+              Importar {{ $plural(count($novos), 'projeto', 'projetos') }} e atualizar {{ count($atualizados) }}
+            @elseif ($novos)
+              Importar {{ $plural(count($novos), 'projeto', 'projetos') }}
+            @else
+              Atualizar {{ $plural(count($atualizados), 'projeto', 'projetos') }}
+            @endif
           </button>
         @else
-          <p class="flex-1 self-center text-sm font-medium text-slate-700">Nenhum projeto novo para importar.</p>
+          <p class="flex-1 self-center text-sm font-medium text-slate-700">Nenhum projeto novo nem aluno novo para importar.</p>
         @endif
         <button type="button" wire:click="recomecar" class="botao-secundario cursor-pointer">Escolher outro arquivo</button>
       </div>
@@ -110,7 +131,7 @@
   @else
     <section class="flex flex-col items-start gap-4" role="status">
       <p class="rounded-md bg-primary-100 px-4 py-3 text-sm font-semibold text-primary-700">
-        {{ $plural($importados, 'projeto importado', 'projetos importados') }} para {{ $quadro }}.
+        {{ $plural($importados, 'projeto importado', 'projetos importados') }} para {{ $quadro }}{{ $alterados ? '; '.$plural($alterados, 'projeto atualizado', 'projetos atualizados').' com alunos novos' : '' }}.
       </p>
       <div class="flex flex-wrap gap-2">
         <button type="button" wire:click="$parent.fecharPainel()" class="botao-acao cursor-pointer">Ver no quadro</button>

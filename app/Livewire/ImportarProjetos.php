@@ -10,7 +10,7 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-// Importar planilha no painel do quadro: escolher o arquivo → prévia (novos, já existentes, erros) →
+// Importar planilha no painel do quadro: escolher o arquivo → prévia (novos, que ganham alunos, já existentes, erros) →
 // confirmar. Nada é gravado antes da confirmação.
 class ImportarProjetos extends Component
 {
@@ -33,6 +33,9 @@ class ImportarProjetos extends Component
     public array $novos = [];
 
     #[Locked]
+    public array $atualizados = [];
+
+    #[Locked]
     public array $existentes = [];
 
     #[Locked]
@@ -47,6 +50,10 @@ class ImportarProjetos extends Component
     #[Locked]
     public int $importados = 0;
 
+    // Projetos existentes que ganharam alunos na confirmação.
+    #[Locked]
+    public int $alterados = 0;
+
     public function updatedArquivo(ImportadorProjetos $importador): void
     {
         $this->validate(
@@ -59,6 +66,7 @@ class ImportarProjetos extends Component
 
         $this->nomeArquivo = $this->arquivo->getClientOriginalName();
         $this->novos = $resultado->novos;
+        $this->atualizados = $resultado->atualizados;
         $this->existentes = $resultado->existentes;
         $this->erros = $resultado->erros;
         $this->errosGerais = $resultado->errosGerais;
@@ -70,18 +78,18 @@ class ImportarProjetos extends Component
 
     public function importar(ImportadorProjetos $importador): void
     {
-        if ($this->etapa !== 'previa' || $this->novos === []) {
+        if ($this->etapa !== 'previa' || ($this->novos === [] && $this->atualizados === [])) {
             return;
         }
 
-        $this->importados = $importador->importar($this->quadro, $this->novos);
+        ['importados' => $this->importados, 'atualizados' => $this->alterados] = $importador->importar($this->quadro, $this->novos, $this->atualizados);
         $this->etapa = 'concluida';
         $this->dispatch('projetos-importados');
     }
 
     public function recomecar(): void
     {
-        $this->reset('arquivo', 'nomeArquivo', 'novos', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'importados');
+        $this->reset('arquivo', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'importados', 'alterados');
         $this->etapa = 'escolher';
         $this->resetValidation();
     }

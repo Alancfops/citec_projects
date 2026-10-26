@@ -79,7 +79,7 @@ class ImportadorProjetos
 
         // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
         $temTipo = in_array('tipo', $colunas, true);
-        $vistos = $this->nomesExistentes($quadro);
+        $grupos = [];
         foreach (array_slice($linhas, $inicio + 1, null, true) as $indice => $linha) {
             $numero = $indice + 1; // número da linha na planilha
             $valores = [];
@@ -112,26 +112,89 @@ class ImportadorProjetos
                 continue;
             }
 
+            // Título repetido (projeto em dupla/trio, um aluno por linha) vira um projeto só.
             $chave = ColunasProjeto::normalizar($item['atributos']['nome']);
-            if (isset($vistos[$chave])) {
-                $resultado->existentes[] = ['linha' => $numero, 'nome' => $item['atributos']['nome']];
+            $grupos[$chave] = isset($grupos[$chave]) ? $this->juntar($grupos[$chave], $numero, $item) : ['linhas' => [$numero], ...$item];
+        }
+
+        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis'])
+            ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
+        foreach ($grupos as $chave => $grupo) {
+            $existente = $existentes[$chave] ?? null;
+            if ($existente === null) {
+                $resultado->novos[] = ['linha' => $grupo['linhas'][0], ...$grupo];
 
                 continue;
             }
-            $vistos[$chave] = true;
-            $resultado->novos[] = ['linha' => $numero, ...$item];
+            // Projeto que já existe: só ganha os alunos que faltam em Dev(s); nada mais muda.
+            $faltam = $this->devsQueFaltam($existente->devs_responsaveis, $this->listaDevs($grupo['atributos']['devs_texto']));
+            if ($faltam === []) {
+                $resultado->existentes[] = ['linha' => $grupo['linhas'][0], 'nome' => $grupo['atributos']['nome']];
+            } else {
+                $resultado->atualizados[] = ['linhas' => $grupo['linhas'], 'id' => $existente->id, 'nome' => $existente->nome, 'devs' => $faltam];
+            }
         }
 
         return $resultado;
     }
 
-    // Grava os projetos novos (de uma prévia). Confere de novo os repetidos: alguém pode ter
-    // cadastrado o mesmo projeto entre a prévia e a confirmação. Devolve quantos entraram.
-    public function importar(Quadro $quadro, array $novos): int
+    // Cada campo fica com o primeiro valor preenchido; Dev(s) junta todos, sem repetir.
+    private function juntar(array $grupo, int $numero, array $item): array
     {
-        return DB::transaction(function () use ($quadro, $novos) {
+        $grupo['linhas'][] = $numero;
+        foreach ($item['atributos'] as $campo => $valor) {
+            if (blank($grupo['atributos'][$campo] ?? null) && filled($valor)) {
+                $grupo['atributos'][$campo] = $valor;
+            }
+        }
+        $devs = $this->listaDevs($grupo['atributos']['devs_texto']);
+        $devs = [...$devs, ...$this->devsQueFaltam($devs, $this->listaDevs($item['atributos']['devs_texto']))];
+        $grupo['atributos']['devs_texto'] = $devs === [] ? null : implode(', ', $devs);
+        $grupo['etapas'] = $grupo['etapas'] ?: $item['etapas'];
+        $grupo['nao_finalizado'] = $grupo['nao_finalizado'] || $item['nao_finalizado'];
+
+        return $grupo;
+    }
+
+    private function listaDevs(?string $texto): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== ''));
+    }
+
+    // Os nomes de $novos que ainda não estão em $atuais (sem diferença de acento/maiúsculas), sem repetir.
+    private function devsQueFaltam(array $atuais, array $novos): array
+    {
+        $vistos = array_flip(array_map([ColunasProjeto::class, 'normalizar'], $atuais));
+        $faltam = [];
+        foreach ($novos as $nome) {
+            $chave = ColunasProjeto::normalizar($nome);
+            if (! isset($vistos[$chave])) {
+                $vistos[$chave] = true;
+                $faltam[] = $nome;
+            }
+        }
+
+        return $faltam;
+    }
+
+    // Grava os projetos novos e acrescenta os alunos novos aos existentes (de uma prévia). Confere de
+    // novo: alguém pode ter cadastrado o projeto ou o aluno entre a prévia e a confirmação.
+    public function importar(Quadro $quadro, array $novos, array $atualizados = []): array
+    {
+        return DB::transaction(function () use ($quadro, $novos, $atualizados) {
             $existentes = $this->nomesExistentes($quadro);
             $importados = 0;
+            $alterados = 0;
+
+            foreach ($atualizados as $atualizado) {
+                $projeto = $quadro->projetos()->whereKey($atualizado['id'])->lockForUpdate()->first();
+                $faltam = $projeto ? $this->devsQueFaltam($projeto->devs_responsaveis, $atualizado['devs']) : [];
+                if ($faltam !== []) {
+                    $projeto->devs_responsaveis = [...$projeto->devs_responsaveis, ...$faltam];
+                    $projeto->saveQuietly();
+                    $alterados++;
+                }
+            }
 
             foreach ($novos as $novo) {
                 $chave = ColunasProjeto::normalizar($novo['atributos']['nome']);
@@ -151,7 +214,7 @@ class ImportadorProjetos
                 $importados++;
             }
 
-            return $importados;
+            return ['importados' => $importados, 'atualizados' => $alterados];
         });
     }
 

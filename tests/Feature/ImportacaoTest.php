@@ -107,11 +107,79 @@ class ImportacaoTest extends TestCase
         $this->assertSame([['linha' => 3, 'mensagens' => ['Projeto: não pode ficar em branco']]], $resultado->erros);
     }
 
-    public function test_projeto_que_ja_existe_no_semestre_ou_repetido_na_planilha_e_ignorado(): void
+    public function test_projeto_que_ja_existe_no_semestre_fica_de_fora_e_repetido_na_planilha_vira_um(): void
     {
         $resultado = $this->analisar([['Nome'], ['identifica FOTO'], ['Novo'], ['novo']]);
         $this->assertSame(['Novo'], array_column(array_column($resultado->novos, 'atributos'), 'nome'));
-        $this->assertSame([['linha' => 2, 'nome' => 'identifica FOTO'], ['linha' => 4, 'nome' => 'novo']], $resultado->existentes);
+        $this->assertSame([3, 4], $resultado->novos[0]['linhas']);
+        $this->assertSame([['linha' => 2, 'nome' => 'identifica FOTO']], $resultado->existentes);
+    }
+
+    // --- Títulos repetidos e alunos novos em projetos existentes ---
+
+    private const INCLUSAO = 'Inclusão digital e o apoio à tomada de decisão p/ microempreendedores de Maceió (Plat. Web + I.A.)';
+
+    public function test_titulo_repetido_vira_um_projeto_com_os_devs_juntos(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC,
+            ['Ana', 'Projeto', 'App X', 'Carlos'], ['Bia', 'Projeto', 'app x ', ''], ['ana', 'Projeto', 'App X', 'Mozart']]);
+
+        $this->assertCount(1, $resultado->novos);
+        $novo = $resultado->novos[0];
+        $this->assertSame(['App X', 'Ana, Bia', 'Carlos'], [$novo['atributos']['nome'], $novo['atributos']['devs_texto'], $novo['atributos']['orientador']]);
+        $this->assertSame([2, 3, 4], $novo['linhas']);
+    }
+
+    public function test_linha_com_erro_no_grupo_fica_sozinha_nos_erros(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC, ['Ana', 'Projeto', 'App X', ''], ['Bia', 'Xyz', 'App X', '']]);
+
+        $this->assertSame('Ana', $resultado->novos[0]['atributos']['devs_texto']);
+        $this->assertSame(3, $resultado->erros[0]['linha']);
+    }
+
+    public function test_artigo_com_mesmo_titulo_nao_entra_no_grupo(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC, ['Caio', 'Artigo', 'App X', ''], ['Ana', 'Projeto', 'App X', '']]);
+        $this->assertSame('Ana', $resultado->novos[0]['atributos']['devs_texto']);
+        $this->assertSame([3], $resultado->novos[0]['linhas']);
+    }
+
+    public function test_projeto_existente_ganha_so_os_alunos_que_faltam(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $antes = $this->projetoChamado(self::INCLUSAO);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($quadro, [self::CABECALHO_TCC,
+            ['joão lima ', 'Projeto', self::INCLUSAO, 'Outro orientador'], ['Thiago', 'Projeto', self::INCLUSAO, '']]);
+
+        $this->assertSame([], $resultado->novos);
+        $this->assertSame([], $resultado->existentes);
+        $this->assertSame([['linhas' => [2, 3], 'id' => $antes->id, 'nome' => self::INCLUSAO, 'devs' => ['Thiago']]], $resultado->atualizados);
+
+        $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($quadro, $resultado->novos, $resultado->atualizados));
+        $depois = $antes->fresh();
+        $this->assertSame(['João Lima', 'Rafa Torres', 'Thiago'], $depois->devs_responsaveis);
+        $this->assertSame([$antes->orientador, $antes->status, $antes->professor_cliente], [$depois->orientador, $depois->status, $depois->professor_cliente]);
+    }
+
+    public function test_projeto_existente_sem_aluno_novo_continua_ja_existente(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC, ['Rafa Torres', 'Projeto', self::INCLUSAO, '']]);
+        $this->assertSame([], $resultado->atualizados);
+        $this->assertSame([['linha' => 2, 'nome' => self::INCLUSAO]], $resultado->existentes);
+    }
+
+    public function test_importar_nao_duplica_aluno_acrescentado_entre_previa_e_confirmacao(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($quadro, [self::CABECALHO_TCC, ['Thiago', 'Projeto', self::INCLUSAO, '']]);
+        $projeto = $this->projetoChamado(self::INCLUSAO);
+        $projeto->update(['devs_texto' => 'João Lima, Rafa Torres, thiago']); // alguém acrescentou antes
+
+        $importador->importar($quadro, [], $resultado->atualizados);
+        $this->assertSame(['João Lima', 'Rafa Torres', 'thiago'], $projeto->fresh()->devs_responsaveis);
     }
 
     public function test_estados_das_etapas_e_status(): void
@@ -155,7 +223,7 @@ class ImportacaoTest extends TestCase
             ['Importado 2', '', '', '', 'Não finalizado'],
         ]);
 
-        $this->assertSame(2, $importador->importar($quadro, $resultado->novos));
+        $this->assertSame(['importados' => 2, 'atualizados' => 0], $importador->importar($quadro, $resultado->novos));
 
         $primeiro = Projeto::where('nome', 'Importado 1')->sole();
         $this->assertSame([$quadro->id, ['Ana', 'Bia'], 'em_andamento'], [$primeiro->quadro_id, $primeiro->devs_responsaveis, $primeiro->status]);
@@ -169,7 +237,7 @@ class ImportacaoTest extends TestCase
         $importador = new ImportadorProjetos;
         $novos = $importador->analisar($quadro, [['Nome'], ['Duplo']])->novos;
         $quadro->projetos()->create(['nome' => 'duplo']); // outra pessoa importou antes
-        $this->assertSame(0, $importador->importar($quadro, $novos));
+        $this->assertSame(['importados' => 0, 'atualizados' => 0], $importador->importar($quadro, $novos));
         $this->assertSame(1, Projeto::whereRaw('lower(nome) = ?', ['duplo'])->count());
     }
 
@@ -296,6 +364,20 @@ class ImportacaoTest extends TestCase
         $this->assertSame(14, $quadro->projetos()->count());
     }
 
+    public function test_previa_mostra_quem_vai_ganhar_alunos_e_confirmar_atualiza(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->set('arquivo', $this->csv("ALUNO;TIPO;TÍTULO;ORIENTADOR\nThiago;Projeto;".self::INCLUSAO.";\nNova Dev;Projeto;App Novo;\n"))
+            ->assertSee('Vão ganhar alunos (1)')
+            ->assertSee('+ Thiago')
+            ->assertSee('Importar 1 projeto e atualizar 1')
+            ->call('importar')
+            ->assertSee('1 projeto importado')
+            ->assertSee('1 projeto atualizado');
+        $this->assertContains('Thiago', $this->projetoChamado(self::INCLUSAO)->devs_responsaveis);
+    }
+
     public function test_arquivo_de_tipo_errado_e_recusado(): void
     {
         Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
@@ -309,7 +391,7 @@ class ImportacaoTest extends TestCase
         Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
             ->set('arquivo', $this->csv("Nome\nIdentifica foto\n"))
             ->assertSet('etapa', 'previa')
-            ->assertSee('Nenhum projeto novo para importar')
+            ->assertSee('Nenhum projeto novo nem aluno novo para importar')
             ->assertDontSeeHtml('wire:click="importar"');
     }
 
