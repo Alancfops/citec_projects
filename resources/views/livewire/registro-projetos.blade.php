@@ -20,7 +20,15 @@
         </button>
         @include('partials.marca')
       </div>
-      @include('partials.alternar-tema')
+      <div class="flex items-center gap-2">
+        @php $filtrosExportacao = collect($filtros)->only(['q', 'etapa'])->all(); @endphp
+        @include('partials.aviso-exportacao', [
+          'rota' => 'quadros.registro.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
+          'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
+        ])
+        <span class="mx-1.5 hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true"></span>
+        @include('partials.alternar-tema')
+      </div>
     </div>
   </header>
 

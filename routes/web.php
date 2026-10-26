@@ -29,5 +29,7 @@ Route::get('/anexos/{anexo}', [AnexoController::class, 'show'])->name('anexos.sh
 
 Route::get('/quadros/{quadro}/exportar/{formato}', [ExportacaoController::class, 'projetos'])
     ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->name('quadros.exportar');
+Route::get('/quadros/{quadro}/registro/exportar/{formato}', [ExportacaoController::class, 'registro'])
+    ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->name('quadros.registro.exportar');
 Route::get('/importacao/modelo.{formato}', [ExportacaoController::class, 'modelo'])
     ->whereIn('formato', ['csv', 'xlsx'])->name('importacao.modelo');

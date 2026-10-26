@@ -22,7 +22,7 @@ class ExportacaoController extends Controller
             ->get();
         $nome = "projetos-{$quadro}";
 
-        $descricao = $this->descreverFiltros($filtros);
+        $descricao = ColunasProjeto::descreverFiltros($filtros);
         $total = $quadro->projetos()->count();
 
         if ($formato === 'pdf') {
@@ -35,6 +35,31 @@ class ExportacaoController extends Controller
 
         return $formato === 'xlsx'
             ? $exportador->xlsx($linhas, "{$nome}.xlsx", "Projetos {$quadro}", $resumo)
+            : $exportador->csv($linhas, "{$nome}.csv", $resumo);
+    }
+
+    // Os concluídos do semestre no registro de software, com a busca e a etapa da tela.
+    public function registro(Request $request, Quadro $quadro, string $formato, ExportadorProjetos $exportador): Response
+    {
+        $filtros = array_map(fn ($valor) => is_string($valor) ? $valor : null, $request->only(['q', 'etapa']));
+        $projetos = $quadro->projetos()->getQuery()->emRegistro()
+            ->buscar($filtros['q'] ?? null)->naEtapaDoRegistro($filtros['etapa'] ?? '')
+            ->ordenarPor('nome', 'asc')->with('quadro')->get();
+        $descricao = ColunasProjeto::descreverFiltros($filtros);
+        $total = $quadro->projetos()->getQuery()->emRegistro()->count();
+        $nome = "registro-{$quadro}";
+
+        if ($formato === 'pdf') {
+            return $exportador->pdf($projetos, $quadro, "Registro de software · {$quadro}", $this->resumo($projetos->count(), $total, $descricao, ' · '),
+                true, "{$nome}.pdf");
+        }
+
+        $linhas = [ColunasProjeto::cabecalho(ultima: 'Etapa do registro'),
+            ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto, registro: true))];
+        $resumo = "Registro de software {$quadro}. ".$this->resumo($projetos->count(), $total, $descricao, '. ').($descricao === '' ? '.' : '');
+
+        return $formato === 'xlsx'
+            ? $exportador->xlsx($linhas, "{$nome}.xlsx", "Registro {$quadro}", $resumo)
             : $exportador->csv($linhas, "{$nome}.csv", $resumo);
     }
 
@@ -57,22 +82,5 @@ class ExportacaoController extends Controller
         $contagem = $total === 1 ? '1 projeto' : "{$total} projetos";
 
         return $filtros === '' ? $contagem : "{$exportados} de {$contagem}{$separador}{$filtros}";
-    }
-
-    private function descreverFiltros(array $filtros): string
-    {
-        $partes = [];
-        if (filled($filtros['q'] ?? null)) {
-            $partes[] = "Busca: “{$filtros['q']}”";
-        }
-        if (in_array($filtros['status'] ?? null, Projeto::STATUS, true)) {
-            $partes[] = 'Status: '.Projeto::rotuloDoStatus($filtros['status']);
-        }
-        $finalidades = array_intersect(explode(',', (string) ($filtros['finalidade'] ?? '')), [...Projeto::FINALIDADES, Projeto::FILTRO_SEM_FINALIDADE]);
-        if ($finalidades !== []) {
-            $partes[] = 'Finalidade: '.implode(', ', array_map(fn ($chave) => Projeto::ROTULOS_FINALIDADE[$chave] ?? 'Não informada', $finalidades));
-        }
-
-        return implode('. ', $partes);
     }
 }

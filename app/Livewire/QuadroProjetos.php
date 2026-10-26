@@ -260,6 +260,8 @@ class QuadroProjetos extends Component
             'projetos' => $projetos,
             'colunas' => $colunas,
             'contagens' => $this->quadro->contagensPorStatus(),
+            // Quantos o Exportar vai baixar (os filtros da tela, sem a paginação).
+            'exportaveis' => (clone $consulta)->reorder()->count(),
             'quadros' => Quadro::recentesPrimeiro()->withCount('projetos')->get(),
             'aberto' => $aberto,
         ])->title("Projetos {$this->quadro}");

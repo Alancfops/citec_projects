@@ -7,7 +7,6 @@
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
   $vigente = \App\Models\Quadro::vigente();
   $total = array_sum($contagens);
-  $menu = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-primary-50 hover:text-primary-700 focus-visible:bg-primary-50 focus-visible:outline-none';
 @endphp
 {{-- Etapas no computador: a página tem a altura da tela e o quadro ocupa o que sobra (as colunas rolam
      por dentro), sem rolagem da página. --}}
@@ -26,19 +25,10 @@
       </div>
 
       <div class="grid w-full grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex sm:w-auto">
-        {{-- Importar / Exportar: menus nativos (<details>), funcionam sem JS. --}}
-        <details class="group relative" x-data x-on:click.outside="$el.removeAttribute('open')">
-          <summary class="botao-secundario h-9 w-full cursor-pointer list-none px-3 py-0 [&::-webkit-details-marker]:hidden">
-            <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12v1.5h10V12"/></svg>
-            Exportar
-          </summary>
-          <div class="absolute left-0 z-30 mt-2 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_8px_24px_rgba(15,23,43,0.12)] sm:right-0 sm:left-auto">
-            <p class="px-3 pt-1.5 pb-1 text-xs text-slate-500">Projetos de {{ $quadro }}{{ $q !== '' || $status !== '' || $finalidade !== '' ? ', com os filtros atuais' : '' }}</p>
-            <a href="{{ route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'xlsx', ...$filtrosExportacao]) }}" class="{{ $menu }}">Planilha do Excel (.xlsx)</a>
-            <a href="{{ route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', ...$filtrosExportacao]) }}" class="{{ $menu }}">CSV (.csv)</a>
-            <a href="{{ route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'pdf', ...$filtrosExportacao]) }}" class="{{ $menu }}">PDF para imprimir (.pdf)</a>
-          </div>
-        </details>
+        @include('partials.aviso-exportacao', [
+          'rota' => 'quadros.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
+          'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
+        ])
 
         <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'importar']) }}" wire:click.prevent="importar" class="botao-secundario h-9 px-3 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 12v1.5h10V12"/></svg>

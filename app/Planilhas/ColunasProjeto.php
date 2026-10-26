@@ -97,6 +97,28 @@ class ColunasProjeto
         return preg_replace('/\s+/', ' ', mb_strtolower(str_replace(['-', '_'], ' ', $semAcento)));
     }
 
+    // "Busca: “ia”. Status: Concluído" — os filtros da tela, para o aviso antes de exportar, o PDF e
+    // a linha de resumo da planilha (o mesmo texto nos três). Vazio = sem filtro.
+    public static function descreverFiltros(array $filtros): string
+    {
+        $partes = [];
+        if (filled($filtros['q'] ?? null)) {
+            $partes[] = "Busca: “{$filtros['q']}”";
+        }
+        if (in_array($filtros['status'] ?? null, Projeto::STATUS, true)) {
+            $partes[] = 'Status: '.Projeto::rotuloDoStatus($filtros['status']);
+        }
+        $finalidades = array_intersect(explode(',', (string) ($filtros['finalidade'] ?? '')), [...Projeto::FINALIDADES, Projeto::FILTRO_SEM_FINALIDADE]);
+        if ($finalidades !== []) {
+            $partes[] = 'Finalidade: '.implode(', ', array_map(fn ($chave) => Projeto::ROTULOS_FINALIDADE[$chave] ?? 'Não informada', $finalidades));
+        }
+        if (isset(Projeto::ROTULOS_ETAPA_REGISTRO[$filtros['etapa'] ?? ''])) {
+            $partes[] = 'Etapa: '.Projeto::ROTULOS_ETAPA_REGISTRO[$filtros['etapa']];
+        }
+
+        return implode('. ', $partes);
+    }
+
     // Evita que o Excel trate o texto como fórmula (=, +, -, @ no início).
     public static function semFormula(?string $valor): ?string
     {

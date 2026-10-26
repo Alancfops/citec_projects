@@ -73,7 +73,7 @@ class FiltroFinalidadeTest extends TestCase
         $quadro = $this->quadroDoSemestre('2026.2');
         $html = $this->get('/?finalidade=uso_interno')->getContent();
         $this->assertStringContainsString('finalidade=uso_interno', $this->assertSeletor($html, '#projetos-linhas a', null)->first()->attr('href'));
-        $exportar = $this->assertSeletor($html, 'a[href*="/exportar/csv"]', 1)->attr('href');
+        $exportar = $this->assertSeletor($html, '[data-aviso-exportacao] ~ a[href*="/exportar/csv"]', 1)->attr('href');
         $this->assertStringContainsString('finalidade=uso_interno', $exportar);
 
         $csv = $this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', 'finalidade' => 'uso_interno']))->streamedContent();
