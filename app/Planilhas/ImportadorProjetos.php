@@ -77,6 +77,8 @@ class ImportadorProjetos
         $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
         $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
 
+        // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
+        $temTipo = in_array('tipo', $colunas, true);
         $vistos = $this->nomesExistentes($quadro);
         foreach (array_slice($linhas, $inicio + 1, null, true) as $indice => $linha) {
             $numero = $indice + 1; // número da linha na planilha
@@ -89,6 +91,18 @@ class ImportadorProjetos
             }
             if (implode('', $valores) === '') {
                 continue;
+            }
+            if ($temTipo) {
+                $tipo = ColunasProjeto::normalizar($valores['tipo'] ?? '');
+                if ($tipo === 'artigo') {
+                    continue; // artigos não entram no sistema (por enquanto)
+                }
+                if ($tipo !== '' && $tipo !== 'projeto') {
+                    $resultado->erros[] = ['linha' => $numero, 'mensagens' => ["Tipo: “{$valores['tipo']}” não é Projeto nem Artigo"]];
+
+                    continue;
+                }
+                $valores = $this->doModeloTcc($valores);
             }
 
             [$item, $mensagens] = $this->interpretar($valores);
@@ -206,6 +220,18 @@ class ImportadorProjetos
         $atributos['devs_texto'] = $atributos['devs_texto'] === '' ? null : $atributos['devs_texto'];
 
         return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado'], $mensagens];
+    }
+
+    // No modelo TCC o aluno vai para Dev(s) e, sem coluna de finalidade, o projeto é de TCC.
+    private function doModeloTcc(array $valores): array
+    {
+        $valores['devs_texto'] = implode(', ', array_filter([$valores['devs_texto'] ?? '', $valores['aluno_solicitante'] ?? '']));
+        $valores['aluno_solicitante'] = '';
+        if (($valores['finalidade'] ?? '') === '') {
+            $valores['finalidade'] = 'TCC';
+        }
+
+        return $valores;
     }
 
     private function nomesExistentes(Quadro $quadro): array

@@ -42,6 +42,8 @@ class ColunasProjeto
         'observacao' => ['observacao', 'observacoes', 'obs', 'observacoesgerais', 'comentario', 'comentarios', 'nota', 'notas', 'anotacoes'],
         'status' => ['status', 'situacao'],
         'semestre' => ['semestre'],
+        // Modelo "TCC" do setor: Projeto ou Artigo.
+        'tipo' => ['tipo'],
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
         // Exportação do registro: reconhecida para não virar "coluna ignorada", mas não é importada.
         'etapa_registro' => ['etapadoregistro', 'etapaderegistro'],

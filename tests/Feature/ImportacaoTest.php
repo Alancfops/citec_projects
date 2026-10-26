@@ -203,6 +203,65 @@ class ImportacaoTest extends TestCase
         unlink($arquivo);
     }
 
+    // --- Modelo "TCC" do setor (ALUNO | TIPO | TÍTULO | ORIENTADOR), com dados fictícios ---
+
+    private const CABECALHO_TCC = ['ALUNO', 'TIPO', 'TÍTULO', 'ORIENTADOR'];
+
+    public function test_modelo_tcc_le_so_projetos_e_ignora_artigos_sem_mencionar(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC,
+            ['Maria Souza', 'Projeto', 'App X', 'Carlos'],
+            ['Caio Lins', 'Artigo', 'Revisão sobre IA', 'Mozart'],
+            ['Pedro Reis', 'Projeto', 'App Y', 'Wagner'],
+        ]);
+
+        $this->assertSame(['App X', 'App Y'], array_column(array_column($resultado->novos, 'atributos'), 'nome'));
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame([], $resultado->existentes);
+        $this->assertStringNotContainsString('Revisão sobre IA', json_encode($resultado, JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_modelo_tcc_aluno_vai_para_devs_e_finalidade_e_tcc(): void
+    {
+        $atributos = $this->analisar([self::CABECALHO_TCC, ['Maria Souza', 'Projeto', 'App X', 'Carlos']])->novos[0]['atributos'];
+
+        $this->assertSame(['Maria Souza', null, 'tcc', 'Carlos'],
+            [$atributos['devs_texto'], $atributos['aluno_solicitante'], $atributos['finalidade'], $atributos['orientador']]);
+    }
+
+    public function test_modelo_tcc_tipo_vazio_conta_como_projeto_e_tipo_desconhecido_e_erro(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC, ['Ana', '', 'App X', ''], ['Bia', 'Resumo', 'App Y', '']]);
+
+        $this->assertSame(['App X'], array_column(array_column($resultado->novos, 'atributos'), 'nome'));
+        $this->assertSame([['linha' => 3, 'mensagens' => ['Tipo: “Resumo” não é Projeto nem Artigo']]], $resultado->erros);
+    }
+
+    public function test_sem_coluna_tipo_aluno_continua_aluno_solicitante(): void
+    {
+        $atributos = $this->analisar([['Projeto', 'Aluno'], ['App X', 'Bia']])->novos[0]['atributos'];
+        $this->assertSame(['Bia', null], [$atributos['aluno_solicitante'], $atributos['devs_texto']]);
+    }
+
+    public function test_le_xlsx_do_modelo_tcc_so_a_primeira_aba(): void
+    {
+        $arquivo = tempnam(sys_get_temp_dir(), 'imp').'.xlsx';
+        $escritor = new Writer;
+        $escritor->openToFile($arquivo);
+        $escritor->getCurrentSheet()->setName('TCC');
+        $escritor->addRow(Row::fromValues(self::CABECALHO_TCC));
+        $escritor->addRow(Row::fromValues(['Maria Souza', 'Projeto', 'App X', 'Carlos']));
+        $escritor->addRow(Row::fromValues(['Pedro Reis', 'Projeto', 'App Y', 'Wagner']));
+        $escritor->addNewSheetAndMakeItCurrent()->setName('Pré-Banca');
+        $escritor->addRow(Row::fromValues(['Aluno', 'Tema', 'Orientador', 'Banca']));
+        $escritor->addRow(Row::fromValues(['Maria Souza', 'App da banca', 'Carlos', 'Mozart e Wagner']));
+        $escritor->close();
+
+        $resultado = $this->analisar((new ImportadorProjetos)->lerArquivo($arquivo, 'xlsx'));
+        unlink($arquivo);
+        $this->assertSame(['App X', 'App Y'], array_column(array_column($resultado->novos, 'atributos'), 'nome'));
+    }
+
     // --- Tela ---
 
     public function test_painel_de_importar_abre_pelo_quadro(): void
