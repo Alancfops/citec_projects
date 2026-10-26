@@ -1,6 +1,6 @@
-{{-- Janela centralizada sobre o quadro (tela cheia no celular): detalhe do projeto, novo, editar ou
-     importar. Detalhe e novo/editar são largos e em duas colunas no computador, para caber sem rolar;
-     a importação usa uma janela branca mais estreita.
+{{-- Janela centralizada sobre o quadro: detalhe do projeto, novo, editar ou importar. Detalhe e
+     novo/editar são largos e em duas colunas no computador, para caber sem rolar, e ocupam a tela toda
+     no celular; a importação é uma janela branca mais estreita, com margem também no celular.
      Fecha com ✕, Esc ou clique no fundo. --}}
 @if (in_array($painel, ['novo', 'importar'], true) || $aberto)
   @php
@@ -8,13 +8,14 @@
     $titulo = match ($painel) { 'novo' => 'Novo projeto', 'editar' => 'Editar projeto', 'importar' => 'Importar projetos', default => $aberto->nome };
     $atual = $detalhe ? $aberto->etapaAtual() : null;
     $concluidas = $detalhe ? $aberto->etapasConcluidas() : 0;
+    $importar = $painel === 'importar';
   @endphp
-  <div class="fixed inset-0 z-40 flex items-stretch justify-center sm:items-center sm:p-6" data-trava-rolagem wire:key="painel-{{ $painel }}-{{ $aberto?->id }}"
+  <div class="fixed inset-0 z-40 flex justify-center {{ $importar ? 'items-center p-4' : 'items-stretch sm:items-center' }} sm:p-6" data-trava-rolagem wire:key="painel-{{ $painel }}-{{ $aberto?->id }}"
        x-data x-init="$nextTick(() => ($el.querySelector('[aria-invalid=true]') ?? $refs.fechar).focus({ preventScroll: true }))"
        x-on:keydown.escape.window="$wire.fecharPainel()">
     <div class="absolute inset-0 bg-slate-950/50" wire:click="fecharPainel" aria-hidden="true"></div>
     <aside role="dialog" aria-modal="true" aria-labelledby="painel-titulo"
-           class="relative flex w-full flex-col overflow-y-auto overscroll-contain shadow-[0_24px_64px_rgba(15,23,43,0.25)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-lg sm:border sm:border-slate-200 {{ $painel === 'importar' ? 'bg-white sm:max-w-2xl' : 'bg-slate-50 sm:max-w-5xl' }}">
+           class="relative flex w-full flex-col overflow-y-auto overscroll-contain shadow-[0_24px_64px_rgba(15,23,43,0.25)] {{ $importar ? 'max-h-[calc(100dvh-2rem)] rounded-lg border border-slate-200 bg-white sm:max-w-2xl' : 'bg-slate-50 sm:rounded-lg sm:border sm:border-slate-200 sm:max-w-5xl' }} sm:max-h-[calc(100dvh-3rem)]">
       <div class="bg-white px-6 pt-5 sm:px-7 {{ $painel === 'importar' ? '' : 'border-b border-slate-200 pb-4' }}">
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">

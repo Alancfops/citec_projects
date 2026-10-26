@@ -81,4 +81,14 @@ class CelularTest extends TestCase
         $this->assertSeletor($html, 'aside[role=dialog] details summary', null, '/Sobre o arquivo/');
         $this->assertSeletor($html, 'aside[role=dialog] button', null, '/Cancelar/');
     }
+
+    // Como a de exportar: janela centralizada com margem também no celular, não a tela toda.
+    public function test_janela_de_importar_nao_ocupa_a_tela_toda_no_celular(): void
+    {
+        $janela = $this->assertSeletor($this->pagina('/?painel=importar'), 'aside[role=dialog]', 1);
+        $fundo = explode(' ', $janela->ancestors()->first()->attr('class'));
+        $this->assertContains('items-center', $fundo);
+        $this->assertContains('p-4', $fundo);
+        $this->assertContains('rounded-lg', explode(' ', $janela->attr('class')));
+    }
 }
