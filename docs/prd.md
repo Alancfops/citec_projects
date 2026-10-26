@@ -71,7 +71,8 @@ substituindo o quadro físico como fonte de verdade.
 - **Contato do desenvolvedor** *(ideia em avaliação)*.
 - **Galeria do projeto finalizado** *(ideia em avaliação)*: telas, logo e
   outras imagens após a conclusão.
-- **Importar/exportar CSV e Excel**: aguarda a planilha modelo do setor.
+- **Importar no registro de software**: aguarda saber se o setor tem um modelo próprio
+  (importar/exportar no quadro e exportar o registro já existem; ver `docs/requisitos.md`).
 - **Sugestões da apresentação (30/09/2026), a desenhar:** designer responsável
   pela prototipagem no Figma; prazos; observação; **papéis de acesso**
   (visitante só visualiza, equipe edita, estagiário com funções limitadas) —

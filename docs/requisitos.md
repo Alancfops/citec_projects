@@ -25,7 +25,10 @@ semestre.
 
 - Listar projetos organizados por **quadros de semestre** (ex: quadro "2026.2",
   quadro "2027.1"...). O quadro do semestre vigente é o padrão exibido; deve ser
-  possível navegar entre quadros de semestres diferentes.
+  possível navegar entre quadros de semestres diferentes. Desde 26/10/2026, o vigente é o
+  **semestre da data da máquina** (jan–jun = AAAA.1, jul–dez = AAAA.2), criado sozinho se
+  ainda não existir; um semestre futuro pode ser criado antes da hora, mas só vira o padrão
+  quando a data chegar.
 - Cadastrar novo projeto (sem limite de quantidade por semestre).
 - Clicar em um projeto específico para ver/editar seus dados.
 - Acompanhar o projeto por **etapas**: Requisitos → Design → Desenvolvimento →
@@ -67,12 +70,37 @@ semestre.
 - **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,
   adicionar imagens do projeto: telas, logo e outros. Conversa com a vitrine de
   apps.
-- **Importar/exportar CSV, Excel e PDF — implementado em 06/10/2026.** Exporta os
-  projetos do semestre (com a busca/filtro da tela) em CSV, Excel e PDF. Importa
-  CSV/Excel com prévia antes de gravar; as colunas são reconhecidas pelo nome e
-  aceitam o layout da planilha que o setor já usa ("Projetos TCC 2026 - 2026.1.csv":
-  professora com "(aluno X)", devs com "e"; Categoria, Contato e Resumo são
-  ignoradas). Um segundo modelo de planilha ainda pode chegar e pedir ajuste.
+- **Importar/exportar CSV, Excel e PDF — implementado em 06/10/2026, ampliado em 26/10/2026.**
+  - **Importação (CSV/Excel), com prévia antes de gravar.** As colunas são reconhecidas pelo
+    nome, em qualquer ordem, e o cabeçalho pode estar até a 5ª linha. Ela aceita os dois modelos
+    de planilha do setor:
+    - "Projetos TCC 2026 - 2026.1.csv": professora com "(aluno X)", devs com "e". Categoria,
+      Contato e Resumo são ignoradas.
+    - "TCC 2026-2.xlsx": colunas ALUNO, TIPO, TÍTULO, ORIENTADOR. Só a primeira aba é lida; as
+      abas de banca ficam de fora. Linhas de **Artigo** nem são lidas (por enquanto). O ALUNO
+      entra como **Dev(s)** e a finalidade fica TCC. Numa planilha sem a coluna TIPO, "Aluno"
+      continua sendo o aluno solicitante, que é outra pessoa: o assistente do professor que
+      pediu o sistema.
+    - **Título repetido** na planilha (projeto em dupla ou trio, um aluno por linha) vira um
+      projeto só, com os alunos juntos. Cada campo fica com o primeiro valor preenchido.
+    - **Projeto que já existe no semestre** só ganha os alunos que faltam em Dev(s). Nenhum
+      outro campo muda, para não desfazer correções feitas no sistema. A prévia mostra esses
+      projetos em "Vão ganhar alunos".
+  - **Exportação (CSV, Excel e PDF)** no quadro e na área de registro de software. As colunas são
+    as que aparecem nos dois modelos (sem Contato): Projeto, Dev(s), Professor(a), Aluno
+    solicitante, Curso, Orientador e Status (no registro, Etapa do registro). A planilha também
+    leva o Semestre. O arquivo do quadro pode ser reimportado como está.
+  - **A exportação segue a busca e os filtros da tela.** Isso também serve de **levantamento**:
+    filtre por finalidade ou status e exporte para ver, por exemplo, quais tipos de projeto mais
+    saem num semestre. Para ninguém confundir com a lista completa:
+    - antes de escolher o formato, o menu Exportar avisa o que vai sair ("Vai exportar 4 de 19
+      projetos de 2026.2, filtrados por Status: Concluído") e oferece "Exportar o semestre
+      inteiro";
+    - o mesmo resumo vai na primeira linha da planilha (a importação pula essa linha) e no
+      subtítulo do PDF.
+  - **PDF** institucional: logo do CESMAC à esquerda, selo do CITEC à direita, título no centro e
+    tabela com cabeçalho azul repetido em cada página, mais "Página X de Y" no rodapé.
+  - **Importar no registro de software** fica para quando o setor tiver um modelo próprio.
 
 - **Filtro por finalidade e transferência entre semestres — implementados em 06/10/2026.**
   O quadro filtra por uma ou várias finalidades (inclusive "não informada"). Um projeto

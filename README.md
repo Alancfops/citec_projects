@@ -2,7 +2,7 @@
 
 Aplicação web interna para o setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**, que substitui o quadro físico (whiteboard) usado hoje para acompanhar os projetos de software desenvolvidos a cada semestre pelos alunos do curso de Sistemas de Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
 
-> Status: MVP em desenvolvimento. Laravel 13 com Livewire/Tailwind (reescrito a partir da versão Rails em 06/10/2026); quadro por semestre (tabela ou kanban de etapas com arrastar e soltar), janela de detalhe do projeto com etapas e observação, filtros por status e finalidade, transferência de projeto entre semestres, busca entre semestres e importação/exportação em CSV, Excel e PDF já funcionam, persistidos em PostgreSQL próprio (local no desenvolvimento, no servidor da faculdade em produção). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
+> Status: MVP em desenvolvimento. Laravel 13 com Livewire/Tailwind (reescrito a partir da versão Rails em 06/10/2026); quadro por semestre (tabela ou kanban de etapas com arrastar e soltar), janela de detalhe do projeto com etapas e observação, filtros por status e finalidade, transferência de projeto entre semestres, busca entre semestres, área de registro de software, anexos e importação/exportação em CSV, Excel e PDF (os dois modelos de planilha do setor, com aviso do que vai ser exportado) já funcionam, persistidos em PostgreSQL próprio (local no desenvolvimento, no servidor da faculdade em produção). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
 
 ## O problema
 
@@ -14,7 +14,8 @@ O controle atual depende de duas fontes soltas: um quadro físico com os dados d
 - **Cadastro de projeto** — qualquer funcionário do setor pode cadastrar um novo projeto dentro do quadro do semestre corrente, sem limite de quantidade.
 - **Consulta e edição** — clicar em um projeto abre seus dados completos para visualização e edição de qualquer campo.
 - **Gestão de status** — o status de um projeto pode ser alterado a qualquer momento, sem restrição de transição (qualquer status pode virar qualquer outro).
-- **Virada de semestre** — ao iniciar um novo semestre, um novo quadro é criado; os quadros anteriores permanecem intactos como histórico permanente, nunca apagados.
+- **Importar e exportar** — importa as planilhas do setor (CSV/Excel) com prévia antes de gravar. Exporta em CSV, Excel ou PDF (com as logos do CESMAC e do CITEC) **exatamente o que está na tela**, com a busca e os filtros aplicados. Isso serve de levantamento: filtre por finalidade ou status e exporte para ver quais tipos de projeto mais saem num semestre. O menu avisa quantos projetos vão sair antes de baixar. Detalhes em [`docs/requisitos.md`](docs/requisitos.md).
+- **Virada de semestre** — o semestre vigente vem da data (jan–jun = .1, jul–dez = .2); ao iniciar um novo semestre, um novo quadro é criado; os quadros anteriores permanecem intactos como histórico permanente, nunca apagados.
 - **Acesso** — sem tela de login no MVP. O acesso é controlado apenas por quem recebe o link da aplicação, restrito aos funcionários do setor. Autenticação é uma evolução futura possível, não um requisito do MVP.
 
 Requisitos completos e histórico de decisões: [`docs/requisitos.md`](docs/requisitos.md) e [`docs/prd.md`](docs/prd.md).
