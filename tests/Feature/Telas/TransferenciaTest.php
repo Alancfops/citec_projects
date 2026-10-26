@@ -105,12 +105,13 @@ class TransferenciaTest extends TestCase
         $this->assertSeletor($html, '[role=dialog] button', 1, '/Transferir para outro semestre/');
     }
 
-    public function test_exportacao_traz_a_origem(): void
+    // A planilha exportada só leva as colunas dos dois modelos do setor: a origem fica na tela.
+    public function test_exportacao_traz_o_transferido_no_semestre_de_destino(): void
     {
         $destino = $this->quadro2027();
         $this->projeto()->transferirPara($destino);
         $csv = $this->get(route('quadros.exportar', ['quadro' => $destino, 'formato' => 'csv']))->streamedContent();
-        $this->assertStringContainsString('Transferido de', $csv);
-        $this->assertMatchesRegularExpression('/;2026\.2\r\n/', $csv, 'última coluna: semestre de origem');
+        $this->assertStringContainsString('2027.1;"Biomedcells 2.0"', $csv);
+        $this->assertStringNotContainsString('Transferido de', $csv);
     }
 }

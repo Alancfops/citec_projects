@@ -78,7 +78,7 @@ class ImportacaoTest extends TestCase
     {
         $resultado = $this->analisar([['Nome', 'Orientador'], ['', ''], ['', 'Tacy'], ['Ok', '']]);
         $this->assertCount(1, $resultado->novos);
-        $this->assertSame([['linha' => 3, 'mensagens' => ['Nome do projeto: não pode ficar em branco']]], $resultado->erros);
+        $this->assertSame([['linha' => 3, 'mensagens' => ['Projeto: não pode ficar em branco']]], $resultado->erros);
     }
 
     public function test_projeto_que_ja_existe_no_semestre_ou_repetido_na_planilha_e_ignorado(): void

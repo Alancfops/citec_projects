@@ -77,7 +77,7 @@ class FiltroFinalidadeTest extends TestCase
         $this->assertStringContainsString('finalidade=uso_interno', $exportar);
 
         $csv = $this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', 'finalidade' => 'uso_interno']))->streamedContent();
-        $this->assertSame(4, count(preg_split('/\r?\n/', trim($csv))), 'cabeçalho + 3 projetos de uso interno');
+        $this->assertSame(5, count(preg_split('/\r?\n/', trim($csv))), 'resumo + cabeçalho + 3 projetos de uso interno');
     }
 
     // --- Celular: os filtros ficam numa telinha aberta pelo botão "Filtros" ---

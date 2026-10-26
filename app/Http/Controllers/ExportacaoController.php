@@ -27,10 +27,11 @@ class ExportacaoController extends Controller
         }
 
         $linhas = [ColunasProjeto::cabecalho(), ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto))];
+        $resumo = 'Projetos do semestre '.$this->resumo($quadro, $projetos->count(), $quadro->projetos()->count(), $this->descreverFiltros($filtros));
 
         return $formato === 'xlsx'
-            ? $exportador->xlsx($linhas, "{$nome}.xlsx", "Projetos {$quadro}")
-            : $exportador->csv($linhas, "{$nome}.csv");
+            ? $exportador->xlsx($linhas, "{$nome}.xlsx", "Projetos {$quadro}", $resumo)
+            : $exportador->csv($linhas, "{$nome}.csv", $resumo);
     }
 
     // Planilha vazia (cabeçalho + um exemplo) para preencher e importar.
@@ -38,13 +39,22 @@ class ExportacaoController extends Controller
     {
         $linhas = [
             ColunasProjeto::cabecalho(comSemestre: false),
-            ['Sistema de reserva de salas', 'Biblioteca Central', 'Maria Souza', 'Ana Lima, João Silva', 'Sistemas de Informação',
-                'TCC', 'Prof. Carlos', 'Reunião com o cliente às sextas', 'Em andamento', 'Concluída', 'Em andamento', 'Pendente', 'Pendente', 'Pendente'],
+            ['Sistema de reserva de salas', 'Ana Lima, João Silva', 'Prof. Paula Reis', 'Maria Souza', 'Sistemas de Informação', 'Prof. Carlos', 'Em andamento'],
         ];
 
         return $formato === 'xlsx'
             ? $exportador->xlsx($linhas, 'modelo-importacao-projetos.xlsx', 'Projetos')
             : $exportador->csv($linhas, 'modelo-importacao-projetos.csv');
+    }
+
+    // "2026.2. 4 de 19 projetos. Status: Concluído" (com filtro) ou "2026.2. 19 projetos." (sem).
+    private function resumo(Quadro $quadro, int $exportados, int $total, string $filtros): string
+    {
+        $contagem = fn (int $n) => $n === 1 ? '1 projeto' : "{$n} projetos";
+
+        return $filtros === '' && $exportados === $total
+            ? "{$quadro}. {$contagem($total)}."
+            : "{$quadro}. {$exportados} de {$contagem($total)}. {$filtros}";
     }
 
     private function descreverFiltros(array $filtros): string

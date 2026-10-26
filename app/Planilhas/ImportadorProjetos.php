@@ -159,7 +159,7 @@ class ImportadorProjetos
 
         $validador = Validator::make($atributos, Projeto::regras(), Projeto::mensagens());
         foreach ($validador->errors()->messages() as $campo => $lista) {
-            $rotulo = ColunasProjeto::CAMPOS[$campo] ?? ($campo === 'finalidade_outro' ? 'Finalidade' : $campo);
+            $rotulo = ColunasProjeto::ROTULOS[$campo] ?? $campo;
             $mensagens[] = "{$rotulo}: {$lista[0]}";
         }
 

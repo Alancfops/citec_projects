@@ -6,19 +6,26 @@ use App\Models\Etapa;
 use App\Models\Projeto;
 use Normalizer;
 
-// As colunas da planilha de projetos: a mesma ordem na exportação, no modelo de importação e na leitura
-// (que aceita outras grafias e ordens do cabeçalho).
+// As colunas da planilha de projetos: a mesma ordem na exportação e no modelo de importação; a leitura
+// aceita outras grafias e ordens do cabeçalho (os dois modelos de planilha do setor e as antigas).
 class ColunasProjeto
 {
-    // Campo => rótulo, na ordem da planilha (sem as etapas, que vêm no fim).
+    // Campo => rótulo exportado, na ordem da planilha: só o que aparece nos dois modelos do setor
+    // (sem Contato). A última coluna é o Status (quadro) ou a Etapa do registro.
     public const CAMPOS = [
-        'nome' => 'Nome do projeto',
-        'professor_cliente' => 'Professor/Cliente',
-        'aluno_solicitante' => 'Aluno solicitante',
+        'nome' => 'Projeto',
         'devs_texto' => 'Dev(s)',
-        'curso_setor_solicitante' => 'Curso/setor',
-        'finalidade' => 'Finalidade',
+        'professor_cliente' => 'Professor(a)',
+        'aluno_solicitante' => 'Aluno solicitante',
+        'curso_setor_solicitante' => 'Curso',
         'orientador' => 'Orientador',
+    ];
+
+    // Rótulos das mensagens de erro da importação (inclui os campos que a planilha ainda pode trazer).
+    public const ROTULOS = [
+        ...self::CAMPOS,
+        'finalidade' => 'Finalidade',
+        'finalidade_outro' => 'Finalidade',
         'observacao' => 'Observação',
         'status' => 'Status',
     ];
@@ -36,33 +43,28 @@ class ColunasProjeto
         'status' => ['status', 'situacao'],
         'semestre' => ['semestre'],
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
+        // Exportação do registro: reconhecida para não virar "coluna ignorada", mas não é importada.
+        'etapa_registro' => ['etapadoregistro', 'etapaderegistro'],
     ];
 
-    // Sem semestre = modelo de importação (o semestre é o do quadro aberto, e a origem não se importa).
-    public static function cabecalho(bool $comSemestre = true): array
+    // Sem semestre = modelo de importação (o semestre é o do quadro aberto).
+    public static function cabecalho(bool $comSemestre = true, string $ultima = 'Status'): array
     {
-        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...array_values(Etapa::ROTULOS_NOME),
-            ...($comSemestre ? ['Transferido de'] : [])];
+        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), $ultima];
     }
 
-    // Uma linha da planilha para o projeto (com as etapas já carregadas).
-    public static function linha(Projeto $projeto, bool $comSemestre = true): array
+    // Uma linha da planilha para o projeto; no registro, a última coluna é a etapa do registro.
+    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $registro = false): array
     {
-        $estados = $projeto->etapas->mapWithKeys(fn (Etapa $etapa) => [$etapa->nome => $etapa->rotuloEstado()]);
-
         return [
             ...($comSemestre ? [(string) $projeto->quadro?->semestre] : []),
             $projeto->nome,
+            $projeto->devs_texto,
             $projeto->professor_cliente,
             $projeto->aluno_solicitante,
-            $projeto->devs_texto,
             $projeto->curso_setor_solicitante,
-            $projeto->rotuloFinalidade(),
             $projeto->orientador,
-            $projeto->observacao,
-            $projeto->rotuloStatus(),
-            ...array_map(fn ($nome) => $estados[$nome] ?? '', Etapa::NOMES),
-            ...($comSemestre ? [(string) $projeto->quadroOrigem?->semestre] : []),
+            $registro ? $projeto->rotuloEtapaRegistro() : $projeto->rotuloStatus(),
         ];
     }
 

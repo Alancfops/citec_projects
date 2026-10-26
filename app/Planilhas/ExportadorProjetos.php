@@ -15,29 +15,33 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 // direto), Excel (.xlsx) ou PDF para imprimir.
 class ExportadorProjetos
 {
-    // Linhas = listas de valores; a primeira é o cabeçalho.
-    public function csv(array $linhas, string $nomeArquivo): StreamedResponse
+    // Linhas = listas de valores; a primeira é o cabeçalho. O resumo (o que foi exportado e com quais
+    // filtros) vai numa linha própria acima do cabeçalho: o arquivo circula sem a tela.
+    public function csv(array $linhas, string $nomeArquivo, ?string $resumo = null): StreamedResponse
     {
-        return response()->streamDownload(function () use ($linhas) {
+        return response()->streamDownload(function () use ($linhas, $resumo) {
             $saida = fopen('php://output', 'w');
             fwrite($saida, "\u{FEFF}");
-            foreach ($linhas as $linha) {
+            foreach ($resumo === null ? $linhas : [[$resumo], ...$linhas] as $linha) {
                 fputcsv($saida, array_map([ColunasProjeto::class, 'semFormula'], $linha), ';', '"', '', "\r\n");
             }
             fclose($saida);
         }, $nomeArquivo, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function xlsx(array $linhas, string $nomeArquivo, string $nomeAba = 'Projetos'): StreamedResponse
+    public function xlsx(array $linhas, string $nomeArquivo, string $nomeAba = 'Projetos', ?string $resumo = null): StreamedResponse
     {
-        return response()->streamDownload(function () use ($linhas, $nomeAba) {
+        return response()->streamDownload(function () use ($linhas, $nomeAba, $resumo) {
             $opcoes = new Options;
-            foreach ([1 => 10, 2 => 48, 3 => 22, 4 => 20, 5 => 28, 6 => 24, 7 => 18, 8 => 20, 9 => 16] as $coluna => $largura) {
+            foreach ([1 => 10, 2 => 48, 3 => 28, 4 => 22, 5 => 22, 6 => 26, 7 => 20, 8 => 18] as $coluna => $largura) {
                 $opcoes->setColumnWidth($largura, $coluna);
             }
             $escritor = new Writer($opcoes);
             $escritor->openToFile('php://output');
             $escritor->getCurrentSheet()->setName(mb_substr($nomeAba, 0, 31));
+            if ($resumo !== null) {
+                $escritor->addRow(Row::fromValuesWithStyle([ColunasProjeto::semFormula($resumo)], new Style(fontItalic: true)));
+            }
             foreach ($linhas as $indice => $linha) {
                 $valores = array_map(fn ($valor) => (string) ColunasProjeto::semFormula($valor), $linha);
                 $escritor->addRow($indice === 0
