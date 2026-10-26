@@ -70,8 +70,34 @@ class ImportacaoTest extends TestCase
     public function test_sem_coluna_de_nome_e_um_erro_geral(): void
     {
         $resultado = $this->analisar([['Projeto X', 'Orientador'], ['a', 'b']]);
-        $this->assertSame(['A planilha precisa de uma coluna “Nome do projeto” na primeira linha.'], $resultado->errosGerais);
+        $this->assertSame(['A planilha precisa de uma coluna “Nome do projeto” (ou “Projeto”/“Título”) nas primeiras linhas.'], $resultado->errosGerais);
         $this->assertSame([], $resultado->novos);
+    }
+
+    public function test_cabecalho_depois_de_linha_de_resumo_e_achado(): void
+    {
+        $resultado = $this->analisar([['Projetos do semestre 2026.2. 1 projeto.'], ['Projeto', 'Dev(s)'], ['App X', 'Ana']]);
+        $this->assertSame([], $resultado->errosGerais);
+        $this->assertCount(1, $resultado->novos);
+        $this->assertSame(3, $resultado->novos[0]['linha']);
+        $this->assertSame('Ana', $resultado->novos[0]['atributos']['devs_texto']);
+    }
+
+    // O arquivo baixado na exportação do quadro volta como está: todos os projetos já existem.
+    public function test_arquivo_exportado_do_quadro_reimporta_sem_erro_nem_coluna_ignorada(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        foreach (['csv', 'xlsx'] as $formato) {
+            $conteudo = $this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => $formato]))->streamedContent();
+            Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+                ->set('arquivo', UploadedFile::fake()->createWithContent("projetos-2026.2.{$formato}", $conteudo))
+                ->assertHasNoErrors()
+                ->assertSet('errosGerais', [])
+                ->assertSet('novos', [])
+                ->assertSet('erros', [])
+                ->assertSet('colunasIgnoradas', [])
+                ->assertCount('existentes', 12);
+        }
     }
 
     public function test_linhas_vazias_sao_puladas_e_linha_sem_nome_e_erro_com_o_numero_da_linha(): void

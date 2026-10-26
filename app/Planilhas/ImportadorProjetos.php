@@ -14,6 +14,9 @@ class ImportadorProjetos
 {
     public const MAXIMO_LINHAS = 1000;
 
+    // Até onde procurar o cabeçalho (acima dele pode vir a linha de resumo da exportação).
+    private const LINHAS_ANTES_DO_CABECALHO = 5;
+
     private const FINALIDADES = [
         'tcc' => 'tcc',
         'mestrado' => 'mestrado',
@@ -53,19 +56,30 @@ class ImportadorProjetos
     {
         $resultado = new ResultadoImportacao;
         $linhas = array_slice($linhas, 0, self::MAXIMO_LINHAS + 1);
-        $titulos = array_map(fn ($titulo) => trim((string) $titulo), $linhas[0] ?? []);
-        $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
-        $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
 
-        if (! in_array('nome', $colunas, true)) {
-            $resultado->errosGerais[] = 'A planilha precisa de uma coluna “Nome do projeto” na primeira linha.';
+        // O cabeçalho é a primeira das primeiras linhas com a coluna do nome: o arquivo exportado
+        // traz uma linha de resumo acima dele.
+        $inicio = null;
+        foreach (array_slice($linhas, 0, self::LINHAS_ANTES_DO_CABECALHO, true) as $posicao => $linha) {
+            $campos = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo(trim((string) $titulo)), $linha);
+            if (in_array('nome', $campos, true)) {
+                $inicio = $posicao;
+                break;
+            }
+        }
+        if ($inicio === null) {
+            $resultado->errosGerais[] = 'A planilha precisa de uma coluna “Nome do projeto” (ou “Projeto”/“Título”) nas primeiras linhas.';
 
             return $resultado;
         }
 
+        $titulos = array_map(fn ($titulo) => trim((string) $titulo), $linhas[$inicio]);
+        $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
+        $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
+
         $vistos = $this->nomesExistentes($quadro);
-        foreach (array_slice($linhas, 1) as $indice => $linha) {
-            $numero = $indice + 2; // linha 1 é o cabeçalho
+        foreach (array_slice($linhas, $inicio + 1, null, true) as $indice => $linha) {
+            $numero = $indice + 1; // número da linha na planilha
             $valores = [];
             foreach ($colunas as $posicao => $campo) {
                 if ($campo !== null && ! array_key_exists($campo, $valores)) {
@@ -208,8 +222,9 @@ class ImportadorProjetos
             $conteudo = mb_convert_encoding($conteudo, 'UTF-8', 'Windows-1252');
         }
 
-        $primeira = strtok($conteudo, "\r\n") ?: '';
-        $separador = substr_count($primeira, ';') > substr_count($primeira, ',') ? ';' : ',';
+        // Pelas primeiras linhas, não só a primeira: a linha de resumo da exportação não tem separador.
+        $inicio = implode("\n", array_slice(preg_split('/\r?\n/', $conteudo), 0, self::LINHAS_ANTES_DO_CABECALHO + 1));
+        $separador = substr_count($inicio, ';') > substr_count($inicio, ',') ? ';' : ',';
 
         $arquivo = fopen('php://temp', 'r+');
         fwrite($arquivo, $conteudo);
