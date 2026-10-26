@@ -107,6 +107,8 @@ class RegistroProjetos extends Component
             'projetos' => $lista,
             'colunas' => $colunas,
             'contagens' => $this->contagens(),
+            // Quantos o Exportar vai baixar (a busca e a etapa da tela).
+            'exportaveis' => $this->consulta()->buscar($this->q)->naEtapaDoRegistro($this->etapa)->count(),
             // No menu, cada semestre mostra quantos estão no registro (não o total de projetos).
             'quadros' => Quadro::recentesPrimeiro()->withCount(['projetos', 'projetos as registro_count' => fn ($consulta) => $consulta->emRegistro()])->get(),
         ])->title("Registro de software {$this->quadro}");

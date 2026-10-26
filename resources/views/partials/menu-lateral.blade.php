@@ -31,7 +31,7 @@
         <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
       </button>
     </div>
-    <p class="mt-4 text-[0.8125rem] text-slate-600">Crie o período para começar a organizar os novos projetos. Os projetos de {{ $vigente }} continuam no histórico.</p>
+    <p class="mt-4 text-[0.8125rem] text-slate-600">Crie o período para começar a organizar os novos projetos. Os projetos de {{ $semestreVigente }} continuam no histórico.</p>
 
     <label for="novo-semestre-id" class="rotulo-campo mt-4 mb-1.5">Identificação</label>
     <input type="text" id="novo-semestre-id" name="semestre" value="{{ $proximo }}" readonly aria-describedby="novo-semestre-dica" class="campo tabular-nums">
@@ -138,17 +138,17 @@
             @foreach ($doAno as $opcao)
               @php $atual = $opcao->is($quadro); @endphp
               <li wire:key="semestre-{{ $opcao->id }}">
-                <a href="{{ $registro ? route('quadros.registro', $opcao) : route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif data-dica="Semestre {{ $opcao }}{{ $opcao->is($vigente) ? ' (vigente)' : '' }}"
+                <a href="{{ $registro ? route('quadros.registro', $opcao) : route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif data-dica="Semestre {{ $opcao }}{{ $opcao->ehVigente() ? ' (vigente)' : '' }}"
                    class="flex h-12 items-center justify-center gap-3 rounded-md px-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start {{ $atual ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}">
                   {{-- Bolinha: o semestre vigente (o atual do calendário), visível nos dois estados do menu. --}}
                   <span aria-hidden="true" class="relative w-8 shrink-0 text-center text-xs font-extrabold tabular-nums">
                     {{ substr($opcao->semestre, 2) }}
-                    @if ($opcao->is($vigente))
+                    @if ($opcao->ehVigente())
                       <span data-vigente class="absolute -top-1 right-0 size-1.5 rounded-full bg-primary ring-2 ring-white"></span>
                     @endif
                   </span>
                   <span class="sr-only flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
-                    <strong class="text-xs">Semestre {{ $opcao }}@if ($opcao->is($vigente))<span class="sr-only"> (vigente)</span>@endif</strong>
+                    <strong class="text-xs">Semestre {{ $opcao }}@if ($opcao->ehVigente())<span class="sr-only"> (vigente)</span>@endif</strong>
                     @php $contagem = $registro ? $opcao->registro_count : $opcao->projetos_count; @endphp
                     <small class="mt-0.5 text-[0.6875rem] {{ $atual ? 'text-primary-700' : 'text-slate-600' }}"><span class="tabular-nums">{{ $contagem }}</span> {{ $registro ? 'no registro' : ($contagem === 1 ? 'projeto' : 'projetos') }}</small>
                   </span>

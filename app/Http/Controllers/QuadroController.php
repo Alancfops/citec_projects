@@ -21,6 +21,7 @@ class QuadroController extends Controller
             return to_route('raiz')->with('alerta', "Não foi possível criar o quadro {$esperado}: ele já existe.");
         }
 
-        return to_route('raiz')->with('aviso', "Quadro {$quadro} criado. Os semestres anteriores continuam no histórico.");
+        // Abre o quadro novo: ele só vira o vigente (a raiz) quando a data chegar ao semestre dele.
+        return to_route('quadros.show', $quadro)->with('aviso', "Quadro {$quadro} criado. Os semestres anteriores continuam no histórico.");
     }
 }

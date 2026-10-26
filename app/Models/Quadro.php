@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,40 @@ class Quadro extends Model implements Stringable
     public function projetos(): HasMany
     {
         return $this->hasMany(Projeto::class);
+    }
+
+    // Só o semestre vazio sai (criado por engano): sem projetos, sem projetos transferidos dele (o selo
+    // "Transferido de" aponta para ele) e que não seja o vigente (a raiz o recriaria na hora).
+    public function podeSerExcluido(): bool
+    {
+        return $this->motivoParaNaoExcluir() === null;
+    }
+
+    // O aviso do botão "Excluir semestre" quando ele não pode sair (null = pode).
+    public function motivoParaNaoExcluir(): ?string
+    {
+        $projetos = $this->projetos()->count();
+
+        return match (true) {
+            $projetos > 0 => "O semestre {$this->semestre} não pode ser excluído porque tem ".($projetos === 1 ? '1 projeto. Exclua ou transfira o projeto antes.' : "{$projetos} projetos. Exclua ou transfira os projetos antes."),
+            $this->ehVigente() => "O semestre {$this->semestre} é o vigente e não pode ser excluído.",
+            Projeto::where('quadro_origem_id', $this->id)->exists() => "O semestre {$this->semestre} não pode ser excluído porque projetos foram transferidos dele para outros semestres.",
+            default => null,
+        };
+    }
+
+    // Um projeto criado ou transferido para cá entre a conferência e o delete: a FK recusa (false).
+    public function excluir(): bool
+    {
+        if (! $this->podeSerExcluido()) {
+            return false;
+        }
+
+        try {
+            return (bool) $this->delete();
+        } catch (QueryException) {
+            return false;
+        }
     }
 
     public static function regras(): array
@@ -43,12 +78,14 @@ class Quadro extends Model implements Stringable
         $query->orderByDesc('semestre');
     }
 
+    // O semestre da data da máquina (não o mais recente: um semestre futuro criado antes da hora
+    // só vira o vigente quando a data chegar).
     public static function vigente(): ?self
     {
-        return static::recentesPrimeiro()->first();
+        return static::where('semestre', static::semestrePara(Carbon::today()))->first();
     }
 
-    // createOrFirst resolve a corrida de dois acessos simultâneos com o banco vazio.
+    // createOrFirst resolve a corrida de dois acessos simultâneos quando o semestre ainda não existe.
     public static function vigenteOuCriar(): self
     {
         return static::vigente() ?? static::createOrFirst(['semestre' => static::semestrePara(Carbon::today())]);
@@ -61,7 +98,7 @@ class Quadro extends Model implements Stringable
 
     public static function proximoSemestreSugerido(): string
     {
-        return static::vigente()?->proximoSemestre() ?? static::semestrePara(Carbon::today());
+        return static::recentesPrimeiro()->first()?->proximoSemestre() ?? static::semestrePara(Carbon::today());
     }
 
     // Dois cliques simultâneos: o índice único recusa o segundo (null = já existe). A transação vira
@@ -103,9 +140,24 @@ class Quadro extends Model implements Stringable
         return ($periodo === '1' ? 'Janeiro — Junho' : 'Julho — Dezembro').", {$ano}";
     }
 
+    // Pela data, sem consultar o banco (o menu pergunta isso para cada semestre).
     public function ehVigente(): bool
     {
-        return $this->is(static::vigente());
+        return $this->semestre === static::semestrePara(Carbon::today());
+    }
+
+    // Semestre criado antes da hora ("AAAA.N" compara bem como texto: ano com 4 dígitos, período 1 ou 2).
+    public function ehFuturo(): bool
+    {
+        return strcmp($this->semestre, static::semestrePara(Carbon::today())) > 0;
+    }
+
+    // Primeiro dia do semestre: 01/01 (AAAA.1) ou 01/07 (AAAA.2).
+    public function inicio(): Carbon
+    {
+        [$ano, $periodo] = array_map('intval', explode('.', $this->semestre));
+
+        return Carbon::create($ano, $periodo === 1 ? 1 : 7, 1);
     }
 
     public function __toString(): string

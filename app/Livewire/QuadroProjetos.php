@@ -9,6 +9,7 @@ use App\Models\Projeto;
 use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -77,6 +78,7 @@ class QuadroProjetos extends Component
         $this->page = 1;
     }
 
+    // "Limpar" da janela de filtros do celular.
     public function limparFiltros(): void
     {
         $this->status = '';
@@ -190,6 +192,33 @@ class QuadroProjetos extends Component
         $this->painel = '';
     }
 
+    // Apaga o projeto aberto com as etapas (cascade no banco) e os anexos (com os arquivos, pelo model).
+    public function excluir(): void
+    {
+        if ($projeto = $this->projetoAberto()) {
+            DB::transaction(fn () => $projeto->delete());
+            $this->fecharPainel();
+            $this->aviso = "Projeto “{$projeto->nome}” excluído.";
+        }
+    }
+
+    // Semestre que não pode sair: o botão continua à vista e o clique explica o motivo.
+    public function excluirSemestre(): void
+    {
+        if ($motivo = $this->quadro->motivoParaNaoExcluir()) {
+            $this->aviso = $motivo;
+
+            return;
+        }
+        if ($this->quadro->excluir()) {
+            session()->flash('aviso', "Semestre {$this->quadro} excluído.");
+            $this->redirectRoute('raiz');
+
+            return;
+        }
+        $this->aviso = $this->quadro->motivoParaNaoExcluir() ?? "Não foi possível excluir o semestre {$this->quadro}. Atualize a página e tente de novo.";
+    }
+
     #[On('projeto-transferido')]
     public function aoTransferir(string $semestre): void
     {
@@ -260,8 +289,11 @@ class QuadroProjetos extends Component
             'projetos' => $projetos,
             'colunas' => $colunas,
             'contagens' => $this->quadro->contagensPorStatus(),
+            // Quantos o Exportar vai baixar (os filtros da tela, sem a paginação).
+            'exportaveis' => (clone $consulta)->reorder()->count(),
             'quadros' => Quadro::recentesPrimeiro()->withCount('projetos')->get(),
             'aberto' => $aberto,
+            'motivoExclusao' => $this->quadro->motivoParaNaoExcluir(),
         ])->title("Projetos {$this->quadro}");
     }
 

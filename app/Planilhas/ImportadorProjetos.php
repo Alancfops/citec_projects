@@ -14,6 +14,9 @@ class ImportadorProjetos
 {
     public const MAXIMO_LINHAS = 1000;
 
+    // Até onde procurar o cabeçalho (acima dele pode vir a linha de resumo da exportação).
+    private const LINHAS_ANTES_DO_CABECALHO = 5;
+
     private const FINALIDADES = [
         'tcc' => 'tcc',
         'mestrado' => 'mestrado',
@@ -53,19 +56,32 @@ class ImportadorProjetos
     {
         $resultado = new ResultadoImportacao;
         $linhas = array_slice($linhas, 0, self::MAXIMO_LINHAS + 1);
-        $titulos = array_map(fn ($titulo) => trim((string) $titulo), $linhas[0] ?? []);
-        $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
-        $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
 
-        if (! in_array('nome', $colunas, true)) {
-            $resultado->errosGerais[] = 'A planilha precisa de uma coluna “Nome do projeto” na primeira linha.';
+        // O cabeçalho é a primeira das primeiras linhas com a coluna do nome: o arquivo exportado
+        // traz uma linha de resumo acima dele.
+        $inicio = null;
+        foreach (array_slice($linhas, 0, self::LINHAS_ANTES_DO_CABECALHO, true) as $posicao => $linha) {
+            $campos = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo(trim((string) $titulo)), $linha);
+            if (in_array('nome', $campos, true)) {
+                $inicio = $posicao;
+                break;
+            }
+        }
+        if ($inicio === null) {
+            $resultado->errosGerais[] = 'A planilha precisa de uma coluna “Nome do projeto” (ou “Projeto”/“Título”) nas primeiras linhas.';
 
             return $resultado;
         }
 
-        $vistos = $this->nomesExistentes($quadro);
-        foreach (array_slice($linhas, 1) as $indice => $linha) {
-            $numero = $indice + 2; // linha 1 é o cabeçalho
+        $titulos = array_map(fn ($titulo) => trim((string) $titulo), $linhas[$inicio]);
+        $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
+        $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
+
+        // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
+        $temTipo = in_array('tipo', $colunas, true);
+        $grupos = [];
+        foreach (array_slice($linhas, $inicio + 1, null, true) as $indice => $linha) {
+            $numero = $indice + 1; // número da linha na planilha
             $valores = [];
             foreach ($colunas as $posicao => $campo) {
                 if ($campo !== null && ! array_key_exists($campo, $valores)) {
@@ -76,34 +92,125 @@ class ImportadorProjetos
             if (implode('', $valores) === '') {
                 continue;
             }
+            if ($temTipo) {
+                $tipo = ColunasProjeto::normalizar($valores['tipo'] ?? '');
+                if ($tipo === 'artigo') {
+                    continue; // artigos não entram no sistema (por enquanto)
+                }
+                if ($tipo !== '' && $tipo !== 'projeto') {
+                    $resultado->erros[] = ['linha' => $numero, 'mensagens' => ["Tipo: “{$valores['tipo']}” não é Projeto nem Artigo"]];
 
-            [$item, $mensagens] = $this->interpretar($valores);
+                    continue;
+                }
+                $valores = $this->doModeloTcc($valores);
+            }
+
+            [$item, $mensagens] = $this->interpretar($valores, separarPorE: ! $temTipo);
             if ($mensagens !== []) {
                 $resultado->erros[] = ['linha' => $numero, 'mensagens' => $mensagens];
 
                 continue;
             }
 
+            // Título repetido (projeto em dupla/trio, um aluno por linha) vira um projeto só.
             $chave = ColunasProjeto::normalizar($item['atributos']['nome']);
-            if (isset($vistos[$chave])) {
-                $resultado->existentes[] = ['linha' => $numero, 'nome' => $item['atributos']['nome']];
+            $grupos[$chave] = isset($grupos[$chave]) ? $this->juntar($grupos[$chave], $numero, $item) : ['linhas' => [$numero], ...$item];
+        }
+
+        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis'])
+            ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
+        foreach ($grupos as $chave => $grupo) {
+            $existente = $existentes[$chave] ?? null;
+            if ($existente === null) {
+                $resultado->novos[] = ['linha' => $grupo['linhas'][0], ...$grupo];
 
                 continue;
             }
-            $vistos[$chave] = true;
-            $resultado->novos[] = ['linha' => $numero, ...$item];
+            // Projeto que já existe: só ganha os alunos que faltam em Dev(s); nada mais muda.
+            $faltam = $this->devsQueFaltamPorCelula($existente->devs_responsaveis, $grupo['celulas_devs']);
+            if ($faltam === []) {
+                $resultado->existentes[] = ['linha' => $grupo['linhas'][0], 'nome' => $grupo['atributos']['nome']];
+            } else {
+                $resultado->atualizados[] = ['linhas' => $grupo['linhas'], 'id' => $existente->id, 'nome' => $existente->nome, 'devs' => $faltam];
+            }
         }
 
         return $resultado;
     }
 
-    // Grava os projetos novos (de uma prévia). Confere de novo os repetidos: alguém pode ter
-    // cadastrado o mesmo projeto entre a prévia e a confirmação. Devolve quantos entraram.
-    public function importar(Quadro $quadro, array $novos): int
+    // Cada campo fica com o primeiro valor preenchido; Dev(s) junta todos, sem repetir.
+    private function juntar(array $grupo, int $numero, array $item): array
     {
-        return DB::transaction(function () use ($quadro, $novos) {
+        $grupo['linhas'][] = $numero;
+        foreach ($item['atributos'] as $campo => $valor) {
+            if (blank($grupo['atributos'][$campo] ?? null) && filled($valor)) {
+                $grupo['atributos'][$campo] = $valor;
+            }
+        }
+        $devs = $this->listaDevs($grupo['atributos']['devs_texto']);
+        $devs = [...$devs, ...$this->devsQueFaltam($devs, $this->listaDevs($item['atributos']['devs_texto']))];
+        $grupo['atributos']['devs_texto'] = $devs === [] ? null : implode(', ', $devs);
+        $grupo['celulas_devs'] = [...$grupo['celulas_devs'], ...$item['celulas_devs']];
+        $grupo['etapas'] = $grupo['etapas'] ?: $item['etapas'];
+        $grupo['nao_finalizado'] = $grupo['nao_finalizado'] || $item['nao_finalizado'];
+
+        return $grupo;
+    }
+
+    // Comparação com um projeto que já existe: cada nome da planilha conta como presente se o nome
+    // inteiro já está em Dev(s) ("Pedro Silva e Souza"); senão, valem as partes ("Arthur e Hugo").
+    private function devsQueFaltamPorCelula(array $atuais, array $celulas): array
+    {
+        $presentes = array_map([ColunasProjeto::class, 'normalizar'], $atuais);
+        $novos = [];
+        foreach ($celulas as ['nome' => $nome, 'partes' => $partes]) {
+            if (! in_array(ColunasProjeto::normalizar($nome), $presentes, true)) {
+                array_push($novos, ...$partes);
+            }
+        }
+
+        return $this->devsQueFaltam($atuais, $novos);
+    }
+
+    private function listaDevs(?string $texto): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== ''));
+    }
+
+    // Os nomes de $novos que ainda não estão em $atuais (sem diferença de acento/maiúsculas), sem repetir.
+    private function devsQueFaltam(array $atuais, array $novos): array
+    {
+        $vistos = array_flip(array_map([ColunasProjeto::class, 'normalizar'], $atuais));
+        $faltam = [];
+        foreach ($novos as $nome) {
+            $chave = ColunasProjeto::normalizar($nome);
+            if (! isset($vistos[$chave])) {
+                $vistos[$chave] = true;
+                $faltam[] = $nome;
+            }
+        }
+
+        return $faltam;
+    }
+
+    // Grava os projetos novos e acrescenta os alunos novos aos existentes (de uma prévia). Confere de
+    // novo: alguém pode ter cadastrado o projeto ou o aluno entre a prévia e a confirmação.
+    public function importar(Quadro $quadro, array $novos, array $atualizados = []): array
+    {
+        return DB::transaction(function () use ($quadro, $novos, $atualizados) {
             $existentes = $this->nomesExistentes($quadro);
             $importados = 0;
+            $alterados = 0;
+
+            foreach ($atualizados as $atualizado) {
+                $projeto = $quadro->projetos()->whereKey($atualizado['id'])->lockForUpdate()->first();
+                $faltam = $projeto ? $this->devsQueFaltam($projeto->devs_responsaveis, $atualizado['devs']) : [];
+                if ($faltam !== []) {
+                    $projeto->devs_responsaveis = [...$projeto->devs_responsaveis, ...$faltam];
+                    $projeto->saveQuietly();
+                    $alterados++;
+                }
+            }
 
             foreach ($novos as $novo) {
                 $chave = ColunasProjeto::normalizar($novo['atributos']['nome']);
@@ -123,12 +230,14 @@ class ImportadorProjetos
                 $importados++;
             }
 
-            return $importados;
+            return ['importados' => $importados, 'atualizados' => $alterados];
         });
     }
 
     // [atributos, etapas, nao_finalizado] de uma linha, ou as mensagens de erro dela.
-    private function interpretar(array $valores): array
+    // $separarPorE: nas planilhas antigas "Arthur e Hugo" são dois devs; no modelo TCC cada célula é
+    // um aluno só, e "Ana Silva e Souza" é um nome.
+    private function interpretar(array $valores, bool $separarPorE = true): array
     {
         $mensagens = [];
 
@@ -140,6 +249,9 @@ class ImportadorProjetos
             $aluno = $aluno !== '' ? $aluno : $partes[2];
         }
 
+        $celulasDevs = array_map(fn ($nome) => ['nome' => $nome, 'partes' => $separarPorE ? $this->listaDevs(preg_replace('/\s+e\s+/iu', ',', $nome)) : [$nome]],
+            $this->listaDevs(str_replace(';', ',', $valores['devs_texto'] ?? '')));
+
         $finalidade = $valores['finalidade'] ?? '';
         $chaveFinalidade = self::FINALIDADES[ColunasProjeto::normalizar($finalidade)] ?? null;
         $atributos = Projeto::normalizarEntrada([
@@ -147,7 +259,7 @@ class ImportadorProjetos
             'professor_cliente' => $professor,
             'aluno_solicitante' => $aluno,
             // Devs separados por vírgula, ponto e vírgula ou " e " ("Arthur e Hugo").
-            'devs_texto' => preg_replace('/;|\s+e\s+/iu', ',', $valores['devs_texto'] ?? ''),
+            'devs_texto' => implode(',', array_merge(...array_column($celulasDevs, 'partes'))),
             'curso_setor_solicitante' => $valores['curso_setor_solicitante'] ?? '',
             // Texto que não está na lista vira "Outro", guardando o que foi escrito.
             'finalidade' => $finalidade === '' ? '' : ($chaveFinalidade ?? 'outro'),
@@ -159,7 +271,7 @@ class ImportadorProjetos
 
         $validador = Validator::make($atributos, Projeto::regras(), Projeto::mensagens());
         foreach ($validador->errors()->messages() as $campo => $lista) {
-            $rotulo = ColunasProjeto::CAMPOS[$campo] ?? ($campo === 'finalidade_outro' ? 'Finalidade' : $campo);
+            $rotulo = ColunasProjeto::ROTULOS[$campo] ?? $campo;
             $mensagens[] = "{$rotulo}: {$lista[0]}";
         }
 
@@ -191,7 +303,19 @@ class ImportadorProjetos
 
         $atributos['devs_texto'] = $atributos['devs_texto'] === '' ? null : $atributos['devs_texto'];
 
-        return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado'], $mensagens];
+        return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
+    }
+
+    // No modelo TCC o aluno vai para Dev(s) e, sem coluna de finalidade, o projeto é de TCC.
+    private function doModeloTcc(array $valores): array
+    {
+        $valores['devs_texto'] = implode(', ', array_filter([$valores['devs_texto'] ?? '', $valores['aluno_solicitante'] ?? '']));
+        $valores['aluno_solicitante'] = '';
+        if (($valores['finalidade'] ?? '') === '') {
+            $valores['finalidade'] = 'TCC';
+        }
+
+        return $valores;
     }
 
     private function nomesExistentes(Quadro $quadro): array
@@ -208,8 +332,9 @@ class ImportadorProjetos
             $conteudo = mb_convert_encoding($conteudo, 'UTF-8', 'Windows-1252');
         }
 
-        $primeira = strtok($conteudo, "\r\n") ?: '';
-        $separador = substr_count($primeira, ';') > substr_count($primeira, ',') ? ';' : ',';
+        // Pelas primeiras linhas, não só a primeira: a linha de resumo da exportação não tem separador.
+        $inicio = implode("\n", array_slice(preg_split('/\r?\n/', $conteudo), 0, self::LINHAS_ANTES_DO_CABECALHO + 1));
+        $separador = substr_count($inicio, ';') > substr_count($inicio, ',') ? ';' : ',';
 
         $arquivo = fopen('php://temp', 'r+');
         fwrite($arquivo, $conteudo);

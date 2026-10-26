@@ -117,14 +117,16 @@ class QuadroTest extends TestCase
 
     // --- Novo semestre ---
 
-    public function test_novo_semestre_cria_o_proximo_quadro_que_vira_o_vigente(): void
+    // O semestre criado antes da hora abre na hora, mas a raiz continua no vigente da data.
+    public function test_novo_semestre_cria_o_proximo_quadro_e_abre_ele(): void
     {
-        $this->post(route('quadros.store'), ['semestre' => '2027.1'])->assertRedirect(route('raiz'));
-        $html = $this->pagina('/');
+        $this->post(route('quadros.store'), ['semestre' => '2027.1'])->assertRedirect(route('quadros.show', $this->quadroDoSemestre('2027.1')));
+        $html = $this->pagina(route('quadros.show', $this->quadroDoSemestre('2027.1'), false));
         $this->assertSeletor($html, 'nav[aria-label=Semestres] a[aria-current=page]', 1, '/2027\.1/');
         $this->assertSeletor($html, '#vazio', texto: '/Nenhum projeto neste semestre/');
         $this->assertSeletor($html, '[role=status]', texto: '/Quadro 2027\.1 criado/');
         $this->assertTrue($this->quadroDoSemestre('2026.2')->projetos()->exists(), 'histórico preservado');
+        $this->assertSeletor($this->pagina('/'), 'h1', 1, 'Semestre 2026.2');
     }
 
     public function test_janela_de_novo_semestre_oferece_o_proximo_com_o_periodo(): void

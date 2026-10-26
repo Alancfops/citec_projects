@@ -18,7 +18,7 @@ class CabecalhoTest extends TestCase
     public function test_cabecalho_tem_o_nome_do_sistema_e_a_logo_fica_no_icone_da_aba(): void
     {
         $html = $this->pagina('/');
-        $this->assertSeletor($html, 'header a', 1, 'Gerenciador de Projetos');
+        $this->assertSeletor($html, 'header a', 1, '/^\s*CITEC\.\s*Gerenciador de Projetos\s*$/'); // "CITEC." só no celular
         $this->assertSeletor($html, 'head link[rel=icon][href$="logo-cesmac-citec.svg"]', 1);
         $logo = $this->assertSeletor($html, '#menu-lateral a[data-dica="Ir para o semestre vigente"]', 1);
         $this->assertSame(route('raiz'), $logo->attr('href'));

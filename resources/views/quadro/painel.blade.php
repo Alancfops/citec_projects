@@ -1,6 +1,6 @@
-{{-- Janela centralizada sobre o quadro (tela cheia no celular): detalhe do projeto, novo, editar ou
-     importar. Detalhe e novo/editar são largos e em duas colunas no computador, para caber sem rolar;
-     a importação usa uma janela branca mais estreita.
+{{-- Janela centralizada sobre o quadro: detalhe do projeto, novo, editar ou importar. Detalhe e
+     novo/editar são largos e em duas colunas no computador, para caber sem rolar, e ocupam a tela toda
+     no celular; a importação é uma janela branca mais estreita, com margem também no celular.
      Fecha com ✕, Esc ou clique no fundo. --}}
 @if (in_array($painel, ['novo', 'importar'], true) || $aberto)
   @php
@@ -8,17 +8,18 @@
     $titulo = match ($painel) { 'novo' => 'Novo projeto', 'editar' => 'Editar projeto', 'importar' => 'Importar projetos', default => $aberto->nome };
     $atual = $detalhe ? $aberto->etapaAtual() : null;
     $concluidas = $detalhe ? $aberto->etapasConcluidas() : 0;
+    $importar = $painel === 'importar';
   @endphp
-  <div class="fixed inset-0 z-40 flex items-stretch justify-center sm:items-center sm:p-6" data-trava-rolagem wire:key="painel-{{ $painel }}-{{ $aberto?->id }}"
+  <div class="fixed inset-0 z-40 flex justify-center {{ $importar ? 'items-center p-4' : 'items-stretch sm:items-center' }} sm:p-6" data-trava-rolagem wire:key="painel-{{ $painel }}-{{ $aberto?->id }}"
        x-data x-init="$nextTick(() => ($el.querySelector('[aria-invalid=true]') ?? $refs.fechar).focus({ preventScroll: true }))"
        x-on:keydown.escape.window="$wire.fecharPainel()">
     <div class="absolute inset-0 bg-slate-950/50" wire:click="fecharPainel" aria-hidden="true"></div>
     <aside role="dialog" aria-modal="true" aria-labelledby="painel-titulo"
-           class="relative flex w-full flex-col overflow-y-auto overscroll-contain shadow-[0_24px_64px_rgba(15,23,43,0.25)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-lg sm:border sm:border-slate-200 {{ $painel === 'importar' ? 'bg-white sm:max-w-2xl' : 'bg-slate-50 sm:max-w-5xl' }}">
+           class="relative flex w-full flex-col overflow-y-auto overscroll-contain shadow-[0_24px_64px_rgba(15,23,43,0.25)] {{ $importar ? 'max-h-[calc(100dvh-2rem)] rounded-lg border border-slate-200 bg-white sm:max-w-2xl' : 'bg-slate-50 sm:rounded-lg sm:border sm:border-slate-200 sm:max-w-5xl' }} sm:max-h-[calc(100dvh-3rem)]">
       <div class="bg-white px-6 pt-5 sm:px-7 {{ $painel === 'importar' ? '' : 'border-b border-slate-200 pb-4' }}">
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="sobretitulo tabular-nums">{{ $painel === 'importar' ? 'Importação' : "Semestre {$quadro}" }}</span>
+            <span class="sobretitulo tabular-nums">{{ $painel === 'importar' ? 'Arquivos' : "Semestre {$quadro}" }}</span>
             @if ($detalhe && $aberto->rotuloFinalidade())
               <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600">{{ $aberto->rotuloFinalidade() }}</span>
             @endif
@@ -46,7 +47,7 @@
         @elseif ($painel === 'novo')
           <p class="mt-1 text-[0.8125rem] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>
         @elseif ($painel === 'importar')
-          <p class="mt-1 text-[0.8125rem] text-slate-600">Os projetos da planilha entram no semestre {{ $quadro }}.</p>
+          <p class="mt-1 text-[0.8125rem] text-slate-600">Selecione a planilha com os projetos. Eles entram no semestre {{ $quadro }}.</p>
         @endif
       </div>
 
@@ -76,6 +77,16 @@
                 <div class="flex-1">
                   <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
                 </div>
+              </div>
+              {{-- Excluir: discreto e separado das ações do dia a dia, sempre com confirmação. --}}
+              <div class="border-t border-slate-200 pt-4">
+                <button type="button" wire:click="excluir"
+                        data-confirmar-titulo="Excluir projeto?" data-confirmar-botao="Excluir projeto" data-confirmar-perigo
+                        data-confirmar="“{{ $aberto->nome }}” sai do sistema com as etapas, a observação e os anexos (os arquivos são apagados). Não dá para desfazer."
+                        class="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 -ml-2 text-[0.8125rem] font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-600">
+                  <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
+                  Excluir projeto
+                </button>
               </div>
             </div>
           </div>

@@ -57,20 +57,28 @@
 
   --shadow-cartao: 0 2px 3px rgb(15 23 43 / 0.025), 0 5px 15px rgb(15 23 43 / 0.025);
 
-  /* Pontos de troca do layout 10% maiores, junto com a base de 110% (abaixo): o sistema fica igual ao
-     zoom de 110% do navegador, que o usuário achou mais legível (23/10/2026). Media query em rem não
-     segue o font-size do html, por isso os valores já vêm multiplicados (padrão × 1,1). */
+  /* Pontos de troca do layout acompanhando a escala (abaixo). Media query em rem não segue o font-size
+     do html, por isso os valores já vêm multiplicados. Celular (sm, md): padrão × 1,1, como a base de
+     110%. Computador (lg em diante): × 0,99, como o zoom de 90% sobre os 110% que o usuário achou mais
+     confortável no computador (26/10/2026). */
   --breakpoint-sm: 44rem;
   --breakpoint-md: 52.8rem;
-  --breakpoint-lg: 70.4rem;
-  --breakpoint-xl: 88rem;
-  --breakpoint-2xl: 105.6rem;
+  --breakpoint-lg: 63.36rem;
+  --breakpoint-xl: 79.2rem;
+  --breakpoint-2xl: 95.04rem;
 }
 
-/* Base 10% maior que a do navegador (respeita quem já aumentou a fonte padrão). Tudo em rem cresce
-   junto: textos, espaçamentos, ícones. Medidas novas: rem, não px (px não acompanha). */
+/* Celular: base 10% maior que a do navegador (23/10/2026; respeita quem já aumentou a fonte padrão).
+   Computador (a partir do md): 90% disso, 99% (26/10/2026: o zoom de 90% ficou mais confortável no
+   monitor). Tudo em rem acompanha: textos, espaçamentos, ícones. Medidas novas: rem, não px. */
 html {
   font-size: 110%;
+}
+
+@media (width >= 52.8rem) {
+  html {
+    font-size: 99%;
+  }
 }
 
 /* Janela ou painel aberto (painel do projeto, busca geral, novo semestre, filtros do celular): a página
@@ -101,6 +109,22 @@ html:has([data-trava-rolagem]) {
 
   .botao-texto {
     @apply inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  /* Ação destrutiva (excluir semestre): contorno vermelho; preenche de vermelho ao passar o mouse
+     ou ao tocar/clicar (no celular não há hover, só o :active). */
+  .botao-perigo {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-red-600 px-3 text-[0.8125rem] font-semibold text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600;
+  }
+
+  .botao-perigo:active {
+    @apply border-red-700 bg-red-700 text-white;
+  }
+
+  @media (hover: hover) {
+    .botao-perigo:hover {
+      @apply border-red-600 bg-red-600 text-white;
+    }
   }
 
   /* Botão de ícone transparente (tema, fechar, menu). */
@@ -206,6 +230,11 @@ html:has([data-trava-rolagem]) {
 .dark .text-red-600,
 .dark .text-red-700 { color: #fca5a5; }
 .dark .border-red-600 { border-color: #f87171; }
+.dark .botao-perigo { border-color: #f87171; color: #fca5a5; }
+.dark .botao-perigo:active { border-color: #b91c1c; background-color: #b91c1c; color: #fff; }
+@media (hover: hover) {
+  .dark .botao-perigo:hover { border-color: #dc2626; background-color: #dc2626; color: #fff; }
+}
 
 /* Ícones SVG cinza (lupa, setas): clareados para aparecer no fundo escuro. */
 .dark img[src*='/icones/'] { filter: brightness(1.7); }
