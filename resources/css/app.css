@@ -111,6 +111,22 @@ html:has([data-trava-rolagem]) {
     @apply inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
+  /* Ação destrutiva (excluir semestre): contorno vermelho; preenche de vermelho ao passar o mouse
+     ou ao tocar/clicar (no celular não há hover, só o :active). */
+  .botao-perigo {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-red-600 px-3 text-[0.8125rem] font-semibold text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600;
+  }
+
+  .botao-perigo:active {
+    @apply border-red-700 bg-red-700 text-white;
+  }
+
+  @media (hover: hover) {
+    .botao-perigo:hover {
+      @apply border-red-600 bg-red-600 text-white;
+    }
+  }
+
   /* Botão de ícone transparente (tema, fechar, menu). */
   .botao-icone {
     @apply inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
@@ -214,6 +230,11 @@ html:has([data-trava-rolagem]) {
 .dark .text-red-600,
 .dark .text-red-700 { color: #fca5a5; }
 .dark .border-red-600 { border-color: #f87171; }
+.dark .botao-perigo { border-color: #f87171; color: #fca5a5; }
+.dark .botao-perigo:active { border-color: #b91c1c; background-color: #b91c1c; color: #fff; }
+@media (hover: hover) {
+  .dark .botao-perigo:hover { border-color: #dc2626; background-color: #dc2626; color: #fff; }
+}
 
 /* Ícones SVG cinza (lupa, setas): clareados para aparecer no fundo escuro. */
 .dark img[src*='/icones/'] { filter: brightness(1.7); }

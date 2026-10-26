@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,40 @@ class Quadro extends Model implements Stringable
     public function projetos(): HasMany
     {
         return $this->hasMany(Projeto::class);
+    }
+
+    // Só o semestre vazio sai (criado por engano): sem projetos, sem projetos transferidos dele (o selo
+    // "Transferido de" aponta para ele) e que não seja o vigente (a raiz o recriaria na hora).
+    public function podeSerExcluido(): bool
+    {
+        return $this->motivoParaNaoExcluir() === null;
+    }
+
+    // O aviso do botão "Excluir semestre" quando ele não pode sair (null = pode).
+    public function motivoParaNaoExcluir(): ?string
+    {
+        $projetos = $this->projetos()->count();
+
+        return match (true) {
+            $projetos > 0 => "O semestre {$this->semestre} não pode ser excluído porque tem ".($projetos === 1 ? '1 projeto. Exclua ou transfira o projeto antes.' : "{$projetos} projetos. Exclua ou transfira os projetos antes."),
+            $this->ehVigente() => "O semestre {$this->semestre} é o vigente e não pode ser excluído.",
+            Projeto::where('quadro_origem_id', $this->id)->exists() => "O semestre {$this->semestre} não pode ser excluído porque projetos foram transferidos dele para outros semestres.",
+            default => null,
+        };
+    }
+
+    // Um projeto criado ou transferido para cá entre a conferência e o delete: a FK recusa (false).
+    public function excluir(): bool
+    {
+        if (! $this->podeSerExcluido()) {
+            return false;
+        }
+
+        try {
+            return (bool) $this->delete();
+        } catch (QueryException) {
+            return false;
+        }
     }
 
     public static function regras(): array

@@ -41,6 +41,11 @@ semestre.
   marcado à mão e trava o cálculo até o projeto ser retomado.
 - Ao final de um semestre, iniciar um novo quadro (ex: 2027.1) sem apagar os
   projetos do quadro anterior — eles ficam no histórico.
+- Excluir semestre só quando ele está vazio (criado por engano): sem projetos, sem
+  projetos transferidos dele e que não seja o vigente. Semestre com projetos é
+  histórico permanente.
+- Excluir projeto pela janela do projeto, com confirmação: sai com as etapas, a
+  observação e os anexos (os arquivos são apagados). Não dá para desfazer.
 - Buscar (sem diferenciar acento/maiúsculas), filtrar por status e ordenar a tabela
   do quadro; a tabela é paginada (50 projetos por página).
 - Buscar projetos em **todos os semestres** de uma vez (página "Buscar projetos",

@@ -7,10 +7,11 @@
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
   $semestreVigente = \App\Models\Quadro::semestrePara(today());
   $total = array_sum($contagens);
+  $filtrosAtivos = ($status !== '' ? 1 : 0) + count($finalidades);
 @endphp
 {{-- Etapas no computador: a página tem a altura da tela e o quadro ocupa o que sobra (as colunas rolam
      por dentro), sem rolagem da página. --}}
-<div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
+<div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false, filtros: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false; filtros = false">
   @include('partials.menu-lateral')
   @include('partials.janela-exportar', [
     'rota' => 'quadros.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
@@ -71,6 +72,20 @@
             <span class="size-1.5 rounded-full bg-emerald-700" aria-hidden="true"></span>
             <span>{{ $contagens['concluido'] }} {{ $contagens['concluido'] === 1 ? 'concluído' : 'concluídos' }}</span>
           </p>
+          {{-- Sempre à vista, contornado de vermelho (preenche ao passar o mouse ou clicar). Só o semestre
+               vazio que não é o vigente (criado por engano) sai, com confirmação; nos outros o clique abre
+               uma janela só de aviso com o motivo. --}}
+          <button type="button" id="excluir-semestre" wire:click="excluirSemestre"
+                  @if ($motivoExclusao)
+                    data-confirmar-titulo="Não é possível excluir" data-confirmar-aviso data-confirmar="{{ $motivoExclusao }}"
+                  @else
+                    data-confirmar-titulo="Excluir semestre {{ $quadro }}?" data-confirmar-botao="Excluir semestre" data-confirmar-perigo
+                    data-confirmar="O semestre {{ $quadro }} não tem projetos e sai do menu de semestres. Dá para criá-lo de novo depois, se for o próximo da sequência."
+                  @endif
+                  class="botao-perigo mt-3 h-8">
+              <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
+              Excluir semestre
+            </button>
         </div>
         <a id="novo-projeto-movel" href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo']) }}" wire:click.prevent="novo"
            class="botao-acao h-9 shrink-0 px-3 py-0 md:hidden">
@@ -105,26 +120,39 @@
           @if ($dir !== '')<input type="hidden" name="dir" value="{{ $dir }}">@endif
         </form>
 
-        <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex self-start rounded-md border border-slate-200 bg-white p-0.5 md:self-auto">
+        {{-- Celular: o botão "Filtros" (abre a janela de status e finalidade) e a troca de visão só com ícones, numa linha. --}}
+        <div class="flex items-center justify-between gap-2">
+        <button type="button" id="abrir-filtros" x-on:click="filtros = true" aria-haspopup="dialog" aria-controls="filtros-movel"
+                class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-[0.8125rem] font-semibold md:hidden {{ $filtrosAtivos ? 'border-transparent bg-primary-100 text-primary-700' : 'border-slate-200 bg-white text-slate-700' }}">
+          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>
+          Filtros
+          @if ($filtrosAtivos)
+            <span class="quantidade rounded bg-primary px-1.5 text-[0.6875rem] font-bold text-white tabular-nums">{{ $filtrosAtivos }}</span>
+          @endif
+        </button>
+
+        <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
           @foreach (['tabela' => 'Tabela', 'etapas' => 'Etapas'] as $chave => $rotulo)
             @php $ativa = $visao === $chave; @endphp
             <a href="{{ route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except(['visao', 'page'])->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"
                role="radio" aria-checked="{{ $ativa ? 'true' : 'false' }}" wire:click.prevent="mudarVisao('{{ $chave }}')"
-               class="inline-flex h-8 items-center gap-1.5 rounded px-3 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-primary {{ $ativa ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100' }}">
+               class="inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[0.8125rem] font-semibold focus-visible:outline-2 md:px-3 focus-visible:outline-primary {{ $ativa ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100' }}">
               @if ($chave === 'etapas')
                 <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/></svg>
               @else
                 <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 6.5h13M1.5 10h13M6 6.5v7"/></svg>
               @endif
-              {{ $rotulo }}
+              <span class="max-md:sr-only">{{ $rotulo }}</span>
             </a>
           @endforeach
         </div>
+        </div>
       </div>
 
-      {{-- Status (chips com contagem) e finalidade (menu de várias escolhas), à vista também no celular. --}}
-      <div class="mt-5 mb-6 flex items-center gap-2">
-        <div id="filtros-linha" class="flex flex-wrap items-center gap-2">
+      {{-- Computador: status (chips com contagem) e finalidade (menu de várias escolhas) numa linha.
+           Celular: ficam na janela aberta pelo botão "Filtros" (abaixo), para não encher a tela. --}}
+      <div class="mb-6 md:mt-5">
+        <div id="filtros-linha" class="flex flex-wrap items-center gap-2 max-md:hidden">
           <fieldset class="flex flex-wrap gap-2">
             <legend class="sr-only">Filtrar por status</legend>
             @foreach (['' => ['Todos', 'todos', $total]] + collect(\App\Models\Projeto::STATUS)->mapWithKeys(fn ($s) => [$s => [\App\Models\Projeto::rotuloDoStatus($s), $s, $contagens[$s]]])->all() as $valor => [$rotulo, $chave, $contagem])
@@ -160,6 +188,59 @@
           </details>
         </div>
 
+        {{-- Janela de filtros (celular): sobe de baixo, aplica na hora e "Ver N projetos" fecha. --}}
+        <div x-show="filtros" x-cloak x-bind:data-trava-rolagem="filtros" class="fixed inset-0 z-40 md:hidden">
+          <div class="absolute inset-0 bg-slate-950/50" x-on:click="filtros = false" aria-hidden="true"></div>
+          <div id="filtros-movel" role="dialog" aria-modal="true" aria-labelledby="filtros-movel-titulo"
+               class="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-xl border-t border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,43,0.18)]">
+            <div class="flex items-start justify-between gap-4 px-5 pt-5">
+              <div>
+                <span class="sobretitulo">Semestre {{ $quadro }}</span>
+                <h2 id="filtros-movel-titulo" class="mt-1 text-xl font-extrabold text-slate-900">Filtros</h2>
+              </div>
+              <button type="button" x-on:click="filtros = false" aria-label="Fechar filtros" class="botao-icone -mt-1 -mr-2">
+                <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+              </button>
+            </div>
+
+            <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+              <fieldset>
+                <legend class="mb-2 text-xs font-bold tracking-wide text-slate-600 uppercase">Status</legend>
+                <div class="flex flex-wrap gap-2">
+                  @foreach (['' => ['Todos', $total]] + collect(\App\Models\Projeto::STATUS)->mapWithKeys(fn ($s) => [$s => [\App\Models\Projeto::rotuloDoStatus($s), $contagens[$s]]])->all() as $valor => [$rotulo, $contagem])
+                    <label class="group shrink-0">
+                      <input type="radio" name="status_movel" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
+                      <span class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 peer-checked:border-primary peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                        {{ $rotulo }}
+                        <span class="rounded bg-slate-100 px-1.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums group-has-checked:bg-primary-50 group-has-checked:text-primary-700">{{ $contagem }}</span>
+                      </span>
+                    </label>
+                  @endforeach
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend class="mb-2 text-xs font-bold tracking-wide text-slate-600 uppercase">Finalidade</legend>
+                <div class="divide-y divide-slate-200 rounded-md border border-slate-200">
+                  @foreach ($rotulosFinalidade as $chave => $rotulo)
+                    <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm text-slate-700 has-checked:bg-primary-50 has-checked:text-primary-700">
+                      <input type="checkbox" name="finalidade_movel[]" value="{{ $chave }}" wire:model.live="finalidades" @checked(in_array($chave, $finalidades, true)) class="size-4 rounded border-slate-300 accent-primary">
+                      {{ $rotulo }}
+                    </label>
+                  @endforeach
+                </div>
+                <p class="mt-1.5 text-xs text-slate-600">Nenhuma marcada mostra todas.</p>
+              </fieldset>
+            </div>
+
+            <div class="flex gap-2 border-t border-slate-200 px-5 py-4">
+              <button type="button" wire:click="limparFiltros" class="botao-secundario cursor-pointer disabled:cursor-default disabled:opacity-50" @disabled(! $filtrosAtivos)>Limpar</button>
+              <button type="button" id="ver-projetos" x-on:click="filtros = false" class="botao-acao flex-1 cursor-pointer">
+                Ver {{ $exportaveis }} {{ $exportaveis === 1 ? 'projeto' : 'projetos' }}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

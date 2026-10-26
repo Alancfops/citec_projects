@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Telas;
 
+use App\Livewire\QuadroProjetos;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 // Layout do celular (design de 26/10/2026): cabeçalho enxuto com um menu "⋯" (Exportar, Importar,
-// tema), "Novo projeto" ao lado do título e os filtros de status à vista.
+// tema), "Novo projeto" ao lado do título e os filtros numa janela aberta pelo botão "Filtros".
 class CelularTest extends TestCase
 {
     private function pagina(string $url): string
@@ -37,15 +39,54 @@ class CelularTest extends TestCase
         $this->assertStringContainsString('painel=novo', $botao->attr('href'));
     }
 
-    public function test_filtros_de_status_e_finalidade_ficam_a_vista_no_celular(): void
+    public function test_no_celular_filtros_ficam_numa_janela_aberta_pelo_botao(): void
     {
-        $html = $this->pagina('/?status=concluido');
-        $linha = $this->assertSeletor($html, '#filtros-linha', 1);
-        $this->assertStringNotContainsString('hidden', $linha->attr('class'));
-        $this->assertSame(5, $linha->filter('input[type=radio][name=status]')->count());
-        $this->assertSame(1, $linha->filter('#filtro-finalidade')->count());
-        $this->assertSeletor($html, '#filtros-movel', 0);
+        $html = $this->pagina('/?status=concluido&finalidade=tcc');
+        $this->assertStringContainsString('max-md:hidden', $this->assertSeletor($html, '#filtros-linha', 1)->attr('class'));
+
+        $botao = $this->assertSeletor($html, '#abrir-filtros[aria-haspopup=dialog]', 1, '/Filtros/');
+        $this->assertStringContainsString('md:hidden', $botao->attr('class'));
+        $this->assertSame('2', trim($botao->filter('.quantidade')->text()), 'status + uma finalidade');
+
+        $janela = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
+        $this->assertSame(5, $janela->filter('input[type=radio][wire\\:model\\.live=status]')->count());
+        $this->assertSame(6, $janela->filter('input[type=checkbox][wire\\:model\\.live=finalidades]')->count());
+        $this->assertMatchesRegularExpression('/Ver \d+ projetos?/', $janela->filter('#ver-projetos')->text());
+    }
+
+    public function test_sem_filtro_o_botao_nao_mostra_quantidade(): void
+    {
+        $botao = $this->assertSeletor($this->pagina('/'), '#abrir-filtros', 1);
+        $this->assertSame(0, $botao->filter('.quantidade')->count());
+    }
+
+    public function test_limpar_filtros_zera_status_e_finalidade(): void
+    {
+        Livewire::test(QuadroProjetos::class)
+            ->set('status', 'concluido')->set('finalidades', ['tcc'])
+            ->call('limparFiltros')
+            ->assertSet('status', '')->assertSet('finalidades', [])->assertSet('finalidade', '');
+    }
+
+    public function test_no_registro_a_etapa_fica_na_janela_de_filtros_no_celular(): void
+    {
+        $html = $this->pagina(route('registro', ['etapa' => 'documentacao']));
+        $this->assertStringContainsString('max-md:hidden', $this->assertSeletor($html, '#filtro-etapa-registro', 1)->attr('class'));
+
+        $botao = $this->assertSeletor($html, '#abrir-filtros[aria-haspopup=dialog]', 1, '/Filtros/');
+        $this->assertStringContainsString('md:hidden', $botao->attr('class'));
+        $this->assertSame('1', trim($botao->filter('.quantidade')->text()));
+
+        $janela = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
+        $this->assertSame(6, $janela->filter('input[type=radio][wire\\:model\\.live=etapa]')->count());
+        $this->assertMatchesRegularExpression('/Ver \d+ projetos?/', $janela->filter('#ver-projetos')->text());
+    }
+
+    public function test_registro_nas_etapas_nao_tem_botao_de_filtros(): void
+    {
+        $html = $this->pagina(route('registro', ['visao' => 'etapas']));
         $this->assertSeletor($html, '#abrir-filtros', 0);
+        $this->assertSeletor($html, '#filtros-movel', 0);
     }
 
     // --- Janela de exportar (celular e computador) ---
