@@ -22,12 +22,16 @@ class ExportacaoController extends Controller
             ->get();
         $nome = "projetos-{$quadro}";
 
+        $descricao = $this->descreverFiltros($filtros);
+        $total = $quadro->projetos()->count();
+
         if ($formato === 'pdf') {
-            return $exportador->pdf($projetos, $quadro, $this->descreverFiltros($filtros), "{$nome}.pdf");
+            return $exportador->pdf($projetos, $quadro, "Projetos do semestre {$quadro}", $this->resumo($projetos->count(), $total, $descricao, ' · '),
+                false, "{$nome}.pdf");
         }
 
         $linhas = [ColunasProjeto::cabecalho(), ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto))];
-        $resumo = 'Projetos do semestre '.$this->resumo($quadro, $projetos->count(), $quadro->projetos()->count(), $this->descreverFiltros($filtros));
+        $resumo = "Projetos do semestre {$quadro}. ".$this->resumo($projetos->count(), $total, $descricao, '. ').($descricao === '' ? '.' : '');
 
         return $formato === 'xlsx'
             ? $exportador->xlsx($linhas, "{$nome}.xlsx", "Projetos {$quadro}", $resumo)
@@ -47,14 +51,12 @@ class ExportacaoController extends Controller
             : $exportador->csv($linhas, 'modelo-importacao-projetos.csv');
     }
 
-    // "2026.2. 4 de 19 projetos. Status: Concluído" (com filtro) ou "2026.2. 19 projetos." (sem).
-    private function resumo(Quadro $quadro, int $exportados, int $total, string $filtros): string
+    // "4 de 19 projetos<separador>Status: Concluído" (com filtro) ou "19 projetos" (sem).
+    private function resumo(int $exportados, int $total, string $filtros, string $separador): string
     {
-        $contagem = fn (int $n) => $n === 1 ? '1 projeto' : "{$n} projetos";
+        $contagem = $total === 1 ? '1 projeto' : "{$total} projetos";
 
-        return $filtros === '' && $exportados === $total
-            ? "{$quadro}. {$contagem($total)}."
-            : "{$quadro}. {$exportados} de {$contagem($total)}. {$filtros}";
+        return $filtros === '' ? $contagem : "{$exportados} de {$contagem}{$separador}{$filtros}";
     }
 
     private function descreverFiltros(array $filtros): string

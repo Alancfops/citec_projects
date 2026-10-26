@@ -2,6 +2,7 @@
 
 namespace App\Planilhas;
 
+use App\Models\Quadro;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 use OpenSpout\Common\Entity\Row;
@@ -52,10 +53,17 @@ class ExportadorProjetos
         }, $nomeArquivo, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
-    public function pdf(Collection $projetos, $quadro, string $filtros, string $nomeArquivo): Response
+    // A4 deitado, com "Página X de Y" no rodapé de cada folha (o cabeçalho da tabela se repete).
+    public function pdf(Collection $projetos, Quadro $quadro, string $titulo, string $resumo, bool $registro, string $nomeArquivo): Response
     {
-        return Pdf::loadView('exportacao.pdf', compact('projetos', 'quadro', 'filtros'))
-            ->setPaper('a4', 'landscape')
-            ->download($nomeArquivo);
+        $pdf = Pdf::loadView('exportacao.pdf', compact('projetos', 'quadro', 'titulo', 'resumo', 'registro'))
+            ->setPaper('a4', 'landscape');
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $canvas->page_text($canvas->get_width() - 92, $canvas->get_height() - 22, 'Página {PAGE_NUM} de {PAGE_COUNT}',
+            $dompdf->getFontMetrics()->getFont('DejaVu Sans'), 7, [0.443, 0.443, 0.478]);
+
+        return $pdf->download($nomeArquivo);
     }
 }

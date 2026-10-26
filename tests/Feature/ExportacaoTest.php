@@ -101,16 +101,48 @@ class ExportacaoTest extends TestCase
         $this->assertStringStartsWith('%PDF', $resposta->getContent());
     }
 
-    public function test_pdf_monta_a_tabela_com_titulo_e_os_projetos(): void
+    private function htmlPdf(bool $registro = false, string $resumo = '3 de 12 projetos · Status: Concluído'): string
     {
-        $html = view('exportacao.pdf', [
-            'quadro' => $this->quadroDoSemestre('2026.2'),
-            'projetos' => $this->quadroDoSemestre('2026.2')->projetos()->with('etapas')->get(),
-            'filtros' => 'Status: Concluído',
+        $quadro = $this->quadroDoSemestre('2026.2');
+
+        return view('exportacao.pdf', [
+            'quadro' => $quadro,
+            'projetos' => $quadro->projetos()->with('etapas')->get(),
+            'titulo' => $registro ? 'Registro de software · 2026.2' : 'Projetos do semestre 2026.2',
+            'resumo' => $resumo,
+            'registro' => $registro,
         ])->render();
+    }
+
+    public function test_pdf_tem_as_duas_logos_titulo_e_resumo(): void
+    {
+        $html = $this->htmlPdf();
+        $this->assertSeletor($html, 'img[alt="CESMAC"]', 1);
+        $this->assertSeletor($html, 'img[alt="CITEC"]', 1);
         $this->assertSeletor($html, 'h1', 1, '/Projetos do semestre 2026\.2/');
+        $this->assertStringContainsString('3 de 12 projetos · Status: Concluído', $html);
         $this->assertSeletor($html, 'table.projetos tbody tr', 12);
-        $this->assertStringContainsString('Status: Concluído', $html);
+    }
+
+    public function test_pdf_colunas_sem_contato_e_com_aluno_solicitante(): void
+    {
+        $titulos = $this->assertSeletor($this->htmlPdf(), 'table.projetos thead th', 7)->each(fn ($th) => trim($th->text()));
+        $this->assertSame(['Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Status'], $titulos);
+    }
+
+    public function test_pdf_do_registro_tem_etapa_do_registro(): void
+    {
+        $html = $this->htmlPdf(registro: true);
+        $this->assertSame('Etapa do registro', trim($this->assertSeletor($html, 'table.projetos thead th', 7)->last()->text()));
+        $this->assertSeletor($html, '.pilula', 0);
+        $this->assertSeletor($html, 'h1', 1, '/Registro de software · 2026\.2/');
+    }
+
+    public function test_pdf_baixado_leva_titulo_e_resumo_do_filtro(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'pdf', 'status' => 'concluido']))
+            ->assertOk()->assertDownload('projetos-2026.2.pdf');
     }
 
     public function test_formato_desconhecido_responde_404(): void
