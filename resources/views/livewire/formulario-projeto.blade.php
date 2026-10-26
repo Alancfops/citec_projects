@@ -1,9 +1,10 @@
 {{-- Janela larga como a do detalhe, com os campos num cartão branco em duas colunas (uma no celular),
      para caber sem rolar: primeiro o que aparece no cartão do quadro (nome, professor, curso, devs,
-     etapa), depois os detalhes; a observação ocupa a linha toda. --}}
+     etapa), depois os detalhes; a observação ocupa a linha toda. Etapa e Finalidade usam a caixa de
+     seleção do sistema (partials/seletor-lista), que grava a escolha na hora. --}}
 <form wire:submit="salvar" class="flex flex-col gap-4"
       x-data x-on:formulario-com-erro.window="$nextTick(() => $el.querySelector('[aria-invalid=true]')?.focus())">
-  <div class="grid gap-x-5 gap-y-3.5 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2">
+  <div class="grid gap-x-5 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2">
     <div class="contents">
       @foreach ([
         'nome' => ['Nome do projeto*', null],
@@ -17,14 +18,13 @@
       @unless ($projeto)
         <div class="space-y-1.5">
           <label for="etapa" class="rotulo-campo">Etapa</label>
-          <div class="relative">
-            <select id="etapa" wire:model="etapa" aria-describedby="etapa_ajuda" class="campo cursor-pointer appearance-none pr-9">
-              @foreach ([...\App\Models\Etapa::ROTULOS_NOME, 'concluido' => 'Concluídos'] as $chave => $rotulo)
-                <option value="{{ $chave }}" @selected($etapa === $chave)>{{ $rotulo }}</option>
-              @endforeach
-            </select>
-            <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="14" height="14" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-          </div>
+          @include('partials.seletor-lista', [
+            'id' => 'etapa', 'rotulo' => 'Etapa', 'descricao' => 'etapa_ajuda',
+            'opcoes' => [...\App\Models\Etapa::ROTULOS_NOME, 'concluido' => 'Concluídos'],
+            'atual' => $etapa,
+            'acao' => fn ($valor) => "\$set('etapa', '{$valor}')",
+            'classe' => 'campo',
+          ])
           <p id="etapa_ajuda" class="text-xs text-slate-500">As etapas anteriores entram como concluídas.</p>
         </div>
       @endunless
@@ -33,37 +33,35 @@
     <div class="contents">
       @include('projetos.campo-texto', ['campo' => 'aluno_solicitante', 'rotulo' => 'Aluno solicitante', 'dica' => null, 'valor' => $aluno_solicitante])
 
-      {{-- O campo "Qual finalidade?" aparece por CSS (:has) quando "Outro" está marcado — funciona antes
-           do JS carregar e ao reabrir o formulário com erro. O Alpine só leva o foco até ele: com a lista
-           fechada, setas e letras trocam a opção a cada tecla, e aí não puxamos o foco (quem só passou
-           por "Outro" seria tirado da lista). O campo é o próximo no Tab. --}}
+      {{-- "Qual finalidade?" só aparece com "Outro" escolhido, ao lado da lista (a janela não cresce).
+           Escolher "Outro" leva o foco até ele (o campo nasce na volta do servidor e se foca se a escolha
+           acabou de acontecer); abrir o formulário de um projeto que já tem "Outro" não puxa o foco. A
+           lista abre para cima: embaixo dela não há espaço na janela. --}}
       @php $erroFinalidade = $errors->first('finalidade'); @endphp
-      <div class="group/finalidade flex flex-col gap-4"
-           x-data="{ porTeclado: false }">
-        <div class="space-y-1.5">
+      <div class="grid gap-3 {{ $finalidade === 'outro' ? 'grid-cols-2' : '' }}" x-data="{ escolheuOutro: false }">
+        <div class="min-w-0 space-y-1.5">
           <label for="finalidade" class="rotulo-campo {{ $erroFinalidade ? 'text-red-600' : '' }}">Finalidade</label>
-          <div class="relative">
-            <select id="finalidade" wire:model="finalidade"
-                    x-on:keydown="porTeclado = /^(Arrow|Page|Home$|End$|\S$)/.test($event.key)"
-                    x-on:change="if ($event.target.value === 'outro' && ! porTeclado) $nextTick(() => $refs.outro.focus()); porTeclado = false"
-                    @if ($erroFinalidade) aria-invalid="true" aria-describedby="finalidade_ajuda" @endif
-                    class="campo cursor-pointer appearance-none pr-9 {{ $erroFinalidade ? 'campo-com-erro' : '' }}">
-              <option value="" @selected(blank($finalidade))>Não informada</option>
-              @foreach (\App\Models\Projeto::ROTULOS_FINALIDADE as $chave => $rotulo)
-                <option value="{{ $chave }}" @selected($finalidade === $chave)>{{ $rotulo }}</option>
-              @endforeach
-            </select>
-            <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="14" height="14" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-          </div>
+          @include('partials.seletor-lista', [
+            'id' => 'finalidade', 'rotulo' => 'Finalidade',
+            'opcoes' => ['' => 'Não informada', ...\App\Models\Projeto::ROTULOS_FINALIDADE],
+            'atual' => in_array($finalidade, \App\Models\Projeto::FINALIDADES, true) ? $finalidade : '',
+            'acao' => fn ($valor) => "\$set('finalidade', '{$valor}')",
+            'aoEscolher' => "escolheuOutro = valor === 'outro'",
+            'paraCima' => true,
+            'erro' => (bool) $erroFinalidade, 'descricao' => $erroFinalidade ? 'finalidade_ajuda' : null,
+            'classe' => 'campo '.($erroFinalidade ? 'campo-com-erro' : ''),
+          ])
           @if ($erroFinalidade)
             <p id="finalidade_ajuda" class="text-xs font-medium text-red-600">{{ $erroFinalidade }}</p>
           @endif
         </div>
 
-        <div id="finalidade_outro_campo" class="hidden group-has-[option[value=outro]:checked]/finalidade:block">
-          @include('projetos.campo-texto', ['campo' => 'finalidade_outro', 'rotulo' => 'Qual finalidade?*', 'dica' => null,
-            'valor' => $finalidade_outro, 'atributos' => 'x-ref=outro'])
-        </div>
+        @if ($finalidade === 'outro')
+          <div id="finalidade_outro_campo" class="min-w-0">
+            @include('projetos.campo-texto', ['campo' => 'finalidade_outro', 'rotulo' => 'Qual finalidade?*', 'dica' => null,
+              'valor' => $finalidade_outro, 'atributos' => 'x-init="if (escolheuOutro) { escolheuOutro = false; $nextTick(() => $el.focus()) }"'])
+          </div>
+        @endif
       </div>
 
       @include('projetos.campo-texto', ['campo' => 'orientador', 'rotulo' => 'Orientador', 'dica' => null, 'valor' => $orientador])

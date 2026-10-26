@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -33,6 +34,18 @@ class Projeto extends Model
     ];
 
     public const FINALIDADES = ['tcc', 'mestrado', 'pos_graduacao', 'uso_interno', 'outro'];
+
+    // Registro de software (área "Acompanhar publicação"): o projeto concluído passa por estas etapas,
+    // na ordem; "registrado" é o fim (certificado emitido pelo INPI).
+    public const ROTULOS_ETAPA_REGISTRO = [
+        'documentacao' => 'Documentação',
+        'autorizacoes' => 'Autorizações',
+        'pedido' => 'Pedido no INPI',
+        'analise' => 'Em análise',
+        'registrado' => 'Registrado',
+    ];
+
+    public const ETAPAS_REGISTRO = ['documentacao', 'autorizacoes', 'pedido', 'analise', 'registrado'];
 
     public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador', 'observacao'];
@@ -78,6 +91,9 @@ class Projeto extends Model
         });
 
         static::created(fn (Projeto $projeto) => $projeto->criarEtapas());
+
+        // O banco apaga as linhas dos anexos em cascata; os arquivos no disco saem aqui.
+        static::deleting(fn (Projeto $projeto) => $projeto->anexos->each->delete());
     }
 
     public function quadro(): BelongsTo
@@ -96,6 +112,32 @@ class Projeto extends Model
         $ordem = implode(', ', array_map(fn ($nome) => "'{$nome}'", Etapa::NOMES));
 
         return $this->hasMany(Etapa::class)->orderByRaw("array_position(ARRAY[{$ordem}]::varchar[], etapas.nome)");
+    }
+
+    // Em ordem de chegada.
+    public function anexos(): HasMany
+    {
+        return $this->hasMany(Anexo::class)->orderBy('anexos.created_at')->orderBy('anexos.id');
+    }
+
+    public function anexarArquivo(UploadedFile $arquivo): Anexo
+    {
+        $anexo = new Anexo;
+        $anexo->projeto_id = $this->id;
+        $anexo->guardarArquivo($arquivo);
+        $anexo->save();
+
+        return $anexo;
+    }
+
+    public function anexarLink(string $url, ?string $nome): Anexo
+    {
+        $anexo = new Anexo;
+        $anexo->projeto_id = $this->id;
+        $anexo->definirLink($url, $nome);
+        $anexo->save();
+
+        return $anexo;
     }
 
     // Texto em branco vira null em qualquer atribuição (formulário, create, update).
@@ -222,6 +264,34 @@ class Projeto extends Model
         $query->comStatus($status)->comFinalidades($finalidades)->buscar($q)->ordenarPor($sort, $dir);
     }
 
+    // Registro de software: só os concluídos. Quem for reaberto sai e volta na mesma etapa ao concluir de novo.
+    public function scopeEmRegistro(Builder $query): void
+    {
+        $query->where('projetos.status', 'concluido');
+    }
+
+    // No registro e ainda não registrado (o número no item "Registro de software" do menu).
+    public function scopePendenteDeRegistro(Builder $query): void
+    {
+        $query->emRegistro()->where(fn (Builder $query) => $query->whereNull('projetos.etapa_registro')
+            ->orWhere('projetos.etapa_registro', '!=', 'registrado'));
+    }
+
+    // Etapa vazia conta como a primeira; etapa desconhecida não filtra.
+    public function scopeNaEtapaDoRegistro(Builder $query, ?string $etapa): void
+    {
+        if (! in_array($etapa, self::ETAPAS_REGISTRO, true)) {
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($etapa) {
+            $query->where('projetos.etapa_registro', $etapa);
+            if ($etapa === self::ETAPAS_REGISTRO[0]) {
+                $query->orWhereNull('projetos.etapa_registro');
+            }
+        });
+    }
+
     // Busca em todos os semestres, mais recente primeiro, com o quadro carregado (sem N+1).
     public static function buscaGeral(?string $q, ?string $status = null): Builder
     {
@@ -318,6 +388,20 @@ class Projeto extends Model
         $this->unsetRelation('quadroOrigem');
     }
 
+    // Arrastar o cartão no quadro do registro (ou escolher a etapa na tabela). Só vale para concluídos.
+    public function moverRegistroPara(string $etapa): void
+    {
+        if (! in_array($etapa, self::ETAPAS_REGISTRO, true)) {
+            throw new \InvalidArgumentException("Etapa de registro desconhecida: {$etapa}");
+        }
+        if ($this->status !== 'concluido') {
+            throw new \InvalidArgumentException('Só projetos concluídos entram no registro.');
+        }
+
+        $this->etapa_registro = $etapa;
+        $this->save();
+    }
+
     // Marcado: vira "Não finalizado". Desmarcado: volta ao status calculado pelas etapas.
     public function definirNaoFinalizado(bool $marcado): void
     {
@@ -376,6 +460,27 @@ class Projeto extends Model
     public function naoFinalizado(): bool
     {
         return $this->status === 'nao_finalizado';
+    }
+
+    public function etapaRegistro(): string
+    {
+        return $this->etapa_registro ?? self::ETAPAS_REGISTRO[0];
+    }
+
+    public function rotuloEtapaRegistro(): string
+    {
+        return self::ROTULOS_ETAPA_REGISTRO[$this->etapaRegistro()];
+    }
+
+    // 1 a 5, para o progresso do cartão.
+    public function posicaoNoRegistro(): int
+    {
+        return array_search($this->etapaRegistro(), self::ETAPAS_REGISTRO, true) + 1;
+    }
+
+    public function registrado(): bool
+    {
+        return $this->etapaRegistro() === 'registrado';
     }
 
     // Primeira etapa ainda não concluída, na ordem do fluxo (coluna do kanban, janela do projeto, PDF); null = todas concluídas.

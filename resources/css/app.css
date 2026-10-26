@@ -56,6 +56,21 @@
   --color-emerald-700: #047857;
 
   --shadow-cartao: 0 2px 3px rgb(15 23 43 / 0.025), 0 5px 15px rgb(15 23 43 / 0.025);
+
+  /* Pontos de troca do layout 10% maiores, junto com a base de 110% (abaixo): o sistema fica igual ao
+     zoom de 110% do navegador, que o usuário achou mais legível (23/10/2026). Media query em rem não
+     segue o font-size do html, por isso os valores já vêm multiplicados (padrão × 1,1). */
+  --breakpoint-sm: 44rem;
+  --breakpoint-md: 52.8rem;
+  --breakpoint-lg: 70.4rem;
+  --breakpoint-xl: 88rem;
+  --breakpoint-2xl: 105.6rem;
+}
+
+/* Base 10% maior que a do navegador (respeita quem já aumentou a fonte padrão). Tudo em rem cresce
+   junto: textos, espaçamentos, ícones. Medidas novas: rem, não px (px não acompanha). */
+html {
+  font-size: 110%;
 }
 
 /* Janela ou painel aberto (painel do projeto, busca geral, novo semestre, filtros do celular): a página
@@ -95,7 +110,7 @@ html:has([data-trava-rolagem]) {
 
   /* Sobretítulo azul pequeno em caixa alta (janelas, painel de busca). */
   .sobretitulo {
-    @apply block text-[11px] font-extrabold tracking-wide text-primary uppercase;
+    @apply block text-[0.6875rem] font-extrabold tracking-wide text-primary uppercase;
   }
 
   .campo {

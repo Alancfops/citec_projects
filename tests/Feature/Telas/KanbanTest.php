@@ -77,15 +77,13 @@ class KanbanTest extends TestCase
         $this->assertSame(5, $cartao->filter('[data-etapa]')->count());
     }
 
-    public function test_cada_etapa_tem_o_mais_para_projeto_novo_nela_e_o_rodape_conta_os_projetos(): void
+    public function test_cada_etapa_tem_o_mais_para_projeto_novo_nela(): void
     {
         $html = $this->pagina();
         $this->assertSeletor($html, '[data-coluna-kanban] a[data-novo-na-etapa]', 5);
         $this->assertSame("novo('design')", $this->coluna($html, 'design')->filter('a[data-novo-na-etapa]')->attr('wire:click.prevent'));
         $this->assertStringContainsString('etapa=design', $this->coluna($html, 'design')->filter('a[data-novo-na-etapa]')->attr('href'));
         $this->assertSame(0, $this->coluna($html, 'concluido')->filter('a[data-novo-na-etapa]')->count());
-        $this->assertSeletor($html, '#total-kanban', 1, '12 de 12 projetos neste quadro');
-        $this->assertSeletor($this->pagina('/?visao=etapas&q=foto'), '#total-kanban', 1, '/^\s*1 de 12/');
     }
 
     public function test_busca_e_filtro_valem_nas_etapas(): void

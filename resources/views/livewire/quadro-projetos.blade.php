@@ -64,7 +64,7 @@
     </div>
   @endif
 
-  <main class="mx-auto flex w-full max-w-[1900px] flex-1 flex-col pt-6 md:min-h-0 md:pt-7">
+  <main class="mx-auto flex w-full max-w-[118.75rem] flex-1 flex-col pt-6 md:min-h-0 md:pt-7">
     <div class="flex flex-col px-4 md:px-8">
       @unless ($quadro->is($vigente))
         <p class="mb-4 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
@@ -73,23 +73,10 @@
         </p>
       @endunless
 
-      {{-- Etapas: os indicadores do quadro (quantos aparecem e a legenda das cores das etapas) acima do título. --}}
-      @if ($visao === 'etapas')
-        <div id="indicadores-kanban" class="mb-4 flex flex-wrap justify-between gap-x-6 gap-y-2 text-xs text-slate-600">
-          @php $noQuadro = collect($colunas)->sum(fn ($coluna) => $coluna['projetos']->count()); @endphp
-          <span id="total-kanban">{{ $noQuadro }} de {{ $total }} {{ $total === 1 ? 'projeto' : 'projetos' }} neste quadro</span>
-          <span class="flex gap-4" aria-hidden="true">
-            <span class="flex items-center gap-1.5"><i class="h-[3px] w-3 bg-primary"></i>Etapa atual</span>
-            <span class="flex items-center gap-1.5"><i class="h-[3px] w-3 bg-accent"></i>Em revisão</span>
-            <span class="flex items-center gap-1.5"><i class="h-[3px] w-3 bg-emerald-700"></i>Etapa concluída</span>
-          </span>
-        </div>
-      @endif
-
       <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <div>
           <h1 class="text-[1.75rem] leading-tight font-extrabold tracking-tight text-slate-900">Semestre {{ $quadro }}</h1>
-          <p id="resumo-semestre" class="mt-2 flex items-center gap-2 text-[13px] text-slate-600">
+          <p id="resumo-semestre" class="mt-2 flex items-center gap-2 text-[0.8125rem] text-slate-600">
             <span>{{ $total }} {{ $total === 1 ? 'projeto' : 'projetos' }}</span><span aria-hidden="true">·</span>
             <span class="size-1.5 rounded-full bg-emerald-700" aria-hidden="true"></span>
             <span>{{ $contagens['concluido'] }} {{ $contagens['concluido'] === 1 ? 'concluído' : 'concluídos' }}</span>
@@ -104,16 +91,16 @@
       {{-- Busca do semestre: aplicada na hora pelo Livewire (sem JS, o formulário GET faz o mesmo). O
            atalho "Todos os semestres" abre o painel de busca geral, levando o termo junto. --}}
       <div class="mt-7 flex flex-col gap-3 border-b border-slate-200 pb-5 md:flex-row md:items-center md:justify-between">
-        <form method="get" action="{{ route('quadros.show', $quadro) }}" role="search" class="w-full md:w-[min(36rem,55vw)]">
-          <div class="flex h-11 w-full items-center overflow-hidden rounded-md border border-slate-200 bg-white pr-1 transition-shadow focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-100">
+        <form method="get" action="{{ route('quadros.show', $quadro) }}" role="search" class="w-full md:w-[min(42rem,60vw)]">
+          <div class="flex h-12 w-full items-center overflow-hidden rounded-md border border-slate-200 bg-white pr-1 transition-shadow focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-100">
             <div class="relative h-full min-w-0 flex-1">
               <label for="q" class="sr-only">Buscar neste semestre</label>
               <img src="{{ asset('icones/busca.svg') }}" alt="" width="15" height="15" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
               <input type="search" id="q" name="q" value="{{ $q }}" wire:model.live.debounce.300ms="q" placeholder="Buscar neste semestre…" autocomplete="off"
-                     class="h-full w-full border-0 bg-transparent pr-2 pl-9 text-[13px] text-slate-900 placeholder:text-slate-500 focus:outline-none">
+                     class="h-full w-full border-0 bg-transparent pr-2 pl-9 text-[0.8125rem] text-slate-900 placeholder:text-slate-500 focus:outline-none">
             </div>
             <a id="buscar-todos" href="{{ route('quadros.show', ['quadro' => $quadro, 'painel' => 'busca', 'busca' => $q !== '' ? $q : null]) }}" wire:click.prevent="buscar"
-               class="inline-flex h-8 shrink-0 items-center gap-1.5 border-l border-slate-200 px-3 text-[13px] font-semibold whitespace-nowrap text-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary">
+               class="inline-flex h-8 shrink-0 items-center gap-1.5 border-l border-slate-200 px-3 text-[0.8125rem] font-semibold whitespace-nowrap text-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary">
               <span class="max-sm:sr-only">Todos os semestres</span>
               <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h11m0 0-4-4m4 4-4 4"/></svg>
             </a>
@@ -128,7 +115,7 @@
             @php $ativa = $visao === $chave; @endphp
             <a href="{{ route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except(['visao', 'page'])->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"
                role="radio" aria-checked="{{ $ativa ? 'true' : 'false' }}" wire:click.prevent="mudarVisao('{{ $chave }}')"
-               class="inline-flex h-8 items-center gap-1.5 rounded px-3 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-primary {{ $ativa ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100' }}">
+               class="inline-flex h-8 items-center gap-1.5 rounded px-3 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-primary {{ $ativa ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100' }}">
               @if ($chave === 'etapas')
                 <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/></svg>
               @else
@@ -150,9 +137,9 @@
             @foreach (['' => ['Todos', 'todos', $total]] + collect(\App\Models\Projeto::STATUS)->mapWithKeys(fn ($s) => [$s => [\App\Models\Projeto::rotuloDoStatus($s), $s, $contagens[$s]]])->all() as $valor => [$rotulo, $chave, $contagem])
               <label class="group shrink-0">
                 <input type="radio" name="status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
-                <span class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 peer-not-checked:hover:border-primary-300 peer-checked:border-transparent peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                <span class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 peer-not-checked:hover:border-primary-300 peer-checked:border-transparent peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
                   {{ $rotulo }}
-                  <span id="contador_{{ $chave }}" class="rounded bg-slate-100 px-1.5 text-[11px] font-bold text-slate-600 tabular-nums group-has-checked:bg-primary-50 group-has-checked:text-primary-700">{{ $contagem }}</span>
+                  <span id="contador_{{ $chave }}" class="rounded bg-slate-100 px-1.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums group-has-checked:bg-primary-50 group-has-checked:text-primary-700">{{ $contagem }}</span>
                 </span>
               </label>
             @endforeach
@@ -160,7 +147,7 @@
 
           {{-- Finalidade: várias de uma vez, num menu para não alongar a barra de filtros. --}}
           <details id="filtro-finalidade" class="group relative shrink-0" x-data x-on:click.outside="$el.removeAttribute('open')">
-            <summary class="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border px-3 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden {{ $finalidades ? 'border-transparent bg-primary-100 text-primary-700' : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300' }}">
+            <summary class="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border px-3 text-[0.8125rem] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden {{ $finalidades ? 'border-transparent bg-primary-100 text-primary-700' : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300' }}">
               Finalidade: {{ $resumoFinalidade }}
               <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="12" height="12">
             </summary>
@@ -239,6 +226,12 @@
     </div>
 
     @if ($visao === 'etapas')
+      {{-- Etapas: entre os filtros e o quadro, a legenda das cores das etapas. --}}
+      <div id="indicadores-kanban" aria-hidden="true" class="flex shrink-0 flex-wrap gap-x-4 gap-y-2 px-4 pb-3 text-xs text-slate-600 md:px-8">
+        <span class="flex items-center gap-1.5"><i class="h-[3px] w-3 bg-primary"></i>Etapa atual</span>
+        <span class="flex items-center gap-1.5"><i class="h-[3px] w-3 bg-accent"></i>Em revisão</span>
+        <span class="flex items-center gap-1.5"><i class="h-[3px] w-3 bg-emerald-700"></i>Etapa concluída</span>
+      </div>
       @include('quadro.kanban')
     @else
       @include('quadro.tabela')

@@ -4,7 +4,10 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     @include('projetos.pilula-status', ['projeto' => $projeto])
     <button type="button" wire:click="alternarNaoFinalizado" class="botao-secundario cursor-pointer px-3 py-1.5 text-xs"
-            @unless ($projeto->naoFinalizado()) wire:confirm="Marcar “{{ $projeto->nome }}” como não finalizado? O projeto sai do andamento até ser retomado." @endunless>
+            @unless ($projeto->naoFinalizado())
+              data-confirmar-titulo="Marcar como não finalizado?" data-confirmar-botao="Marcar como não finalizado"
+              data-confirmar="“{{ $projeto->nome }}” sai do andamento até ser retomado. Dá para desfazer depois com “Retomar projeto”."
+            @endunless>
       {{ $projeto->naoFinalizado() ? 'Retomar projeto' : 'Marcar como não finalizado' }}
     </button>
   </div>
