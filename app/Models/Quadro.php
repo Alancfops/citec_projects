@@ -105,9 +105,24 @@ class Quadro extends Model implements Stringable
         return ($periodo === '1' ? 'Janeiro — Junho' : 'Julho — Dezembro').", {$ano}";
     }
 
+    // Pela data, sem consultar o banco (o menu pergunta isso para cada semestre).
     public function ehVigente(): bool
     {
-        return $this->is(static::vigente());
+        return $this->semestre === static::semestrePara(Carbon::today());
+    }
+
+    // Semestre criado antes da hora ("AAAA.N" compara bem como texto: ano com 4 dígitos, período 1 ou 2).
+    public function ehFuturo(): bool
+    {
+        return strcmp($this->semestre, static::semestrePara(Carbon::today())) > 0;
+    }
+
+    // Primeiro dia do semestre: 01/01 (AAAA.1) ou 01/07 (AAAA.2).
+    public function inicio(): Carbon
+    {
+        [$ano, $periodo] = array_map('intval', explode('.', $this->semestre));
+
+        return Carbon::create($ano, $periodo === 1 ? 1 : 7, 1);
     }
 
     public function __toString(): string

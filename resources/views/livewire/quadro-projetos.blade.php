@@ -5,7 +5,7 @@
   $resumoFinalidade = match (count($finalidades)) { 0 => 'todas', 1 => $rotulosFinalidade[$finalidades[0]], default => count($finalidades).' selecionadas' };
   $colunaOrdenada = $this->colunaOrdenada();
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
-  $vigente = \App\Models\Quadro::vigente();
+  $semestreVigente = \App\Models\Quadro::semestrePara(today());
   $total = array_sum($contagens);
 @endphp
 {{-- Etapas no computador: a página tem a altura da tela e o quadro ocupa o que sobra (as colunas rolam
@@ -56,12 +56,7 @@
 
   <main class="mx-auto flex w-full max-w-[118.75rem] flex-1 flex-col pt-6 md:min-h-0 md:pt-7">
     <div class="flex flex-col px-4 md:px-8">
-      @unless ($quadro->is($vigente))
-        <p class="mb-4 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
-          Você está vendo o semestre <strong>{{ $quadro }}</strong>, que já passou.
-          <a href="{{ route('raiz') }}" class="font-semibold underline">Ir para o vigente</a>
-        </p>
-      @endunless
+      @include('partials.aviso-semestre', ['rotaVigente' => 'raiz'])
 
       <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <div>

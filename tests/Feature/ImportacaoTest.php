@@ -163,6 +163,27 @@ class ImportacaoTest extends TestCase
         $this->assertSame([$antes->orientador, $antes->status, $antes->professor_cliente], [$depois->orientador, $depois->status, $depois->professor_cliente]);
     }
 
+    public function test_modelo_tcc_nao_parte_nome_com_e(): void
+    {
+        $atributos = $this->analisar([self::CABECALHO_TCC, ['Ana Silva e Souza', 'Projeto', 'App X', '']])->novos[0]['atributos'];
+        $this->assertSame('Ana Silva e Souza', $atributos['devs_texto']);
+    }
+
+    public function test_dev_com_e_no_nome_reimporta_como_ja_existente(): void
+    {
+        $this->projetoChamado(self::INCLUSAO)->update(['devs_texto' => 'Pedro Silva e Souza, Rafa Torres']);
+        $resultado = $this->analisar([['Projeto', 'Dev(s)'], [self::INCLUSAO, 'Pedro Silva e Souza, Rafa Torres']]);
+
+        $this->assertSame([], $resultado->atualizados);
+        $this->assertSame([['linha' => 2, 'nome' => self::INCLUSAO]], $resultado->existentes);
+    }
+
+    public function test_planilha_antiga_com_devs_unidos_por_e_acrescenta_so_quem_falta(): void
+    {
+        $resultado = $this->analisar([['Nome', 'Devs'], [self::INCLUSAO, 'Rafa Torres e Hugo']]);
+        $this->assertSame(['Hugo'], $resultado->atualizados[0]['devs']);
+    }
+
     public function test_projeto_existente_sem_aluno_novo_continua_ja_existente(): void
     {
         $resultado = $this->analisar([self::CABECALHO_TCC, ['Rafa Torres', 'Projeto', self::INCLUSAO, '']]);

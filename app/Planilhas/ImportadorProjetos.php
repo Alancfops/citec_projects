@@ -105,7 +105,7 @@ class ImportadorProjetos
                 $valores = $this->doModeloTcc($valores);
             }
 
-            [$item, $mensagens] = $this->interpretar($valores);
+            [$item, $mensagens] = $this->interpretar($valores, separarPorE: ! $temTipo);
             if ($mensagens !== []) {
                 $resultado->erros[] = ['linha' => $numero, 'mensagens' => $mensagens];
 
@@ -127,7 +127,7 @@ class ImportadorProjetos
                 continue;
             }
             // Projeto que já existe: só ganha os alunos que faltam em Dev(s); nada mais muda.
-            $faltam = $this->devsQueFaltam($existente->devs_responsaveis, $this->listaDevs($grupo['atributos']['devs_texto']));
+            $faltam = $this->devsQueFaltamPorCelula($existente->devs_responsaveis, $grupo['celulas_devs']);
             if ($faltam === []) {
                 $resultado->existentes[] = ['linha' => $grupo['linhas'][0], 'nome' => $grupo['atributos']['nome']];
             } else {
@@ -150,10 +150,26 @@ class ImportadorProjetos
         $devs = $this->listaDevs($grupo['atributos']['devs_texto']);
         $devs = [...$devs, ...$this->devsQueFaltam($devs, $this->listaDevs($item['atributos']['devs_texto']))];
         $grupo['atributos']['devs_texto'] = $devs === [] ? null : implode(', ', $devs);
+        $grupo['celulas_devs'] = [...$grupo['celulas_devs'], ...$item['celulas_devs']];
         $grupo['etapas'] = $grupo['etapas'] ?: $item['etapas'];
         $grupo['nao_finalizado'] = $grupo['nao_finalizado'] || $item['nao_finalizado'];
 
         return $grupo;
+    }
+
+    // Comparação com um projeto que já existe: cada nome da planilha conta como presente se o nome
+    // inteiro já está em Dev(s) ("Pedro Silva e Souza"); senão, valem as partes ("Arthur e Hugo").
+    private function devsQueFaltamPorCelula(array $atuais, array $celulas): array
+    {
+        $presentes = array_map([ColunasProjeto::class, 'normalizar'], $atuais);
+        $novos = [];
+        foreach ($celulas as ['nome' => $nome, 'partes' => $partes]) {
+            if (! in_array(ColunasProjeto::normalizar($nome), $presentes, true)) {
+                array_push($novos, ...$partes);
+            }
+        }
+
+        return $this->devsQueFaltam($atuais, $novos);
     }
 
     private function listaDevs(?string $texto): array
@@ -219,7 +235,9 @@ class ImportadorProjetos
     }
 
     // [atributos, etapas, nao_finalizado] de uma linha, ou as mensagens de erro dela.
-    private function interpretar(array $valores): array
+    // $separarPorE: nas planilhas antigas "Arthur e Hugo" são dois devs; no modelo TCC cada célula é
+    // um aluno só, e "Ana Silva e Souza" é um nome.
+    private function interpretar(array $valores, bool $separarPorE = true): array
     {
         $mensagens = [];
 
@@ -231,6 +249,9 @@ class ImportadorProjetos
             $aluno = $aluno !== '' ? $aluno : $partes[2];
         }
 
+        $celulasDevs = array_map(fn ($nome) => ['nome' => $nome, 'partes' => $separarPorE ? $this->listaDevs(preg_replace('/\s+e\s+/iu', ',', $nome)) : [$nome]],
+            $this->listaDevs(str_replace(';', ',', $valores['devs_texto'] ?? '')));
+
         $finalidade = $valores['finalidade'] ?? '';
         $chaveFinalidade = self::FINALIDADES[ColunasProjeto::normalizar($finalidade)] ?? null;
         $atributos = Projeto::normalizarEntrada([
@@ -238,7 +259,7 @@ class ImportadorProjetos
             'professor_cliente' => $professor,
             'aluno_solicitante' => $aluno,
             // Devs separados por vírgula, ponto e vírgula ou " e " ("Arthur e Hugo").
-            'devs_texto' => preg_replace('/;|\s+e\s+/iu', ',', $valores['devs_texto'] ?? ''),
+            'devs_texto' => implode(',', array_merge(...array_column($celulasDevs, 'partes'))),
             'curso_setor_solicitante' => $valores['curso_setor_solicitante'] ?? '',
             // Texto que não está na lista vira "Outro", guardando o que foi escrito.
             'finalidade' => $finalidade === '' ? '' : ($chaveFinalidade ?? 'outro'),
@@ -282,7 +303,7 @@ class ImportadorProjetos
 
         $atributos['devs_texto'] = $atributos['devs_texto'] === '' ? null : $atributos['devs_texto'];
 
-        return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado'], $mensagens];
+        return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
     }
 
     // No modelo TCC o aluno vai para Dev(s) e, sem coluna de finalidade, o projeto é de TCC.

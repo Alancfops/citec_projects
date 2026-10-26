@@ -234,5 +234,7 @@ class ExportacaoTest extends TestCase
         $html = $this->get(route('registro'))->getContent();
         $this->assertSeletor($html, '[data-aviso-exportacao]', 1, '/Vai exportar/');
         $this->assertSeletor($html, 'a[href*="/registro/exportar/pdf"]', 1);
+        // No registro o botão fica na borda direita: o painel abre para a esquerda (não estoura no celular).
+        $this->assertSeletor($html, 'div.right-0 > [data-aviso-exportacao]', 1);
     }
 }

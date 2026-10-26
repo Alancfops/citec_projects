@@ -1,7 +1,7 @@
 @php
   $filtros = $this->filtros();
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
-  $vigente = \App\Models\Quadro::vigente();
+  $semestreVigente = \App\Models\Quadro::semestrePara(today());
   $total = array_sum($contagens);
   $registrados = $contagens['registrado'];
 @endphp
@@ -23,7 +23,7 @@
       <div class="flex items-center gap-2">
         @php $filtrosExportacao = collect($filtros)->only(['q', 'etapa'])->all(); @endphp
         @include('partials.aviso-exportacao', [
-          'rota' => 'quadros.registro.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
+          'rota' => 'quadros.registro.exportar', 'alinhar' => 'direita', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
           'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
         ])
         <span class="mx-1.5 hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true"></span>
@@ -34,12 +34,7 @@
 
   <main class="mx-auto flex w-full max-w-[118.75rem] flex-1 flex-col pt-6 md:min-h-0 md:pt-7">
     <div class="flex flex-col px-4 md:px-8">
-      @unless ($quadro->is($vigente))
-        <p class="mb-4 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
-          Você está vendo o semestre <strong>{{ $quadro }}</strong>, que já passou.
-          <a href="{{ route('registro') }}" class="font-semibold underline">Ir para o vigente</a>
-        </p>
-      @endunless
+      @include('partials.aviso-semestre', ['rotaVigente' => 'registro'])
 
       <div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
         <div>
