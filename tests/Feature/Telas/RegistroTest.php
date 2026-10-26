@@ -1,0 +1,195 @@
+<?php
+
+namespace Tests\Feature\Telas;
+
+use App\Livewire\RegistroProjetos;
+use App\Models\Projeto;
+use App\Models\Quadro;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+// Área "Acompanhar publicação": os projetos concluídos do semestre no registro de software, em tabela
+// ou em colunas pela etapa do registro (arrastáveis), como o quadro de desenvolvimento.
+class RegistroTest extends TestCase
+{
+    private function pagina(string $url = '/registro'): string
+    {
+        $resposta = $this->get($url);
+        $resposta->assertOk();
+
+        return $resposta->getContent();
+    }
+
+    private function coluna(string $html, string $chave)
+    {
+        return $this->assertSeletor($html, "[data-coluna-registro={$chave}]", 1);
+    }
+
+    public function test_tabela_mostra_so_os_concluidos_do_semestre_vigente(): void
+    {
+        $html = $this->pagina();
+
+        $this->assertSeletor($html, 'h1', 1, 'Semestre 2026.2');
+        $this->assertSeletor($html, '#resumo-registro', 1, '/2 projetos no registro\s*·\s*0 registrados/');
+        $linhas = $this->assertSeletor($html, '#registro-linhas [data-linha-registro]', 2);
+        $this->assertMatchesRegularExpression('/Frontend acessível/', $linhas->eq(0)->text());
+        $this->assertMatchesRegularExpression('/Identifica foto/', $linhas->eq(1)->text());
+        $this->assertSeletor($html, '#registro-linhas', 1, '/Documentação/');
+    }
+
+    public function test_outro_semestre_pelo_endereco_do_quadro(): void
+    {
+        $antigo = $this->quadroDoSemestre('2026.1');
+
+        $html = $this->pagina(route('quadros.registro', $antigo));
+
+        $this->assertSeletor($html, 'h1', 1, 'Semestre 2026.1');
+        $this->assertSeletor($html, '#registro-linhas [data-linha-registro]', 3);
+    }
+
+    public function test_nome_do_projeto_abre_o_projeto_no_quadro_de_desenvolvimento(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+
+        $link = $this->assertSeletor($this->pagina(), "#linha-registro-{$foto->id} a", 1, '/Identifica foto/');
+
+        $this->assertSame(route('quadros.show', ['quadro' => $foto->quadro_id, 'projeto' => $foto->id]), $link->attr('href'));
+    }
+
+    public function test_etapa_escolhida_na_tabela_move_o_projeto_no_registro(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+        $opcoes = $this->assertSeletor($this->pagina(), "#linha-registro-{$foto->id} [role=listbox] [role=option]", 5);
+        $this->assertSame(Projeto::ETAPAS_REGISTRO, $opcoes->each(fn ($opcao) => $opcao->attr('data-valor')));
+        $this->assertSame("moverRegistro({$foto->id}, 'pedido')", $opcoes->eq(2)->attr('wire:click'));
+
+        $tela = Livewire::test(RegistroProjetos::class)->call('moverRegistro', $foto->id, 'pedido');
+
+        $this->assertSame('pedido', $foto->fresh()->etapa_registro);
+        $this->assertSeletor($tela->html(), "#linha-registro-{$foto->id} [role=option][aria-selected=true]", 1, '/Pedido no INPI/');
+        $this->assertSeletor($tela->html(), "#etapa-registro-{$foto->id}", 1, '/Pedido no INPI/');
+    }
+
+    public function test_filtro_por_etapa_com_contagens(): void
+    {
+        $this->projetoChamado('Identifica foto')->moverRegistroPara('registrado');
+
+        $html = $this->pagina();
+        $this->assertSeletor($html, '#resumo-registro', 1, '/2 projetos no registro\s*·\s*1 registrado/');
+        $this->assertSeletor($html, '#contador_registro_todas', 1, '2');
+        $this->assertSeletor($html, '#contador_registro_documentacao', 1, '1');
+        $this->assertSeletor($html, '#contador_registro_registrado', 1, '1');
+
+        $filtrado = $this->pagina('/registro?etapa=registrado');
+        $this->assertSeletor($filtrado, '#registro-linhas [data-linha-registro]', 1, '/Identifica foto/');
+
+        Livewire::test(RegistroProjetos::class)->set('etapa', 'documentacao')
+            ->assertSee('Frontend acessível')->assertDontSee('Identifica foto');
+    }
+
+    public function test_busca_no_registro(): void
+    {
+        $html = $this->pagina('/registro?q=foto');
+
+        $this->assertSeletor($html, '#registro-linhas [data-linha-registro]', 1, '/Identifica foto/');
+    }
+
+    public function test_semestre_sem_concluidos_mostra_aviso(): void
+    {
+        $quadro = Quadro::create(['semestre' => '2027.1']);
+
+        $html = $this->pagina(route('quadros.registro', $quadro));
+
+        $this->assertSeletor($html, '#registro-vazio', 1, '/Nenhum projeto concluído neste semestre ainda/');
+    }
+
+    // --- Visão "Etapas" ---
+
+    public function test_uma_coluna_por_etapa_do_registro(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+        $foto->moverRegistroPara('analise');
+
+        $html = $this->pagina('/registro?visao=etapas');
+
+        $colunas = $this->assertSeletor($html, '[data-coluna-registro]', 5);
+        $this->assertSame(Projeto::ETAPAS_REGISTRO, $colunas->each(fn ($coluna) => $coluna->attr('data-coluna-registro')));
+        $this->assertSame(1, $this->coluna($html, 'analise')->filter("#cartao-registro-{$foto->id}")->count());
+        $this->assertSame('1', trim($this->coluna($html, 'documentacao')->filter('.contagem')->text()));
+        $this->assertStringContainsString('Nenhum projeto nesta etapa', $this->coluna($html, 'pedido')->text());
+        $this->assertSeletor($html, '#registro-linhas', 0);
+    }
+
+    public function test_arrastar_cartao_move_o_projeto_e_ignora_o_que_nao_e_do_registro(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+        $emAndamento = $this->projetoChamado('Biomedcells 2.0');
+        $deOutroSemestre = $this->projetoChamado('AgilPlack');
+
+        $tela = Livewire::withQueryParams(['visao' => 'etapas'])->test(RegistroProjetos::class)
+            ->call('moverRegistro', $foto->id, 'autorizacoes')
+            ->call('moverRegistro', $foto->id, 'outra')
+            ->call('moverRegistro', $emAndamento->id, 'pedido')
+            ->call('moverRegistro', $deOutroSemestre->id, 'pedido');
+
+        $this->assertSame('autorizacoes', $foto->fresh()->etapa_registro);
+        $this->assertNull($emAndamento->fresh()->etapa_registro);
+        $this->assertNull($deOutroSemestre->fresh()->etapa_registro);
+        $this->assertSeletor($tela->html(), "[data-coluna-registro=autorizacoes] #cartao-registro-{$foto->id}", 1);
+    }
+
+    public function test_numero_de_consultas_nao_cresce_com_os_projetos(): void
+    {
+        $contar = function (string $url) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get($url)->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+
+        $antes = [$contar('/registro'), $contar('/registro?visao=etapas')];
+        $quadro = Quadro::vigente();
+        foreach (range(1, 5) as $n) {
+            $projeto = new Projeto(['nome' => "Extra {$n}", 'devs_texto' => 'Ana']);
+            $projeto->status = 'concluido';
+            $quadro->projetos()->save($projeto);
+        }
+
+        $this->assertSame($antes, [$contar('/registro'), $contar('/registro?visao=etapas')]);
+    }
+
+    // --- Menu lateral: as duas áreas e os semestres agrupados por ano ---
+
+    public function test_menu_tem_as_duas_areas_com_a_atual_marcada(): void
+    {
+        $vigente = Quadro::vigente();
+
+        $registro = $this->assertSeletor($this->pagina(), '#menu-lateral nav[aria-label=Áreas] a', 2);
+        $this->assertSame(route('quadros.show', $vigente), $registro->eq(0)->attr('href'));
+        $this->assertMatchesRegularExpression('/Desenvolvimento/', $registro->eq(0)->text());
+        $this->assertSame(route('quadros.registro', $vigente), $registro->eq(1)->attr('href'));
+        $this->assertSame('page', $registro->eq(1)->attr('aria-current'));
+
+        $desenvolvimento = $this->assertSeletor($this->pagina('/'), '#menu-lateral nav[aria-label=Áreas] a', 2);
+        $this->assertSame('page', $desenvolvimento->eq(0)->attr('aria-current'));
+        $this->assertNull($desenvolvimento->eq(1)->attr('aria-current'));
+    }
+
+    public function test_semestres_agrupados_por_ano_e_levam_para_a_mesma_area(): void
+    {
+        Quadro::create(['semestre' => '2025.2']);
+
+        $html = $this->pagina();
+        $anos = $this->assertSeletor($html, 'nav[aria-label=Semestres] details[data-ano]', 2);
+        $this->assertSame(['2026', '2025'], $anos->each(fn ($ano) => $ano->attr('data-ano')));
+        $this->assertNotNull($anos->eq(0)->attr('open'), 'o ano do semestre aberto vem expandido');
+        $this->assertNull($anos->eq(1)->attr('open'), 'anos anteriores vêm recolhidos');
+        $this->assertSame(2, $anos->eq(0)->filter('a')->count());
+
+        $antigo = $this->quadroDoSemestre('2026.1');
+        $this->assertSame(route('quadros.registro', $antigo), $anos->eq(0)->filter('a')->eq(1)->attr('href'));
+        $this->assertSame('page', $anos->eq(0)->filter('a')->eq(0)->attr('aria-current'));
+    }
+}

@@ -38,6 +38,16 @@ class Cores
         'concluida' => 'bg-emerald-600 text-white',
     ];
 
+    // Etapa do registro de software: a primeira como "não iniciado", as do meio em andamento, registrado em verde.
+    public static function etapaRegistro(string $etapa): string
+    {
+        return match ($etapa) {
+            'documentacao' => self::STATUS['nao_iniciado'],
+            'registrado' => self::STATUS['concluido'],
+            default => self::STATUS['em_andamento'],
+        };
+    }
+
     public static function status(?string $status): string
     {
         return self::STATUS[$status] ?? self::STATUS['nao_iniciado'];

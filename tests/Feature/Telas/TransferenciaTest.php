@@ -43,8 +43,9 @@ class TransferenciaTest extends TestCase
     {
         $destino = $this->quadro2027();
         $tela = Livewire::test(TransferirProjeto::class, ['projeto' => $this->projeto()]);
-        $opcoes = $this->assertSeletor($tela->call('abrir')->html(), 'select#semestre-destino option[value]:not([value=""])', 2);
-        $this->assertSame(['2027.1', '2026.1'], $opcoes->each(fn ($opcao) => trim($opcao->text())));
+        $opcoes = $this->assertSeletor($tela->call('abrir')->html(), '#semestre-destino-opcoes[role=listbox] [role=option]', 2);
+        $this->assertSame(['Semestre 2027.1', 'Semestre 2026.1'], $opcoes->each(fn ($opcao) => trim($opcao->text())));
+        $this->assertSame("\$set('destino', '{$destino->id}')", $opcoes->eq(0)->attr('wire:click'));
 
         $tela->set('destino', $destino->id)->call('transferir')
             ->assertHasNoErrors()

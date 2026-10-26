@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\AnexoController;
 use App\Http\Controllers\ExportacaoController;
 use App\Http\Controllers\QuadroController;
 use App\Livewire\QuadroProjetos;
+use App\Livewire\RegistroProjetos;
 use App\Models\Projeto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +13,10 @@ Route::get('/', QuadroProjetos::class)->name('raiz');
 Route::get('/quadros/{quadro}', QuadroProjetos::class)->name('quadros.show');
 Route::post('/quadros', [QuadroController::class, 'store'])->name('quadros.store');
 
+// Registro de software ("Acompanhar publicação") dos projetos concluídos: o vigente e os de cada semestre.
+Route::get('/registro', RegistroProjetos::class)->name('registro');
+Route::get('/quadros/{quadro}/registro', RegistroProjetos::class)->name('quadros.registro');
+
 // Endereço antigo da busca geral: hoje ela é o painel de busca sobre o quadro vigente.
 Route::get('/projetos', fn (Request $request) => to_route('raiz', array_filter([
     'painel' => 'busca', 'busca' => $request->string('q')->toString(), 'busca_status' => $request->string('status')->toString(),
@@ -18,6 +24,8 @@ Route::get('/projetos', fn (Request $request) => to_route('raiz', array_filter([
 // O projeto abre na janela do quadro do semestre dele (o endereço antigo da página própria continua valendo).
 Route::get('/projetos/{projeto}', fn (Projeto $projeto) => to_route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]))
     ->name('projetos.show');
+
+Route::get('/anexos/{anexo}', [AnexoController::class, 'show'])->name('anexos.show');
 
 Route::get('/quadros/{quadro}/exportar/{formato}', [ExportacaoController::class, 'projetos'])
     ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->name('quadros.exportar');

@@ -3,9 +3,13 @@
      nomes completos, contagens e "Novo semestre". No celular some e abre pelo botão de menu do
      cabeçalho. O estado aberto/fechado é o `menu` do x-data em volta (ver quadro-projetos). Os
      links e o formulário funcionam sem expandir — expandir é só para ver mais.
-     Espaço reservado embaixo para as opções da conta (sair, perfil) quando houver login. --}}
+     Embaixo, a prévia da conta (desativada até existir login).
+     Serve às duas áreas: `$area` = "registro" na de registro de software (padrão: desenvolvimento). --}}
 @php
-  $item = 'flex h-10 w-full items-center justify-center gap-3 rounded-md px-2.5 text-[13px] font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start';
+  $registro = ($area ?? 'desenvolvimento') === 'registro';
+  $pendentes = $quadro->pendentesDeRegistro();
+  $item = 'flex h-10 w-full items-center justify-center gap-3 rounded-md px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start';
+  $cores = fn (bool $ativo = false) => $ativo ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900';
 @endphp
 <div x-show="menu" x-cloak x-transition.opacity x-on:click="menu = false" aria-hidden="true"
      class="fixed inset-0 z-30 bg-slate-950/20"></div>
@@ -27,7 +31,7 @@
         <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
       </button>
     </div>
-    <p class="mt-4 text-[13px] text-slate-600">Crie o período para começar a organizar os novos projetos. Os projetos de {{ $vigente }} continuam no histórico.</p>
+    <p class="mt-4 text-[0.8125rem] text-slate-600">Crie o período para começar a organizar os novos projetos. Os projetos de {{ $vigente }} continuam no histórico.</p>
 
     <label for="novo-semestre-id" class="rotulo-campo mt-4 mb-1.5">Identificação</label>
     <input type="text" id="novo-semestre-id" name="semestre" value="{{ $proximo }}" readonly aria-describedby="novo-semestre-dica" class="campo tabular-nums">
@@ -49,64 +53,143 @@
 {{-- Ocupa a largura da faixa estreita no fluxo, para o conteúdo não ficar por baixo dela. --}}
 <div class="hidden w-[4.25rem] shrink-0 md:block" aria-hidden="true"></div>
 
+{{-- Dicas da faixa estreita: um balão só, posicionado ao lado do item com data-dica sob o mouse ou o
+     foco (no lugar do title, que demora e some). Com o menu aberto os nomes já aparecem, sem dica. --}}
 <aside id="menu-lateral" aria-label="Menu" x-bind:data-aberto="menu"
-       x-on:click="if (! menu && ! $event.target.closest('a, button')) menu = true"
-       class="group fixed inset-y-0 left-0 z-30 flex w-[min(17.5rem,85vw)] -translate-x-full flex-col border-r border-slate-200 bg-white px-2 py-5 text-slate-900 transition-[translate,width,box-shadow] duration-200 ease-out data-aberto:translate-x-0 data-aberto:shadow-[12px_0_28px_rgba(15,23,43,0.12)] max-md:invisible max-md:data-aberto:visible md:w-[4.25rem] md:translate-x-0 md:cursor-pointer md:data-aberto:w-61 md:data-aberto:cursor-auto">
+       x-data="{
+         dica: '', dicaY: 0,
+         mostrarDica(evento) {
+           const alvo = evento.target.closest('[data-dica]');
+           if (! alvo || menu) { this.dica = ''; return; }
+           const item = alvo.getBoundingClientRect(), menuLateral = $el.getBoundingClientRect();
+           this.dica = alvo.dataset.dica;
+           this.dicaY = item.top - menuLateral.top + item.height / 2;
+         },
+       }"
+       x-on:mouseover="mostrarDica($event)" x-on:mouseleave="dica = ''" x-on:focusin="mostrarDica($event)" x-on:focusout="dica = ''" x-on:wheel.passive="dica = ''"
+       x-on:click="dica = ''; if (! menu && ! $event.target.closest('a, button, summary')) menu = true"
+       class="group fixed inset-y-0 left-0 z-30 flex w-[min(17.5rem,85vw)] -translate-x-full flex-col border-r border-slate-200 bg-white px-2 py-5 text-slate-900 transition-[translate,width,box-shadow,visibility] duration-200 ease-out motion-reduce:transition-none data-aberto:translate-x-0 data-aberto:shadow-[12px_0_28px_rgba(15,23,43,0.12)] max-md:invisible max-md:data-aberto:visible md:w-[4.25rem] md:translate-x-0 md:cursor-pointer md:data-aberto:w-61 md:data-aberto:cursor-auto">
   {{-- Logo da CESMAC/CITEC num selo branco fixo (bg-[#fff]: a logo é escura e precisa do branco também
        no modo escuro). É link para o semestre vigente: ao passar o mouse, borda e anel azuis e o
        selo sobe 1px. Com o menu aberto, "CITEC" ao lado. --}}
+  <p id="dica-menu" role="tooltip" x-show="dica !== '' && ! menu" x-cloak x-text="dica" x-bind:style="`top: ${dicaY}px`"
+     class="pointer-events-none absolute left-full z-40 ml-2 hidden -translate-y-1/2 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-slate-50 shadow-[0_8px_24px_rgba(15,23,43,0.2)] md:block"></p>
+
   <div class="flex h-11 items-center gap-3 px-1 whitespace-nowrap">
-    <a href="{{ route('raiz') }}" title="Ir para o semestre vigente"
+    <a href="{{ route('raiz') }}" data-dica="Ir para o semestre vigente"
        class="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-[#fff] transition-[box-shadow,border-color,translate] duration-150 hover:-translate-y-px hover:border-primary-300 hover:shadow-[0_0_0_3px_var(--color-primary-100)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <img src="{{ asset('logo-cesmac-citec.svg') }}" alt="CESMAC CITEC — ir para o semestre vigente" width="35" height="32" class="h-8 w-auto">
     </a>
-    <strong class="hidden text-[17px] leading-tight font-extrabold group-data-aberto:block">CITEC</strong>
+    <strong class="hidden text-[1.0625rem] leading-tight font-extrabold group-data-aberto:block">CITEC</strong>
   </div>
 
   <button type="button" x-on:click.stop="menu = ! menu" aria-controls="menu-lateral"
           aria-expanded="false" x-bind:aria-expanded="menu ? 'true' : 'false'"
-          aria-label="Abrir menu" x-bind:aria-label="menu ? 'Recolher menu' : 'Abrir menu'"
-          class="{{ $item }} mt-5 cursor-pointer">
-    <svg x-show="! menu" aria-hidden="true" class="size-[18px] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
-    <svg x-show="menu" x-cloak aria-hidden="true" class="size-[18px] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="M7.5 3v14M13 8l-2 2 2 2"/></svg>
+          aria-label="Abrir menu" x-bind:aria-label="menu ? 'Recolher menu' : 'Abrir menu'" data-dica="Abrir menu"
+          class="{{ $item }} {{ $cores() }} mt-5 cursor-pointer">
+    <svg x-show="! menu" aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
+    <svg x-show="menu" x-cloak aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="M7.5 3v14M13 8l-2 2 2 2"/></svg>
     <span class="hidden group-data-aberto:inline">Recolher menu</span>
   </button>
 
-  <div class="mt-2 flex flex-col gap-1 border-b border-slate-200 pb-4">
-    <a href="{{ route('quadros.show', $quadro) }}" wire:click.prevent="fecharPainel" title="Quadro de projetos" class="{{ $item }}">
-      <svg aria-hidden="true" class="size-[18px] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/></svg>
-      <span class="sr-only group-data-aberto:not-sr-only">Quadro de projetos</span>
+  {{-- Áreas: desenvolvimento (o quadro com as etapas do projeto) e registro de software (os concluídos). --}}
+  <nav aria-label="Áreas" class="mt-2 flex flex-col gap-1">
+    <a href="{{ route('quadros.show', $quadro) }}" @unless ($registro) wire:click.prevent="fecharPainel" aria-current="page" @endunless data-dica="Desenvolvimento"
+       class="{{ $item }} {{ $cores(! $registro) }}">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Desenvolvimento</span>
     </a>
-    <a href="{{ route('quadros.show', ['quadro' => $quadro, 'painel' => 'busca']) }}" wire:click.prevent="buscar" x-on:click="menu = false" title="Buscar em todos os semestres" class="{{ $item }}">
-      <svg aria-hidden="true" class="size-[18px] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
-      <span class="sr-only group-data-aberto:not-sr-only">Buscar projetos</span>
+    {{-- O número: quantos do semestre estão no registro e ainda não foram registrados. --}}
+    <a href="{{ route('quadros.registro', $quadro) }}" @if ($registro) aria-current="page" @endif data-dica="Registro de software"
+       class="relative {{ $item }} {{ $cores($registro) }}">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><circle cx="8.5" cy="9.5" r="2"/><path d="m7.5 11.3-.7 2.7 1.7-.9 1.7.9-.7-2.7"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Registro de software</span>
+      @if ($pendentes > 0)
+        <span aria-hidden="true" class="pendentes-registro absolute top-0.5 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-bold text-white tabular-nums group-data-aberto:static group-data-aberto:ml-auto group-data-aberto:h-5 group-data-aberto:min-w-5 group-data-aberto:text-[0.6875rem]">{{ $pendentes }}</span>
+        <span class="sr-only">({{ $pendentes }} a registrar)</span>
+      @endif
+    </a>
+  </nav>
+
+  <div class="mt-1 flex flex-col gap-1 border-b border-slate-200 pb-4">
+    {{-- Busca geral da área em que se está (no registro, só os concluídos), aberta sobre a própria tela. --}}
+    <a href="{{ route($registro ? 'quadros.registro' : 'quadros.show', ['quadro' => $quadro, 'painel' => 'busca']) }}" wire:click.prevent="buscar" x-on:click="menu = false"
+       data-dica="{{ $registro ? 'Buscar no registro' : 'Buscar projetos' }}" class="{{ $item }} {{ $cores() }}">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">{{ $registro ? 'Buscar no registro' : 'Buscar projetos' }}</span>
     </a>
   </div>
 
   <nav aria-label="Semestres" class="mt-4 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-    <p class="hidden justify-between px-2.5 pb-1.5 text-[11px] font-extrabold tracking-wide text-slate-600 uppercase group-data-aberto:flex">
+    <p class="hidden justify-between px-2.5 pb-1.5 text-[0.6875rem] font-extrabold tracking-wide text-slate-600 uppercase group-data-aberto:flex">
       Semestres <span class="tabular-nums">{{ $quadros->count() }}</span>
     </p>
-    <ul class="flex flex-col gap-1">
-      @foreach ($quadros as $opcao)
-        @php $atual = $opcao->is($quadro); @endphp
-        <li wire:key="semestre-{{ $opcao->id }}">
-          <a href="{{ route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif title="Semestre {{ $opcao }}"
-             class="flex h-12 items-center justify-center gap-3 rounded-md px-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start {{ $atual ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}">
-            <span aria-hidden="true" class="w-8 shrink-0 text-center text-xs font-extrabold tabular-nums">{{ substr($opcao->semestre, 2) }}</span>
-            <span class="sr-only flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
-              <strong class="text-xs">Semestre {{ $opcao }}@if ($loop->first)<span class="sr-only"> (vigente)</span>@endif</strong>
-              <small class="mt-0.5 text-[11px] {{ $atual ? 'text-primary-700' : 'text-slate-600' }}"><span class="tabular-nums">{{ $opcao->projetos_count }}</span> {{ $opcao->projetos_count === 1 ? 'projeto' : 'projetos' }}</small>
-            </span>
-          </a>
-        </li>
+    {{-- Um grupo por ano (o do semestre aberto expandido, os outros recolhidos); dentro, os semestres
+         abreviados (26.1, 26.2) na faixa estreita e por extenso com o menu aberto. O link leva para a
+         mesma área em que se está. --}}
+    <div class="flex flex-col gap-1">
+      @foreach ($quadros->groupBy(fn ($opcao) => substr($opcao->semestre, 0, 4)) as $ano => $doAno)
+        <details data-ano="{{ $ano }}" wire:key="ano-{{ $ano }}" wire:ignore.self @if ($doAno->contains(fn ($opcao) => $opcao->is($quadro))) open @endif class="group/ano">
+          <summary class="flex h-7 cursor-pointer list-none items-center justify-center gap-1 rounded-md px-1.5 text-[0.6875rem] font-extrabold text-slate-600 tabular-nums hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-between group-data-aberto:px-2.5 [&::-webkit-details-marker]:hidden">
+            <span>{{ $ano }}</span>
+            <svg aria-hidden="true" class="hidden size-3 transition-transform group-open/ano:rotate-180 group-data-aberto:block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>
+          </summary>
+          <ul class="mt-1 flex flex-col gap-1">
+            @foreach ($doAno as $opcao)
+              @php $atual = $opcao->is($quadro); @endphp
+              <li wire:key="semestre-{{ $opcao->id }}">
+                <a href="{{ $registro ? route('quadros.registro', $opcao) : route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif data-dica="Semestre {{ $opcao }}{{ $opcao->is($vigente) ? ' (vigente)' : '' }}"
+                   class="flex h-12 items-center justify-center gap-3 rounded-md px-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start {{ $atual ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}">
+                  {{-- Bolinha: o semestre vigente (o atual do calendário), visível nos dois estados do menu. --}}
+                  <span aria-hidden="true" class="relative w-8 shrink-0 text-center text-xs font-extrabold tabular-nums">
+                    {{ substr($opcao->semestre, 2) }}
+                    @if ($opcao->is($vigente))
+                      <span data-vigente class="absolute -top-1 right-0 size-1.5 rounded-full bg-primary ring-2 ring-white"></span>
+                    @endif
+                  </span>
+                  <span class="sr-only flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
+                    <strong class="text-xs">Semestre {{ $opcao }}@if ($opcao->is($vigente))<span class="sr-only"> (vigente)</span>@endif</strong>
+                    @php $contagem = $registro ? $opcao->registro_count : $opcao->projetos_count; @endphp
+                    <small class="mt-0.5 text-[0.6875rem] {{ $atual ? 'text-primary-700' : 'text-slate-600' }}"><span class="tabular-nums">{{ $contagem }}</span> {{ $registro ? 'no registro' : ($contagem === 1 ? 'projeto' : 'projetos') }}</small>
+                  </span>
+                </a>
+              </li>
+            @endforeach
+          </ul>
+        </details>
       @endforeach
-    </ul>
+    </div>
 
-    <button type="button" id="abrir-novo-semestre" x-on:click.stop="novoSemestre = true" title="Novo semestre ({{ $proximo }})" aria-haspopup="dialog"
-            class="mt-1.5 flex h-10 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-semibold whitespace-nowrap text-slate-700 shadow-[var(--shadow-cartao)] hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start">
+    <button type="button" id="abrir-novo-semestre" x-on:click.stop="novoSemestre = true" data-dica="Novo semestre ({{ $proximo }})" aria-haspopup="dialog"
+            class="mt-1.5 flex h-10 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-slate-200 bg-white px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap text-slate-700 shadow-[var(--shadow-cartao)] hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start">
       <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Novo semestre</span>
     </button>
   </nav>
+
+  {{-- Prévia da conta (apresentação do que vem): ainda não há login nem usuários, então nada aqui faz
+       alguma coisa — os botões estão desativados e marcados "Em breve". Quando vier o gerenciamento de
+       usuários, este é o lugar do nome da pessoa, de "Usuários e permissões" (só administradores) e de "Sair". --}}
+  <div id="conta-menu" class="mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3">
+    <div class="flex h-11 items-center justify-center gap-3 px-1.5 whitespace-nowrap group-data-aberto:justify-start" data-dica="Conta (em breve)">
+      <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[0.6875rem] font-extrabold text-slate-600">CT</span>
+      <span class="sr-only min-w-0 flex-1 flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
+        <strong class="truncate text-xs text-slate-900">Equipe CITEC</strong>
+        <small class="text-[0.6875rem] text-slate-600">Login e perfis</small>
+      </span>
+      <span class="hidden shrink-0 rounded bg-accent-50 px-1.5 py-0.5 text-[0.625rem] font-bold text-accent-800 group-data-aberto:inline">Em breve</span>
+    </div>
+    <button type="button" aria-disabled="true" data-dica="Usuários e permissões (em breve)"
+            class="{{ $item }} cursor-not-allowed text-slate-500">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.75"/><path d="M2.5 16c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><circle cx="14" cy="7.5" r="2.25"/><path d="M13.5 12.1c1.9.1 3.4 1.3 4 3.4"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Usuários e permissões</span>
+      <span class="sr-only"> (em breve)</span>
+    </button>
+    <button type="button" aria-disabled="true" data-dica="Sair (em breve)"
+            class="{{ $item }} cursor-not-allowed text-slate-500">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5H4.5v13H8M12.5 6.5 16 10l-3.5 3.5M16 10H8"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Sair</span>
+      <span class="sr-only"> (em breve)</span>
+    </button>
+  </div>
 </aside>

@@ -96,6 +96,9 @@ listen.group = www-data
 pm = ondemand
 pm.max_children = 10
 pm.process_idle_timeout = 30s
+; Anexos dos projetos até 20 MB (com folga para o resto do formulário). O nginx tem o mesmo limite (seção 5).
+php_admin_value[upload_max_filesize] = 25M
+php_admin_value[post_max_size] = 26M
 ```
 
 ```
@@ -120,6 +123,7 @@ server {
   root /srv/citec_projetos/public;
   index index.php;
   charset utf-8;
+  client_max_body_size 26m;   # anexos de até 20 MB (o padrão do nginx, 1 MB, recusa o envio)
 
   location / {
     try_files $uri $uri/ /index.php?$query_string;
@@ -188,6 +192,11 @@ Com o banco no próprio servidor, o backup é nosso. O `make backup-prod` grava 
 (`pg_dump` em formato *custom*) com data e hora no nome, em `/var/backups/citec_projetos`, e apaga as
 cópias com mais de 14 dias. Os valores podem ser trocados: `make backup-prod BACKUP_DIR=...
 BACKUP_DIAS=30 BACKUP_BANCO=citec_production`.
+
+**Os anexos dos projetos não estão no banco**: os arquivos ficam em
+`/srv/citec_projetos/storage/app/private/anexos` (o banco só guarda nome e caminho). Copie essa pasta
+junto com o backup do banco, por exemplo com `rsync -a` para outra máquina ou disco; restaurar só o
+banco deixa os anexos apontando para arquivos que não existem.
 
 Preparar a pasta uma vez:
 

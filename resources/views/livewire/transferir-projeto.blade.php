@@ -1,26 +1,31 @@
-<div>
-  @if (! $aberto)
-    <button type="button" wire:click="abrir" class="botao-secundario w-full cursor-pointer whitespace-nowrap">
-      <svg aria-hidden="true" class="mr-1.5 size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h10m0 0-3-3m3 3-3 3M14 11H4m0 0 3-3m-3 3 3 3"/></svg>
-      Transferir para outro semestre
-    </button>
-  @else
+{{-- O botão fica sempre no lugar; a escolha do semestre abre num balão por cima (para cima do botão),
+     sem empurrar o resto da janela nem esticar o "Editar projeto" ao lado. --}}
+<div class="relative" x-data @if ($aberto) x-on:keydown.escape.stop="$wire.cancelar()" @endif>
+  <button type="button" wire:click="{{ $aberto ? 'cancelar' : 'abrir' }}" aria-expanded="{{ $aberto ? 'true' : 'false' }}" aria-controls="transferir-{{ $projeto->id }}"
+          class="botao-secundario w-full cursor-pointer whitespace-nowrap">
+    <svg aria-hidden="true" class="mr-1.5 size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h10m0 0-3-3m3 3-3 3M14 11H4m0 0 3-3m-3 3 3 3"/></svg>
+    Transferir para outro semestre
+  </button>
+
+  @if ($aberto)
     @php $erro = $errors->first('destino'); @endphp
-    <form wire:submit="transferir" class="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
+    <form id="transferir-{{ $projeto->id }}" wire:submit="transferir" x-data x-init="$nextTick(() => document.getElementById('semestre-destino').focus())"
+          class="absolute right-0 bottom-full z-30 mb-2 w-full min-w-[min(20rem,calc(100vw-3rem))] space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,43,0.18)]">
       <div class="space-y-1.5">
-        <label for="semestre-destino" class="rotulo-campo {{ $erro ? 'text-red-600' : '' }}">Transferir para o semestre</label>
-        <div class="relative">
-          <select id="semestre-destino" wire:model="destino" @if ($erro) aria-invalid="true" aria-describedby="semestre-destino-ajuda" @endif
-                  class="campo cursor-pointer appearance-none pr-9 {{ $erro ? 'campo-com-erro' : '' }}">
-            <option value="">Escolha o semestre…</option>
-            @foreach ($semestres as $semestre)
-              <option value="{{ $semestre->id }}">{{ $semestre }}</option>
-            @endforeach
-          </select>
-          <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="14" height="14" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-        </div>
+        <span id="semestre-destino-rotulo" class="rotulo-campo {{ $erro ? 'text-red-600' : '' }}">Transferir para o semestre</span>
+        @include('partials.seletor-lista', [
+          'id' => 'semestre-destino',
+          'rotulo' => 'Semestre de destino',
+          'opcoes' => $semestres->mapWithKeys(fn ($semestre) => [$semestre->id => "Semestre {$semestre}"])->all(),
+          'atual' => $destino,
+          'vazio' => 'Escolha o semestre…',
+          'acao' => fn ($valor) => "\$set('destino', '{$valor}')",
+          'erro' => (bool) $erro,
+          'descricao' => 'semestre-destino-ajuda',
+          'classe' => 'campo '.($erro ? 'campo-com-erro' : ''),
+        ])
         <p id="semestre-destino-ajuda" class="text-xs {{ $erro ? 'font-medium text-red-600' : 'text-slate-500' }}">
-          {{ $erro ?: "O projeto sai de {$projeto->quadro} com etapas e observação, e passa a mostrar “Transferido de {$projeto->quadro}”." }}
+          {{ $erro ?: "O projeto sai de {$projeto->quadro} com etapas, observação e anexos, e passa a mostrar “Transferido de {$projeto->quadro}”." }}
         </p>
       </div>
       <div class="flex gap-2">

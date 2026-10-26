@@ -20,10 +20,10 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="sobretitulo tabular-nums">{{ $painel === 'importar' ? 'Importação' : "Semestre {$quadro}" }}</span>
             @if ($detalhe && $aberto->rotuloFinalidade())
-              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">{{ $aberto->rotuloFinalidade() }}</span>
+              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600">{{ $aberto->rotuloFinalidade() }}</span>
             @endif
             @if ($detalhe && $aberto->quadroOrigem)
-              <span class="rounded bg-accent-50 px-1.5 py-0.5 text-[11px] font-bold text-accent-800">Transferido de {{ $aberto->quadroOrigem->semestre }}</span>
+              <span class="rounded bg-accent-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-accent-800">Transferido de {{ $aberto->quadroOrigem->semestre }}</span>
             @endif
           </div>
           <button type="button" x-ref="fechar" wire:click="fecharPainel" aria-label="Fechar" class="botao-icone -mt-2 -mr-2">
@@ -35,18 +35,18 @@
 
         @if ($detalhe)
           <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <span class="shrink-0 text-[13px] font-semibold text-slate-700">{{ $atual ? "Etapa atual: {$atual->rotuloNome()}" : 'Todas as etapas concluídas' }}</span>
+            <span class="shrink-0 text-[0.8125rem] font-semibold text-slate-700">{{ $atual ? "Etapa atual: {$atual->rotuloNome()}" : 'Todas as etapas concluídas' }}</span>
             <div class="flex h-1.5 flex-1 gap-1" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuenow="{{ $concluidas }}" aria-valuemax="5">
               @foreach ($aberto->etapas as $etapa)
                 <span class="flex-1 rounded-full {{ $etapa->estado === 'pendente' ? 'bg-slate-200' : \App\Support\Cores::ponto($etapa->estado) }}"></span>
               @endforeach
             </div>
-            <span class="shrink-0 text-[13px] text-slate-600 tabular-nums">{{ $concluidas }} de 5 concluídas</span>
+            <span class="shrink-0 text-[0.8125rem] text-slate-600 tabular-nums">{{ $concluidas }} de 5 concluídas</span>
           </div>
         @elseif ($painel === 'novo')
-          <p class="mt-1 text-[13px] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>
+          <p class="mt-1 text-[0.8125rem] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>
         @elseif ($painel === 'importar')
-          <p class="mt-1 text-[13px] text-slate-600">Os projetos da planilha entram no semestre {{ $quadro }}.</p>
+          <p class="mt-1 text-[0.8125rem] text-slate-600">Os projetos da planilha entram no semestre {{ $quadro }}.</p>
         @endif
       </div>
 
@@ -66,10 +66,12 @@
               <livewire:etapas-projeto :projeto="$aberto" :key="'etapas-resumo-'.$aberto->id" />
             </div>
 
+            {{-- Anexos na coluna da direita: as duas colunas ficam com alturas parecidas, sem vão acima dos botões. --}}
             <div class="flex min-w-0 flex-col gap-5">
               <livewire:observacao-projeto :projeto="$aberto" :key="'observacao-'.$aberto->id" />
               @include('projetos.campos', ['projeto' => $aberto])
-              <div class="mt-auto flex flex-col gap-2 sm:flex-row">
+              <livewire:anexos-projeto :projeto="$aberto" :key="'anexos-'.$aberto->id" />
+              <div class="mt-auto flex flex-col gap-2 sm:flex-row sm:items-start">
                 <button type="button" wire:click="editar" class="botao-acao cursor-pointer px-6 py-2.5 whitespace-nowrap">Editar projeto</button>
                 <div class="flex-1">
                   <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />

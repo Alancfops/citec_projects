@@ -15,12 +15,12 @@ class CabecalhoTest extends TestCase
         return $resposta->getContent();
     }
 
-    public function test_cabecalho_tem_o_nome_da_citec_e_a_logo_fica_no_icone_da_aba(): void
+    public function test_cabecalho_tem_o_nome_do_sistema_e_a_logo_fica_no_icone_da_aba(): void
     {
         $html = $this->pagina('/');
-        $this->assertSeletor($html, 'header a', 1, 'CITEC');
+        $this->assertSeletor($html, 'header a', 1, 'Gerenciador de Projetos');
         $this->assertSeletor($html, 'head link[rel=icon][href$="logo-cesmac-citec.svg"]', 1);
-        $logo = $this->assertSeletor($html, '#menu-lateral a[title="Ir para o semestre vigente"]', 1);
+        $logo = $this->assertSeletor($html, '#menu-lateral a[data-dica="Ir para o semestre vigente"]', 1);
         $this->assertSame(route('raiz'), $logo->attr('href'));
         $this->assertSame(1, $logo->filter('img[src$="logo-cesmac-citec.svg"]')->count());
     }
@@ -57,8 +57,10 @@ class CabecalhoTest extends TestCase
         $this->assertSeletor($html, 'nav[aria-label=Caminho]', 0);
         $this->assertSeletor($html, '#indicadores-kanban', 0);
 
-        $indicadores = $this->assertSeletor($this->pagina('/?visao=etapas'), '#indicadores-kanban', 1, '/12 de 12 projetos neste quadro.*Etapa atual.*Em revisão.*Etapa concluída/s');
-        $this->assertLessThan(strpos($this->pagina('/?visao=etapas'), '<h1'), strpos($this->pagina('/?visao=etapas'), 'indicadores-kanban'), 'acima do título');
+        $indicadores = $this->assertSeletor($this->pagina('/?visao=etapas'), '#indicadores-kanban', 1, '/Etapa atual.*Em revisão.*Etapa concluída/s');
+        $etapas = $this->pagina('/?visao=etapas');
+        $this->assertGreaterThan(strpos($etapas, 'id="filtros-linha"'), strpos($etapas, 'id="indicadores-kanban"'), 'abaixo dos filtros');
+        $this->assertLessThan(strpos($etapas, 'id="kanban"'), strpos($etapas, 'id="indicadores-kanban"'), 'acima do quadro');
     }
 
     // --- Atalho para a busca geral (no lugar do alcance "Este semestre / Todos") ---

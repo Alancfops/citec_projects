@@ -83,6 +83,11 @@ class Quadro extends Model implements Stringable
         return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
     }
 
+    public function pendentesDeRegistro(): int
+    {
+        return $this->projetos()->pendenteDeRegistro()->count();
+    }
+
     public function proximoSemestre(): string
     {
         [$ano, $periodo] = array_map('intval', explode('.', $this->semestre));

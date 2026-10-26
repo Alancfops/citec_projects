@@ -2,7 +2,7 @@
 <div id="tabela" tabindex="-1" class="block scroll-mt-4 px-4 pb-10 focus:outline-none md:px-8"
      x-data x-on:pagina-trocada.window="$nextTick(() => { $el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $el.focus({ preventScroll: true }) })">
   <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
-    <div class="hidden border-b border-slate-200 bg-slate-100 px-5 py-3 text-[11px] font-bold tracking-wide text-slate-600 uppercase md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_9rem] md:gap-4 lg:grid-cols-[minmax(0,1fr)_220px_260px_160px] lg:gap-0">
+    <div class="hidden border-b border-slate-200 bg-slate-100 px-5 py-3 text-[0.6875rem] font-bold tracking-wide text-slate-600 uppercase md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_9rem] md:gap-4 lg:grid-cols-[minmax(0,1fr)_13.75rem_16.25rem_10rem] lg:gap-0">
       @foreach (['nome' => 'Nome do projeto', 'professor' => 'Professor / Cliente', 'devs' => 'Dev(s)', 'status' => 'Status'] as $coluna => $rotulo)
         @php
           $ativa = $colunaOrdenada === $coluna;
