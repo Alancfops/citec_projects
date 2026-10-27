@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnexoController;
 use App\Http\Controllers\ExportacaoController;
 use App\Http\Controllers\QuadroController;
+use App\Livewire\Entrar;
 use App\Livewire\QuadroProjetos;
 use App\Livewire\RegistroProjetos;
 use App\Models\Projeto;
@@ -10,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', QuadroProjetos::class)->name('raiz');
+// Prévia da tela de login (sem usuários ainda; o "Sair" do menu leva para cá).
+Route::get('/login', Entrar::class)->name('login');
 Route::get('/quadros/{quadro}', QuadroProjetos::class)->name('quadros.show');
 Route::post('/quadros', [QuadroController::class, 'store'])->name('quadros.store');
 

@@ -78,12 +78,12 @@
                   <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
                 </div>
               </div>
-              {{-- Excluir: discreto e separado das ações do dia a dia, sempre com confirmação. --}}
+              {{-- Excluir: separado das ações do dia a dia, com o mesmo contorno vermelho do "Excluir semestre", sempre com confirmação. --}}
               <div class="border-t border-slate-200 pt-4">
                 <button type="button" wire:click="excluir"
                         data-confirmar-titulo="Excluir projeto?" data-confirmar-botao="Excluir projeto" data-confirmar-perigo
                         data-confirmar="“{{ $aberto->nome }}” sai do sistema com as etapas, a observação e os anexos (os arquivos são apagados). Não dá para desfazer."
-                        class="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 -ml-2 text-[0.8125rem] font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-600">
+                        class="botao-perigo h-9">
                   <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
                   Excluir projeto
                 </button>

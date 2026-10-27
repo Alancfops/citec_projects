@@ -167,9 +167,10 @@
     </button>
   </nav>
 
-  {{-- Prévia da conta (apresentação do que vem): ainda não há login nem usuários, então nada aqui faz
-       alguma coisa — os botões estão desativados e marcados "Em breve". Quando vier o gerenciamento de
-       usuários, este é o lugar do nome da pessoa, de "Usuários e permissões" (só administradores) e de "Sair". --}}
+  {{-- Prévia da conta (apresentação do que vem): ainda não há usuários, então "Usuários e permissões" está
+       desativado e marcado "Em breve"; o "Sair" já leva à prévia da tela de login. Quando vier o
+       gerenciamento de usuários, este é o lugar do nome da pessoa, de "Usuários e permissões" (só
+       administradores) e do "Sair" de verdade. --}}
   <div id="conta-menu" class="mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3">
     <div class="flex h-11 items-center justify-center gap-3 px-1.5 whitespace-nowrap group-data-aberto:justify-start" data-dica="Conta (em breve)">
       <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[0.6875rem] font-extrabold text-slate-600">CT</span>
@@ -185,11 +186,9 @@
       <span class="sr-only group-data-aberto:not-sr-only">Usuários e permissões</span>
       <span class="sr-only"> (em breve)</span>
     </button>
-    <button type="button" aria-disabled="true" data-dica="Sair (em breve)"
-            class="{{ $item }} cursor-not-allowed text-slate-500">
+    <a href="{{ route('login') }}" data-dica="Sair" class="{{ $item }} {{ $cores() }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5H4.5v13H8M12.5 6.5 16 10l-3.5 3.5M16 10H8"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Sair</span>
-      <span class="sr-only"> (em breve)</span>
-    </button>
+    </a>
   </div>
 </aside>
