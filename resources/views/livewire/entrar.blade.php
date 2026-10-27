@@ -1,18 +1,18 @@
 @php
   // Poses da estampa do lado azul (todas) e das reações do Cesmaquinho no cartão.
   $estampa = ['acenando', 'sentado', 'piscando', 'olhos-abertos', 'sono', 'maos-na-cintura', 'olhos-fechados', 'tapando-olhos'];
-  $reacoes = ['olhos-abertos', 'acenando', 'tapando-olhos', 'maos-na-cintura', 'piscando', 'sono'];
+  $reacoes = ['olhos-abertos', 'acenando', 'tapando-olhos', 'espiando', 'maos-na-cintura', 'piscando', 'sono'];
 @endphp
 {{-- Tela de login (prévia: ver App\Livewire\Entrar). Computador: metade azul com a marca, a frase, as
      etapas e a estampa do Cesmaquinho; metade com o cartão. Celular: só o cartão e o Cesmaquinho.
      O Cesmaquinho espia por cima do cartão e reage (Alpine, só visual): acena no usuário, tapa os olhos
-     com a senha escondida e abre quando ela aparece, põe as mãos na cintura no erro, pisca ao entrar e
+     com a senha escondida e espia com um olho quando ela aparece, põe as mãos na cintura no erro, pisca ao entrar e
      dorme depois de um tempo parado. --}}
 <div class="grid min-h-dvh md:grid-cols-[1.05fr_1fr]"
      x-data="{
        estado: '', mostrando: false, enviando: false, timer: null,
        get pose() {
-         return { usuario: 'acenando', senha: this.mostrando ? 'olhos-abertos' : 'tapando-olhos', erro: 'maos-na-cintura', ok: 'piscando', sono: 'sono' }[this.estado] ?? 'olhos-abertos';
+         return { usuario: 'acenando', senha: this.mostrando ? 'espiando' : 'tapando-olhos', erro: 'maos-na-cintura', ok: 'piscando', sono: 'sono' }[this.estado] ?? 'olhos-abertos';
        },
        get fala() {
          return {
@@ -71,18 +71,19 @@
     {{-- Claro/escuro, no canto de cima (no computador e no celular). --}}
     <div class="absolute top-3 right-3 md:top-5 md:right-5">@include('partials.alternar-tema')</div>
 
-    <div class="relative mt-28 w-full max-w-[22rem]">
-      {{-- O Cesmaquinho fica atrás do cartão: só a parte de cima aparece. --}}
+    {{-- --recuo = padding do cartão: o Cesmaquinho fica na linha das letras. --}}
+    <div class="relative mt-28 w-full max-w-[22rem] [--recuo:1.5rem] sm:[--recuo:1.75rem] md:max-w-[25rem] md:[--recuo:2.25rem]">
+      {{-- O Cesmaquinho fica atrás do cartão: só a parte de cima aparece. O balão acompanha a largura da pose. --}}
       <div id="cesmaquinho" class="cesmaquinho" data-estado="inicio" x-bind:data-estado="estado" aria-hidden="true">
         @foreach ($reacoes as $nome)
           <img data-pose="{{ $nome }}" src="{{ asset("cesmaquinho/{$nome}.webp") }}" alt="" x-bind:class="pose === '{{ $nome }}' && 'ativa'">
         @endforeach
       </div>
-      <p class="fala-cesmaquinho" x-show="fala !== ''" x-text="fala" aria-hidden="true">Oi! Que bom te ver.</p>
+      <p class="fala-cesmaquinho" data-pose="olhos-abertos" x-bind:data-pose="pose" x-show="fala !== ''" x-text="fala" aria-hidden="true">Oi! Que bom te ver.</p>
       <p class="zzz-cesmaquinho" x-show="estado === 'sono'" x-cloak aria-hidden="true"><span>z</span><span>z</span><span>Z</span></p>
 
       <form id="cartao-login" x-ref="cartao" wire:submit="entrar" x-on:submit="if ($wire.usuario && $wire.senha) estado = 'ok'"
-            class="relative z-10 rounded-xl border border-slate-200 bg-white p-6 shadow-[0_12px_32px_rgba(15,23,43,0.08)] sm:p-7">
+            class="relative z-10 rounded-xl border border-slate-200 bg-white p-6 shadow-[0_12px_32px_rgba(15,23,43,0.08)] sm:p-7 md:p-9">
         <span class="sobretitulo">Acesso da equipe</span>
         <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Entrar</h2>
 

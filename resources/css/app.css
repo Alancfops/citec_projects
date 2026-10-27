@@ -116,20 +116,18 @@ html:has([data-trava-rolagem]) {
 .cesmaquinho {
   position: absolute;
   z-index: 0;
-  left: 50%;
+  left: calc(var(--recuo) - 0.6rem); /* a imagem tem uma sobra transparente à esquerda */
   bottom: calc(100% - 5.25rem);
   width: 14rem;
   height: 13.5rem;
-  translate: -50% 0;
   transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 .cesmaquinho img {
   position: absolute;
-  left: 50%;
+  left: 0;
   bottom: 0;
   height: 13.5rem;
-  translate: -50% 0;
   scale: 0.92;
   opacity: 0;
   transition: opacity 0.18s, scale 0.3s cubic-bezier(0.34, 1.5, 0.64, 1);
@@ -156,10 +154,14 @@ html:has([data-trava-rolagem]) {
 .fala-cesmaquinho {
   position: absolute;
   z-index: 20;
-  left: calc(50% + 5.25rem);
+  /* --cabeca: onde termina a cabeça de cada pose (a acenando é mais larga por causa do braço). O balão
+     nunca passa da borda do cartão, então não encosta na lateral do celular. */
+  --cabeca: 7.2rem;
+  left: calc(var(--recuo) + var(--cabeca));
   bottom: calc(100% + 4.75rem);
   width: max-content;
-  max-width: 11rem;
+  max-width: min(11rem, calc(100% - var(--recuo) - var(--cabeca) - 0.5rem));
+  transition: left 0.3s, max-width 0.3s;
   border-radius: 0.75rem;
   background: #fff; /* balão sempre branco com texto escuro, também no tema escuro */
   padding: 0.45rem 0.7rem;
@@ -170,13 +172,10 @@ html:has([data-trava-rolagem]) {
   box-shadow: 0 8px 20px rgba(15, 23, 43, 0.15);
 }
 
-/* Celular: pouco espaço à direita do Cesmaquinho, o balão fica mais estreito (quebra em 2 ou 3 linhas). */
-@media (width < 44rem) {
-  .fala-cesmaquinho {
-    left: calc(50% + 4.6rem);
-    max-width: 6.5rem;
-  }
-}
+.fala-cesmaquinho[data-pose='acenando'] { --cabeca: 9rem; }
+.fala-cesmaquinho[data-pose='espiando'] { --cabeca: 8.4rem; }
+.fala-cesmaquinho[data-pose='tapando-olhos'] { --cabeca: 7.5rem; }
+.fala-cesmaquinho[data-pose='piscando'] { --cabeca: 6.6rem; }
 
 .fala-cesmaquinho::after {
   content: '';
@@ -192,7 +191,7 @@ html:has([data-trava-rolagem]) {
 .zzz-cesmaquinho {
   position: absolute;
   z-index: 20;
-  left: calc(50% + 3.25rem);
+  left: calc(var(--recuo) + 6.4rem);
   bottom: calc(100% + 3.5rem);
   font-weight: 800;
   color: var(--color-slate-600);
@@ -228,7 +227,7 @@ html:has([data-trava-rolagem]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cesmaquinho, .cesmaquinho img { transition: none; }
+  .cesmaquinho, .cesmaquinho img, .fala-cesmaquinho { transition: none; }
   .zzz-cesmaquinho span, .treme { animation: none; }
 }
 

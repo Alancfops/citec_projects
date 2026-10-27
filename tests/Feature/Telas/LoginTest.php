@@ -27,9 +27,13 @@ class LoginTest extends TestCase
     {
         $html = $this->get(route('login'))->getContent();
 
-        // As reações do cartão usam 6 poses; "sentado" e "olhos fechados" só aparecem na estampa.
-        $poses = $this->assertSeletor($html, '#cesmaquinho img[data-pose]', 6)->each(fn ($img) => $img->attr('data-pose'));
-        $this->assertEqualsCanonicalizing(['olhos-abertos', 'acenando', 'tapando-olhos', 'piscando', 'maos-na-cintura', 'sono'], $poses);
+        // As reações do cartão usam 7 poses ("espiando" com a senha à mostra); "sentado" e "olhos fechados"
+        // só aparecem na estampa.
+        $poses = $this->assertSeletor($html, '#cesmaquinho img[data-pose]', 7)->each(fn ($img) => $img->attr('data-pose'));
+        $this->assertEqualsCanonicalizing(['olhos-abertos', 'acenando', 'tapando-olhos', 'espiando', 'piscando', 'maos-na-cintura', 'sono'], $poses);
+        foreach ($poses as $pose) {
+            $this->assertFileExists(public_path("cesmaquinho/{$pose}.webp"));
+        }
 
         $lado = $this->assertSeletor($html, '#lado-login', 1);
         $this->assertStringContainsString('max-md:hidden', $lado->attr('class'), 'no celular só o cartão e o Cesmaquinho');
