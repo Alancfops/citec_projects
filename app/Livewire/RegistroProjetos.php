@@ -30,6 +30,10 @@ class RegistroProjetos extends Component
     #[Url(except: 'tabela')]
     public string $visao = 'tabela';
 
+    // Etapa expandida nas colunas (drill-down): só ela, em grade, com os cartões completos ("" = todas).
+    #[Url(except: '')]
+    public string $coluna = '';
+
     // Painel de busca geral sobre o registro (?painel=busca), como no quadro de desenvolvimento.
     #[Url(except: '', history: true)]
     public string $painel = '';
@@ -38,12 +42,24 @@ class RegistroProjetos extends Component
     public function mount(?Quadro $quadro = null): void
     {
         $this->quadro = $quadro?->exists ? $quadro : Quadro::vigenteOuCriar();
+        $this->expandirColuna($this->coluna);
     }
 
     public function mudarVisao(string $visao): void
     {
         if (in_array($visao, ['tabela', 'etapas'], true)) {
             $this->visao = $visao;
+            $this->coluna = '';
+        }
+    }
+
+    // Uma etapa do registro; "" volta para todas as colunas. Outro valor é ignorado.
+    public function expandirColuna(string $chave): void
+    {
+        if ($chave === '' || in_array($chave, Projeto::ETAPAS_REGISTRO, true)) {
+            $this->coluna = $chave;
+        } elseif (! in_array($this->coluna, Projeto::ETAPAS_REGISTRO, true)) {
+            $this->coluna = '';
         }
     }
 
@@ -72,6 +88,7 @@ class RegistroProjetos extends Component
         return array_filter([
             'q' => $this->q, 'etapa' => $this->etapa,
             'visao' => $this->visao === 'etapas' ? 'etapas' : null,
+            'coluna' => $this->visao === 'etapas' ? $this->coluna : null,
         ], fn ($valor) => $valor !== '' && $valor !== null);
     }
 

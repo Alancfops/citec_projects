@@ -134,7 +134,7 @@
         <div role="radiogroup" aria-label="Modo de visualização" class="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
           @foreach (['tabela' => 'Tabela', 'etapas' => 'Etapas'] as $chave => $rotulo)
             @php $ativa = $visao === $chave; @endphp
-            <a href="{{ route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except(['visao', 'page'])->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"
+            <a href="{{ route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except(['visao', 'page', 'coluna'])->all(), ...($chave === 'etapas' ? ['visao' => 'etapas'] : [])]) }}"
                role="radio" aria-checked="{{ $ativa ? 'true' : 'false' }}" wire:click.prevent="mudarVisao('{{ $chave }}')"
                class="inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[0.8125rem] font-semibold focus-visible:outline-2 md:px-3 focus-visible:outline-primary {{ $ativa ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100' }}">
               @if ($chave === 'etapas')

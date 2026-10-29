@@ -93,7 +93,9 @@ class TransferenciaTest extends TestCase
 
         $tabela = $this->get(route('quadros.show', $destino))->getContent();
         $this->assertSeletor($tabela, "#linha-projeto-{$projeto->id}", 1, '/Transferido de 2026\.2/');
-        $kanban = $this->get(route('quadros.show', ['quadro' => $destino, 'visao' => 'etapas']))->getContent();
+        // O selo fica no cartão completo, da etapa expandida.
+        $etapa = $projeto->fresh()->etapaAtual()?->nome ?? 'concluido';
+        $kanban = $this->get(route('quadros.show', ['quadro' => $destino, 'visao' => 'etapas', 'coluna' => $etapa]))->getContent();
         $this->assertSeletor($kanban, "#cartao-projeto-{$projeto->id}", 1, '/Transferido de 2026\.2/');
         $janela = $this->get(route('quadros.show', ['quadro' => $destino, 'projeto' => $projeto->id]))->getContent();
         $this->assertSeletor($janela, '[role=dialog]', 1, '/Transferido de 2026\.2/');

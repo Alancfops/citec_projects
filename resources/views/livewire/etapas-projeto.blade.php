@@ -1,4 +1,9 @@
-@php $total = count(\App\Models\Etapa::NOMES); @endphp
+@php
+  $total = count(\App\Models\Etapa::NOMES);
+  // Só uma etapa falta concluir (e o status não está travado em "não finalizado"): concluí-la conclui o projeto.
+  $faltando = $etapas->reject->concluida();
+  $ultimaQueFalta = $faltando->count() === 1 && $projeto->status !== 'nao_finalizado' ? $faltando->first() : null;
+@endphp
 <div class="min-w-0">
   {{-- Lista compacta com troca rápida de estado (a barra de progresso fica na faixa da janela). --}}
   <section id="etapas-resumo-{{ $projeto->id }}" aria-labelledby="etapas-resumo-titulo" class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
@@ -13,7 +18,8 @@
           <div class="flex items-center gap-2.5">
             <span class="size-2.5 shrink-0 rounded-full {{ \App\Support\Cores::ponto($etapa->estado) }}" aria-hidden="true"></span>
             <span class="nome-etapa min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{{ $etapa->rotuloNome() }}</span>
-            @include('etapas.seletor', ['etapa' => $etapa, 'erro' => $erro, 'largura' => 'w-40', 'paraCima' => $loop->remaining < 2])
+            @include('etapas.seletor', ['etapa' => $etapa, 'erro' => $erro, 'largura' => 'w-40', 'paraCima' => $loop->remaining < 2,
+              'confirmarConclusao' => $etapa->is($ultimaQueFalta) ? "Com esta etapa, todas ficam concluídas e \u{201C}{$projeto->nome}\u{201D} vai para Concluídos." : null])
           </div>
           @if ($erro)
             <p class="mt-1 text-xs font-medium text-red-600">{{ $erro }}</p>

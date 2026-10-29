@@ -121,6 +121,33 @@ class RegistroTest extends TestCase
         $this->assertSeletor($html, '#registro-linhas', 0);
     }
 
+    public function test_cartao_compacto_e_titulo_da_etapa_expande_a_coluna(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+        $foto->moverRegistroPara('analise');
+
+        $html = $this->pagina('/registro?visao=etapas');
+        $cartao = $this->assertSeletor($html, "#cartao-registro-{$foto->id}", 1);
+        $this->assertSame(5, $cartao->filter('[data-etapa-registro]')->count());
+        $this->assertStringNotContainsString('Etapa 4 de 5', $cartao->text());
+        $this->assertStringNotContainsString('Devs:', $cartao->text());
+        $link = $this->coluna($html, 'analise')->filter('a[data-expandir-coluna]');
+        $this->assertSame("expandirColuna('analise')", $link->attr('wire:click.prevent'));
+        $this->assertStringContainsString('coluna=analise', $link->attr('href'));
+
+        $html = $this->pagina('/registro?visao=etapas&coluna=analise');
+        $this->assertSeletor($html, '[data-coluna-registro]', 1);
+        $this->assertSame(5, $this->coluna($html, 'analise')->filter("#cartao-registro-{$foto->id} [data-etapa-registro]")->count());
+        $this->assertSeletor($html, 'a[data-aba-coluna]', 5);
+        $this->assertSeletor($html, 'a#voltar-quadro', 1);
+        $this->assertSeletor($this->pagina('/registro?visao=etapas&coluna=outra'), '[data-coluna-registro]', 5);
+
+        Livewire::withQueryParams(['visao' => 'etapas'])->test(RegistroProjetos::class)
+            ->call('expandirColuna', 'pedido')->assertSet('coluna', 'pedido')
+            ->call('expandirColuna', 'outra')->assertSet('coluna', 'pedido')
+            ->call('mudarVisao', 'tabela')->assertSet('coluna', '');
+    }
+
     public function test_arrastar_cartao_move_o_projeto_e_ignora_o_que_nao_e_do_registro(): void
     {
         $foto = $this->projetoChamado('Identifica foto');
@@ -191,5 +218,21 @@ class RegistroTest extends TestCase
         $antigo = $this->quadroDoSemestre('2026.1');
         $this->assertSame(route('quadros.registro', $antigo), $anos->eq(0)->filter('a')->eq(1)->attr('href'));
         $this->assertSame('page', $anos->eq(0)->filter('a')->eq(0)->attr('aria-current'));
+    }
+
+    // Passar para "Registrado" pede confirmação: na tabela (a opção) e nas colunas (soltar o cartão).
+    public function test_passar_para_registrado_pede_confirmacao(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+        $html = $this->pagina();
+        $opcoes = $this->assertSeletor($html, "#etapa-registro-{$foto->id}-opcoes [role=option][data-confirmar]", 1);
+        $this->assertSame('registrado', $opcoes->attr('data-valor'));
+        $this->assertSame('Marcar como registrado?', $opcoes->attr('data-confirmar-titulo'));
+
+        $html = $this->pagina('/registro?visao=etapas');
+        $botao = $this->assertSeletor($html, 'button#confirmar-registro[hidden][data-confirmar]', 1);
+        $this->assertStringContainsString("moverRegistro(Number(\$el.dataset.projeto), 'registrado')", $botao->attr('x-on:click'));
+        $this->assertStringContainsString('confirmar-registro', $this->coluna($html, 'registrado')->filter('[data-lista]')->attr('x-init'));
+        $this->assertStringNotContainsString('confirmar-registro', $this->coluna($html, 'pedido')->filter('[data-lista]')->attr('x-init'));
     }
 }
