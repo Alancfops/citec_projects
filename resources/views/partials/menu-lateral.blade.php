@@ -3,10 +3,13 @@
      nomes completos, contagens e "Novo semestre". No celular some e abre pelo botão de menu do
      cabeçalho. O estado aberto/fechado é o `menu` do x-data em volta (ver quadro-projetos). Os
      links e o formulário funcionam sem expandir — expandir é só para ver mais.
-     Embaixo, a prévia da conta (desativada até existir login).
-     Serve às duas áreas: `$area` = "registro" na de registro de software (padrão: desenvolvimento). --}}
+     Embaixo, a conta: Usuários e permissões (prévia) e Sair.
+     Serve às áreas: `$area` = "registro" na de registro de software, "usuarios" na de usuários e
+     permissões (padrão: desenvolvimento). Fora do quadro, os links não usam as ações do Livewire. --}}
 @php
-  $registro = ($area ?? 'desenvolvimento') === 'registro';
+  $area ??= 'desenvolvimento';
+  $registro = $area === 'registro';
+  $noQuadro = $area !== 'usuarios';
   $pendentes = $quadro->pendentesDeRegistro();
   $item = 'flex h-10 w-full items-center justify-center gap-3 rounded-md px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start';
   $cores = fn (bool $ativo = false) => $ativo ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900';
@@ -94,8 +97,8 @@
 
   {{-- Áreas: desenvolvimento (o quadro com as etapas do projeto) e registro de software (os concluídos). --}}
   <nav aria-label="Áreas" class="mt-2 flex flex-col gap-1">
-    <a href="{{ route('quadros.show', $quadro) }}" @unless ($registro) wire:click.prevent="fecharPainel" aria-current="page" @endunless data-dica="Desenvolvimento"
-       class="{{ $item }} {{ $cores(! $registro) }}">
+    <a href="{{ route('quadros.show', $quadro) }}" @if ($area === 'desenvolvimento') wire:click.prevent="fecharPainel" aria-current="page" @endif data-dica="Desenvolvimento"
+       class="{{ $item }} {{ $cores($area === 'desenvolvimento') }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Desenvolvimento</span>
     </a>
@@ -113,7 +116,7 @@
 
   <div class="mt-1 flex flex-col gap-1 border-b border-slate-200 pb-4">
     {{-- Busca geral da área em que se está (no registro, só os concluídos), aberta sobre a própria tela. --}}
-    <a href="{{ route($registro ? 'quadros.registro' : 'quadros.show', ['quadro' => $quadro, 'painel' => 'busca']) }}" wire:click.prevent="buscar" x-on:click="menu = false"
+    <a href="{{ route($registro ? 'quadros.registro' : 'quadros.show', ['quadro' => $quadro, 'painel' => 'busca']) }}" @if ($noQuadro) wire:click.prevent="buscar" x-on:click="menu = false" @endif
        data-dica="{{ $registro ? 'Buscar no registro' : 'Buscar projetos' }}" class="{{ $item }} {{ $cores() }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">{{ $registro ? 'Buscar no registro' : 'Buscar projetos' }}</span>
@@ -167,25 +170,23 @@
     </button>
   </nav>
 
-  {{-- Prévia da conta (apresentação do que vem): ainda não há usuários, então "Usuários e permissões" está
-       desativado e marcado "Em breve"; o "Sair" já leva à prévia da tela de login. Quando vier o
-       gerenciamento de usuários, este é o lugar do nome da pessoa, de "Usuários e permissões" (só
-       administradores) e do "Sair" de verdade. --}}
+  {{-- Conta: ainda sem login de verdade, então a pessoa é sempre a "Equipe CITEC". "Usuários e
+       permissões" leva à prévia (dados de exemplo) e o "Sair" à prévia da tela de login. Quando vier o
+       controle de acesso, aqui entram o nome de quem entrou e "Usuários e permissões" só para quem
+       pode gerenciar usuários. --}}
   <div id="conta-menu" class="mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3">
-    <div class="flex h-11 items-center justify-center gap-3 px-1.5 whitespace-nowrap group-data-aberto:justify-start" data-dica="Conta (em breve)">
+    <div class="flex h-11 items-center justify-center gap-3 px-1.5 whitespace-nowrap group-data-aberto:justify-start" data-dica="Equipe CITEC">
       <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[0.6875rem] font-extrabold text-slate-600">CT</span>
       <span class="sr-only min-w-0 flex-1 flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
         <strong class="truncate text-xs text-slate-900">Equipe CITEC</strong>
-        <small class="text-[0.6875rem] text-slate-600">Login e perfis</small>
+        <small class="text-[0.6875rem] text-slate-600">Perfil CITEC</small>
       </span>
-      <span class="hidden shrink-0 rounded bg-accent-50 px-1.5 py-0.5 text-[0.625rem] font-bold text-accent-800 group-data-aberto:inline">Em breve</span>
     </div>
-    <button type="button" aria-disabled="true" data-dica="Usuários e permissões (em breve)"
-            class="{{ $item }} cursor-not-allowed text-slate-500">
+    <a href="{{ route('usuarios') }}" @if ($area === 'usuarios') aria-current="page" @endif data-dica="Usuários e permissões"
+       class="{{ $item }} {{ $cores($area === 'usuarios') }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.75"/><path d="M2.5 16c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><circle cx="14" cy="7.5" r="2.25"/><path d="M13.5 12.1c1.9.1 3.4 1.3 4 3.4"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Usuários e permissões</span>
-      <span class="sr-only"> (em breve)</span>
-    </button>
+    </a>
     <a href="{{ route('login') }}" data-dica="Sair" class="{{ $item }} {{ $cores() }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5H4.5v13H8M12.5 6.5 16 10l-3.5 3.5M16 10H8"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Sair</span>
