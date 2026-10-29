@@ -30,6 +30,8 @@
               'opcoes' => collect(\App\Models\Projeto::ROTULOS_ETAPA_REGISTRO)->values()->mapWithKeys(fn ($rotulo, $i) => [\App\Models\Projeto::ETAPAS_REGISTRO[$i] => ($i + 1).". {$rotulo}"])->all(),
               'atual' => $projeto->etapaRegistro(),
               'acao' => fn ($valor) => "moverRegistro({$projeto->id}, '{$valor}')",
+              'confirmar' => ['registrado' => ['titulo' => 'Marcar como registrado?', 'botao' => 'Marcar como registrado',
+                'mensagem' => "\u{201C}{$projeto->nome}\u{201D} vai para a última etapa do registro, Registrado."]],
               'paraCima' => $loop->remaining < 2 && $loop->count > 3,
               'classe' => 'h-8 rounded-md border px-2.5 text-[0.8125rem] font-semibold '.\App\Support\Cores::etapaRegistro($projeto->etapaRegistro()),
             ])

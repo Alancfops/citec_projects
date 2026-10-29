@@ -62,7 +62,7 @@ class KanbanTest extends TestCase
         $listas->each(fn ($lista) => $this->assertStringContainsString('overflow-y-auto', $lista->attr('class')));
     }
 
-    public function test_cartao_compacto_mostra_finalidade_cliente_progresso_e_devs_e_abre_o_painel(): void
+    public function test_cartao_compacto_mostra_so_nome_status_e_progresso_e_abre_o_painel(): void
     {
         $projeto = $this->projetoChamado('Inclusão digital e o apoio à tomada de decisão p/ microempreendedores de Maceió (Plat. Web + I.A.)');
         $cartao = $this->assertSeletor($this->pagina(), "a#cartao-projeto-{$projeto->id}", 1);
@@ -71,10 +71,51 @@ class KanbanTest extends TestCase
         $this->assertStringContainsString("projeto={$projeto->id}", $cartao->attr('href'));
         $this->assertStringContainsString('visao=etapas', $cartao->attr('href'));
         $texto = preg_replace('/\s+/', ' ', $cartao->text());
+        $this->assertStringContainsString('Inclusão digital', $texto);
+        foreach (['TCC', 'Tacy', '0 de 5', 'João Lima'] as $trecho) {
+            $this->assertStringNotContainsString($trecho, $texto, 'o resto só na etapa expandida');
+        }
+        $this->assertSame(5, $cartao->filter('[data-etapa]')->count());
+    }
+
+    // Drill-down: clicar no título da etapa abre só ela, em grade, com os cartões completos.
+    public function test_titulo_da_etapa_expande_a_coluna(): void
+    {
+        $link = $this->coluna($this->pagina(), 'design')->filter('a[data-expandir-coluna]');
+        $this->assertSame("expandirColuna('design')", $link->attr('wire:click.prevent'));
+        $this->assertStringContainsString('coluna=design', $link->attr('href'));
+        $this->assertStringContainsString('visao=etapas', $link->attr('href'));
+
+        $projeto = $this->projetoChamado('Inclusão digital e o apoio à tomada de decisão p/ microempreendedores de Maceió (Plat. Web + I.A.)');
+        $html = $this->pagina('/?visao=etapas&coluna=requisitos');
+        $this->assertSeletor($html, '[data-coluna-kanban]', 1);
+        $this->assertSame('10', trim($this->coluna($html, 'requisitos')->filter('.contagem')->text()));
+        $cartao = $this->assertSeletor($html, "a#cartao-projeto-{$projeto->id}", 1);
+        $this->assertStringContainsString('coluna=requisitos', $cartao->attr('href'));
+        $texto = preg_replace('/\s+/', ' ', $cartao->text());
         foreach (['TCC', 'Tacy', '0 de 5', 'João Lima, Rafa Torres'] as $trecho) {
             $this->assertStringContainsString($trecho, $texto);
         }
         $this->assertSame(5, $cartao->filter('[data-etapa]')->count());
+
+        // Abas para trocar de etapa (a atual marcada) e o voltar para o quadro inteiro.
+        $abas = $this->assertSeletor($html, 'a[data-aba-coluna]', 6);
+        $this->assertSame([...Etapa::NOMES, 'concluido'], $abas->each(fn ($aba) => $aba->attr('data-aba-coluna')));
+        $this->assertSeletor($html, 'a[data-aba-coluna=requisitos][aria-current=true]', 1);
+        $voltar = $this->assertSeletor($html, 'a#voltar-quadro', 1);
+        $this->assertSame("expandirColuna('')", $voltar->attr('wire:click.prevent'));
+        $this->assertStringNotContainsString('coluna=', $voltar->attr('href'));
+    }
+
+    public function test_expandir_ignora_etapa_invalida_e_trocar_de_visao_fecha(): void
+    {
+        $this->assertSeletor($this->pagina('/?visao=etapas&coluna=outra'), '[data-coluna-kanban]', 6);
+
+        Livewire::withQueryParams(['visao' => 'etapas'])->test(QuadroProjetos::class)
+            ->call('expandirColuna', 'concluido')->assertSet('coluna', 'concluido')
+            ->call('expandirColuna', 'outra')->assertSet('coluna', 'concluido')
+            ->call('expandirColuna', '')->assertSet('coluna', '')
+            ->call('expandirColuna', 'design')->call('mudarVisao', 'tabela')->assertSet('coluna', '');
     }
 
     public function test_cada_etapa_tem_o_mais_para_projeto_novo_nela(): void
@@ -128,5 +169,16 @@ class KanbanTest extends TestCase
             $this->quadroDoSemestre('2026.2')->projetos()->create(['nome' => "Extra {$n}"]);
         }
         $this->assertSame($antes, $consultas());
+    }
+
+    // Soltar em Concluídos não move na hora: o onAdd clica no botão escondido, que a janela de confirmação segura.
+    public function test_soltar_em_concluidos_pede_confirmacao(): void
+    {
+        $html = $this->pagina();
+        $botao = $this->assertSeletor($html, 'button#confirmar-conclusao[hidden][data-confirmar]', 1);
+        $this->assertSame('Concluir projeto?', $botao->attr('data-confirmar-titulo'));
+        $this->assertStringContainsString("moverProjeto(Number(\$el.dataset.projeto), 'concluido')", $botao->attr('x-on:click'));
+        $this->assertStringContainsString('confirmar-conclusao', $this->coluna($html, 'concluido')->filter('[data-lista]')->attr('x-init'));
+        $this->assertStringNotContainsString('confirmar-conclusao', $this->coluna($html, 'design')->filter('[data-lista]')->attr('x-init'));
     }
 }

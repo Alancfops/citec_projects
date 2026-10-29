@@ -1,35 +1,39 @@
 {{-- Visão "Etapas": uma coluna por etapa atual. O quadro tem a altura dos cartões, no máximo o resto da tela (no celular,
      uma altura fixa) e cada coluna rola por dentro (cabeçalho com a contagem sempre visível), então uma etapa com muitos projetos não estica a
      página. Arrastar o cartão para outra coluna move o projeto (mesma regra da trilha do projeto); o
-     "+" logo abaixo dos cartões abre o projeto novo já naquela etapa. --}}
-<div id="kanban" class="flex h-[max(26rem,calc(100dvh-24rem))] md:h-auto md:min-h-60 md:flex-initial snap-x scroll-px-4 gap-3 overflow-x-auto [scrollbar-width:thin] px-4 pb-6 md:scroll-px-8 md:px-8 xl:grid xl:grid-cols-6 xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-visible">
-  @foreach ($colunas as $chave => $coluna)
+     "+" logo abaixo dos cartões abre o projeto novo já naquela etapa. Clicar no nome da etapa a expande (drill-down). --}}
+@php
+  // Drill-down: com uma etapa expandida (?coluna=), só ela, ocupando o quadro em grade e com os cartões completos.
+  $expandida = $this->coluna;
+  $url = fn (string $chave) => route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except('coluna')->all(), ...($chave !== '' ? ['coluna' => $chave] : [])]);
+@endphp
+<div id="kanban" class="{{ $expandida ? 'px-4 pb-6 md:px-8' : 'flex h-[max(26rem,calc(100dvh-24rem))] md:h-auto md:min-h-60 md:flex-initial snap-x scroll-px-4 gap-3 overflow-x-auto [scrollbar-width:thin] px-4 pb-6 md:scroll-px-8 md:px-8 xl:grid xl:grid-cols-6 xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-visible' }}">
+  @if ($expandida)
+    @include('partials.abas-coluna', ['colunas' => $colunas, 'expandida' => $expandida, 'url' => $url])
+  @endif
+  @foreach ($expandida ? [$expandida => $colunas[$expandida]] : $colunas as $chave => $coluna)
     @php $final = $coluna['numero'] === null; @endphp
     <section data-coluna-kanban="{{ $chave }}" wire:key="kanban-{{ $chave }}" aria-labelledby="titulo-kanban-{{ $chave }}"
-             class="flex h-full w-[17rem] min-w-0 shrink-0 snap-start flex-col rounded-lg bg-slate-100 xl:w-auto">
-      <header class="flex items-center gap-2 px-3.5 pt-3 pb-3">
-        <h2 id="titulo-kanban-{{ $chave }}" class="flex min-w-0 items-center gap-2 text-xs font-extrabold text-slate-900 2xl:text-[0.8125rem]">
-          @if ($final)
-            <span aria-hidden="true" class="grid size-5 shrink-0 place-items-center rounded-[5px] bg-emerald-50 text-emerald-700">
-              <svg class="size-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>
-            </span>
-          @else
-            <span aria-hidden="true" class="grid size-5 shrink-0 place-items-center rounded-[5px] border border-slate-200 bg-white text-[0.6875rem] font-semibold text-slate-600 tabular-nums">{{ $coluna['numero'] }}</span>
-          @endif
-          <span class="truncate">{{ $coluna['rotulo'] }}</span>
-        </h2>
-        <span class="contagem ml-auto text-[0.6875rem] text-slate-600 tabular-nums">{{ $coluna['projetos']->count() }}</span>
-      </header>
+             class="flex min-w-0 flex-col rounded-lg bg-slate-100 {{ $expandida ? '' : 'h-full w-[17rem] shrink-0 snap-start xl:w-auto' }}">
+      @include('partials.cabecalho-coluna', ['idTitulo' => "titulo-kanban-{$chave}", 'href' => $url($chave)])
 
       <div data-lista data-destino="{{ $chave }}" tabindex="-1"
-           class="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain [scrollbar-width:thin] px-2 pb-2"
+           class="relative gap-2.5 px-2 pb-2 {{ $expandida ? 'grid items-start sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin]' }}"
            x-data
            x-init="window.Sortable?.create($el, {
              group: 'kanban-{{ $quadro->id }}', sort: false, animation: 150, forceFallback: true, fallbackTolerance: 6,
              draggable: '[data-projeto-id]', ghostClass: 'opacity-40',
              onAdd: (evento) => {
                evento.from.insertBefore(evento.item, evento.from.children[evento.oldIndex] ?? null);
-               $wire.moverProjeto(Number(evento.item.dataset.projetoId), '{{ $chave }}');
+               @if ($chave === 'concluido')
+                 {{-- Pede confirmação: o botão escondido abaixo leva o projeto e a mensagem; cancelar deixa o cartão onde estava. --}}
+                 const botao = document.getElementById('confirmar-conclusao'), nome = evento.item.querySelector('h3').textContent.trim();
+                 botao.dataset.projeto = evento.item.dataset.projetoId;
+                 botao.dataset.confirmar = `Todas as etapas de “${nome}” ficam concluídas e o projeto vai para Concluídos.`;
+                 botao.click();
+               @else
+                 $wire.moverProjeto(Number(evento.item.dataset.projetoId), '{{ $chave }}');
+               @endif
              },
              {{-- O soltar gera um clique no cartão: ignora esse, senão o painel abriria. --}}
              onEnd: () => {
@@ -39,7 +43,7 @@
              },
            })">
         @forelse ($coluna['projetos'] as $projeto)
-          @include('projetos.cartao', ['projeto' => $projeto, 'quadro' => $quadro, 'filtros' => $filtros])
+          @include('projetos.cartao', ['projeto' => $projeto, 'quadro' => $quadro, 'filtros' => $filtros, 'completo' => (bool) $expandida])
         @empty
           <p class="flex min-h-22 items-center justify-center rounded-md border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-600">
             Nenhum projeto nesta etapa
@@ -59,5 +63,9 @@
 
     </section>
   @endforeach
+
+  {{-- Soltar em "Concluídos": a janela de confirmação segura o clique do onAdd neste botão e, confirmado, ele move. --}}
+  <button type="button" id="confirmar-conclusao" hidden data-confirmar="" data-confirmar-titulo="Concluir projeto?" data-confirmar-botao="Concluir projeto"
+          x-data x-on:click="$wire.moverProjeto(Number($el.dataset.projeto), 'concluido')"></button>
 </div>
 

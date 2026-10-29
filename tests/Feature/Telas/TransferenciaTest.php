@@ -27,7 +27,7 @@ class TransferenciaTest extends TestCase
         $destino = $this->quadro2027();
         $projeto = $this->projeto();
         $projeto->etapas()->where('nome', 'requisitos')->first()->update(['estado' => 'concluida']);
-        $projeto->update(['observacao' => 'Leva junto']);
+        $projeto->adicionarRecado('Leva junto');
 
         $projeto->fresh()->transferirPara($destino);
 
@@ -36,7 +36,7 @@ class TransferenciaTest extends TestCase
         $this->assertNotNull($movido->transferido_em);
         $this->assertSame('2026.2', $movido->quadroOrigem->semestre);
         $this->assertSame(['concluida', 'pendente'], $movido->etapas->pluck('estado')->unique()->values()->all());
-        $this->assertSame(['em_andamento', 'Leva junto'], [$movido->status, $movido->observacao]);
+        $this->assertSame(['em_andamento', ['Leva junto']], [$movido->status, $movido->recados()->pluck('texto')->all()]);
     }
 
     public function test_tela_de_transferir_lista_os_outros_semestres_e_confirma(): void
@@ -93,7 +93,9 @@ class TransferenciaTest extends TestCase
 
         $tabela = $this->get(route('quadros.show', $destino))->getContent();
         $this->assertSeletor($tabela, "#linha-projeto-{$projeto->id}", 1, '/Transferido de 2026\.2/');
-        $kanban = $this->get(route('quadros.show', ['quadro' => $destino, 'visao' => 'etapas']))->getContent();
+        // O selo fica no cartão completo, da etapa expandida.
+        $etapa = $projeto->fresh()->etapaAtual()?->nome ?? 'concluido';
+        $kanban = $this->get(route('quadros.show', ['quadro' => $destino, 'visao' => 'etapas', 'coluna' => $etapa]))->getContent();
         $this->assertSeletor($kanban, "#cartao-projeto-{$projeto->id}", 1, '/Transferido de 2026\.2/');
         $janela = $this->get(route('quadros.show', ['quadro' => $destino, 'projeto' => $projeto->id]))->getContent();
         $this->assertSeletor($janela, '[role=dialog]', 1, '/Transferido de 2026\.2/');

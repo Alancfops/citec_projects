@@ -1,6 +1,7 @@
 {{-- Seletor de estado de uma etapa: pílula com a cor do estado; o menu traz as 4 opções com o ponto de
      cor e ✓ na atual. Teclado: Enter/Espaço abre, setas andam, Esc fecha e volta ao botão. Abre para
-     cima nas últimas etapas, para não passar da borda da janela. --}}
+     cima nas últimas etapas, para não passar da borda da janela. Com $confirmarConclusao (a mensagem), a opção
+     "Concluída" passa pela janela de confirmação: é a última etapa que falta e concluiria o projeto. --}}
 @php $rotulo = \App\Models\Etapa::ROTULOS_ESTADO[$etapa->estado] ?? $etapa->estado; @endphp
 <div class="relative shrink-0 {{ $largura }}" x-data="{ aberto: false }"
      x-on:click.outside="aberto = false" x-on:keydown.escape.stop="if (aberto) { aberto = false; $refs.botao.focus() }">
@@ -24,6 +25,9 @@
     @foreach (\App\Models\Etapa::ROTULOS_ESTADO as $chave => $nome)
       @php $marcada = $etapa->estado === $chave; @endphp
       <button type="button" role="option" aria-selected="{{ $marcada ? 'true' : 'false' }}"
+              @if ($chave === 'concluida' && filled($confirmarConclusao ?? null))
+                data-confirmar="{{ $confirmarConclusao }}" data-confirmar-titulo="Concluir projeto?" data-confirmar-botao="Concluir projeto"
+              @endif
               wire:click="mudarEstado({{ $etapa->id }}, '{{ $chave }}')" x-on:click="aberto = false"
               class="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus:bg-primary-50 focus:outline-none {{ $marcada ? 'font-semibold' : '' }}">
         <span class="size-2.5 shrink-0 rounded-full {{ \App\Support\Cores::ponto($chave) }}" aria-hidden="true"></span>

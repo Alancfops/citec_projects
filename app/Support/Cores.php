@@ -42,10 +42,33 @@ class Cores
     public static function etapaRegistro(string $etapa): string
     {
         return match ($etapa) {
-            'documentacao' => self::STATUS['nao_iniciado'],
+            'envio_documentacao' => self::STATUS['nao_iniciado'],
             'registrado' => self::STATUS['concluido'],
             default => self::STATUS['em_andamento'],
         };
+    }
+
+    // Etiqueta dos perfis de acesso (prévia de usuários e permissões): as mesmas famílias dos status.
+    public const ETIQUETA = [
+        'azul' => self::STATUS['em_andamento'],
+        'verde' => self::STATUS['concluido'],
+        'laranja' => self::STATUS['nao_finalizado'],
+        'amarelo' => self::ESTADO['em_revisao'],
+        'cinza' => self::STATUS['nao_iniciado'],
+    ];
+
+    // Bolinha da cor na escolha da etiqueta.
+    public const AMOSTRA = [
+        'azul' => 'bg-primary',
+        'verde' => 'bg-emerald-600',
+        'laranja' => 'bg-orange-500',
+        'amarelo' => 'bg-accent',
+        'cinza' => 'bg-slate-400',
+    ];
+
+    public static function etiqueta(?string $cor): string
+    {
+        return self::ETIQUETA[$cor] ?? self::ETIQUETA['cinza'];
     }
 
     public static function status(?string $status): string

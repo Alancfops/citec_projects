@@ -7,6 +7,7 @@ use App\Models\Projeto;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -138,8 +139,15 @@ class AnexosProjeto extends Component
         $this->{$campo} = null;
     }
 
+    // O formulário de registro confirmado entra (ou é trocado) nos anexos: a lista é desenhada de novo.
+    #[On('formulario-registro-enviado')]
+    public function atualizar(): void {}
+
     public function render(): View
     {
-        return view('livewire.anexos-projeto', ['anexos' => $this->projeto->anexos()->get()]);
+        return view('livewire.anexos-projeto', [
+            'anexos' => $this->projeto->anexos()->get(),
+            'formularioRegistro' => $this->projeto->registroSoftware()->value('anexo_id'),
+        ]);
     }
 }

@@ -56,13 +56,13 @@
     </div>
 
     <div class="relative max-w-xl">
-      <h1 class="text-[2rem] leading-tight font-extrabold tracking-tight text-balance">Os projetos do semestre, da ideia ao registro.</h1>
-      <p class="mt-2 text-sm text-white/85">Acompanhe cada projeto da CITEC pelas etapas, do pedido à publicação.</p>
+      <h1 class="text-[2.25rem] leading-tight font-extrabold tracking-tight text-balance">Os projetos do semestre, da ideia ao registro.</h1>
+      <p class="mt-3 text-lg text-white/90">Acompanhe cada projeto da CITEC pelas etapas, do pedido à publicação.</p>
     </div>
 
-    <ol class="relative flex gap-1.5" aria-label="Etapas do projeto">
+    <ol class="relative flex flex-wrap gap-2" aria-label="Etapas do projeto">
       @foreach (\App\Models\Etapa::ROTULOS_NOME as $rotulo)
-        <li class="min-w-0 flex-1 truncate rounded bg-white/15 px-1 py-1.5 text-center text-[0.6875rem] font-bold first:bg-white/30 nth-2:bg-white/30">{{ $rotulo }}</li>
+        <li class="flex-auto rounded-md bg-white/15 px-3 py-2 whitespace-nowrap text-center text-sm font-bold first:bg-white/30 nth-2:bg-white/30">{{ $rotulo }}</li>
       @endforeach
     </ol>
   </section>

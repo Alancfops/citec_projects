@@ -66,15 +66,18 @@
 
       @include('projetos.campo-texto', ['campo' => 'orientador', 'rotulo' => 'Orientador', 'dica' => null, 'valor' => $orientador])
 
+      @unless ($projeto)
+      {{-- Só no projeto novo: vira o primeiro recado das observações. --}}
       @php $erroObservacao = $errors->first('observacao'); @endphp
       <div class="space-y-1.5 sm:col-span-2">
         <label for="observacao" class="rotulo-campo {{ $erroObservacao ? 'text-red-600' : '' }}">Observação</label>
-        <textarea id="observacao" wire:model="observacao" rows="2" maxlength="{{ \App\Models\Projeto::MAXIMO_OBSERVACAO }}"
+        <textarea id="observacao" wire:model="observacao" rows="2" maxlength="{{ \App\Models\Recado::MAXIMO }}"
                   placeholder="Recados, combinados com o cliente, pendências…"
                   @if ($erroObservacao) aria-invalid="true" @endif aria-describedby="observacao_ajuda"
                   class="campo resize-y {{ $erroObservacao ? 'campo-com-erro' : '' }}">{{ $observacao }}</textarea>
-        <p id="observacao_ajuda" class="text-xs {{ $erroObservacao ? 'font-medium text-red-600' : 'text-slate-500' }}">{{ $erroObservacao ?: 'Opcional. Qualquer pessoa do setor pode deixar uma observação.' }}</p>
+        <p id="observacao_ajuda" class="text-xs {{ $erroObservacao ? 'font-medium text-red-600' : 'text-slate-500' }}">{{ $erroObservacao ?: 'Opcional. Vira o primeiro recado das observações do projeto.' }}</p>
       </div>
+      @endunless
     </div>
   </div>
 

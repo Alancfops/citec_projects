@@ -120,4 +120,21 @@ class EtapasTest extends TestCase
         $this->assertSeletor($tela->html(), '#contador_nao_iniciado', 1, '4');
         $this->assertSeletor($tela->html(), '#contador_em_andamento', 1, '5');
     }
+
+    // Concluir a última etapa que falta conclui o projeto: a opção pede confirmação (janela do sistema).
+    public function test_concluir_a_ultima_etapa_que_falta_pede_confirmacao(): void
+    {
+        $this->assertSeletor($this->etapas()->html(), '[role=option][data-confirmar]', 0, 'com várias pendentes, troca direto');
+
+        $this->projeto()->moverPara('publicacao');
+        $publicacao = $this->etapa('publicacao');
+        $html = $this->etapas()->html();
+        $opcao = $this->assertSeletor($html, '[role=option][data-confirmar]', 1);
+        $this->assertSame("mudarEstado({$publicacao->id}, 'concluida')", $opcao->attr('wire:click'));
+        $this->assertSame('Concluir projeto?', $opcao->attr('data-confirmar-titulo'));
+        $this->assertStringContainsString('S/N', $opcao->attr('data-confirmar'));
+
+        $this->projeto()->moverPara(null);
+        $this->assertSeletor($this->etapas()->html(), '[role=option][data-confirmar]', 0, 'já concluído');
+    }
 }

@@ -12,8 +12,8 @@ class RegistroTest extends TestCase
 {
     public function test_etapas_do_registro_em_ordem_com_registrado_no_fim(): void
     {
-        $this->assertSame(['documentacao', 'autorizacoes', 'pedido', 'analise', 'registrado'], Projeto::ETAPAS_REGISTRO);
-        $this->assertSame('Pedido no INPI', Projeto::ROTULOS_ETAPA_REGISTRO['pedido']);
+        $this->assertSame(['envio_documentacao', 'analise_documentacao', 'confirmacao_inpi', 'analise_inpi', 'registrado'], Projeto::ETAPAS_REGISTRO);
+        $this->assertSame('Confirmação INPI', Projeto::ROTULOS_ETAPA_REGISTRO['confirmacao_inpi']);
     }
 
     public function test_projeto_concluido_comeca_na_primeira_etapa_do_registro(): void
@@ -21,8 +21,8 @@ class RegistroTest extends TestCase
         $projeto = $this->projetoChamado('Identifica foto');
 
         $this->assertNull($projeto->etapa_registro);
-        $this->assertSame('documentacao', $projeto->etapaRegistro());
-        $this->assertSame('Documentação', $projeto->rotuloEtapaRegistro());
+        $this->assertSame('envio_documentacao', $projeto->etapaRegistro());
+        $this->assertSame('Envio da documentação', $projeto->rotuloEtapaRegistro());
         $this->assertSame(1, $projeto->posicaoNoRegistro());
     }
 
@@ -38,11 +38,11 @@ class RegistroTest extends TestCase
     public function test_filtra_pela_etapa_do_registro_com_vazio_valendo_a_primeira(): void
     {
         $quadro = $this->quadroDoSemestre('2026.2');
-        $this->projetoChamado('Identifica foto')->moverRegistroPara('pedido');
+        $this->projetoChamado('Identifica foto')->moverRegistroPara('confirmacao_inpi');
 
-        $this->assertSame(['Identifica foto'], $quadro->projetos()->emRegistro()->naEtapaDoRegistro('pedido')->pluck('nome')->all());
+        $this->assertSame(['Identifica foto'], $quadro->projetos()->emRegistro()->naEtapaDoRegistro('confirmacao_inpi')->pluck('nome')->all());
         $this->assertSame(['Frontend acessível p/ mulheres: formação técnica com WCAG'],
-            $quadro->projetos()->emRegistro()->naEtapaDoRegistro('documentacao')->pluck('nome')->all());
+            $quadro->projetos()->emRegistro()->naEtapaDoRegistro('envio_documentacao')->pluck('nome')->all());
         $this->assertSame(2, $quadro->projetos()->emRegistro()->naEtapaDoRegistro('outra')->count(), 'etapa inválida não filtra');
     }
 
@@ -62,7 +62,7 @@ class RegistroTest extends TestCase
         $projeto = $this->projetoChamado('S/N');
 
         $this->expectException(\InvalidArgumentException::class);
-        $projeto->moverRegistroPara('pedido');
+        $projeto->moverRegistroPara('confirmacao_inpi');
     }
 
     public function test_nao_aceita_etapa_desconhecida(): void
@@ -76,13 +76,13 @@ class RegistroTest extends TestCase
     public function test_projeto_reaberto_sai_do_registro_e_volta_na_mesma_etapa_quando_concluir_de_novo(): void
     {
         $projeto = $this->projetoChamado('Identifica foto');
-        $projeto->moverRegistroPara('analise');
+        $projeto->moverRegistroPara('analise_inpi');
 
         $projeto->moverPara('validacao');
         $this->assertSame(0, $projeto->quadro->projetos()->emRegistro()->whereKey($projeto->id)->count());
 
         $projeto->moverPara(null);
-        $this->assertSame('analise', $projeto->fresh()->etapaRegistro());
+        $this->assertSame('analise_inpi', $projeto->fresh()->etapaRegistro());
     }
 
     public function test_banco_recusa_etapa_de_registro_invalida(): void

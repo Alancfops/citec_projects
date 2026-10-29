@@ -4,7 +4,8 @@
      Parâmetros: $id, $rotulo (nome acessível), $opcoes [valor => texto], $atual (valor ou ''),
      $acao (fn ($valor) => expressão do wire:click), $classe (aparência do botão); opcionais:
      $vazio (texto sem escolha), $paraCima, $erro, $descricao (id do texto de ajuda),
-     $aoEscolher (JS rodado no clique da opção, com `valor` = a opção escolhida). --}}
+     $aoEscolher (JS rodado no clique da opção, com `valor` = a opção escolhida),
+     $confirmar ([valor => ['titulo', 'mensagem', 'botao']]: a opção passa pela janela de confirmação). --}}
 @php
   $atual = (string) ($atual ?? '');
   $texto = $opcoes[$atual] ?? ($vazio ?? '');
@@ -28,8 +29,12 @@
        x-on:keydown.arrow-up.prevent="($event.target.previousElementSibling ?? $el.lastElementChild).focus()"
        class="absolute right-0 z-20 max-h-64 min-w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(17,32,65,0.16)] {{ ($paraCima ?? false) ? 'bottom-full mb-1' : 'top-full mt-1' }}">
     @foreach ($opcoes as $valor => $nome)
-      @php $marcada = $atual === (string) $valor; @endphp
+      @php
+        $marcada = $atual === (string) $valor;
+        $pergunta = $marcada ? null : ($confirmar[$valor] ?? null);
+      @endphp
       <button type="button" role="option" aria-selected="{{ $marcada ? 'true' : 'false' }}" data-valor="{{ $valor }}"
+              @if ($pergunta) data-confirmar="{{ $pergunta['mensagem'] }}" data-confirmar-titulo="{{ $pergunta['titulo'] }}" data-confirmar-botao="{{ $pergunta['botao'] }}" @endif
               wire:click="{{ $acao($valor) }}" x-on:click="const valor = $el.dataset.valor; aberto = false; $refs.botao.focus(); {{ $aoEscolher ?? '' }}"
               class="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm whitespace-nowrap text-slate-800 hover:bg-slate-50 focus:bg-primary-50 focus:outline-none {{ $marcada ? 'font-semibold' : '' }}">
         <span class="flex-1">{{ $nome }}</span>

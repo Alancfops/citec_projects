@@ -70,7 +70,7 @@ class CelularTest extends TestCase
 
     public function test_no_registro_a_etapa_fica_na_janela_de_filtros_no_celular(): void
     {
-        $html = $this->pagina(route('registro', ['etapa' => 'documentacao']));
+        $html = $this->pagina(route('registro', ['etapa' => 'envio_documentacao']));
         $this->assertStringContainsString('max-md:hidden', $this->assertSeletor($html, '#filtro-etapa-registro', 1)->attr('class'));
 
         $botao = $this->assertSeletor($html, '#abrir-filtros[aria-haspopup=dialog]', 1, '/Filtros/');
@@ -119,7 +119,7 @@ class CelularTest extends TestCase
         $this->assertSeletor($html, 'aside[role=dialog] .sobretitulo', 1, 'Arquivos');
         $this->assertSeletor($html, 'aside[role=dialog] h2', 1, 'Importar projetos');
         $this->assertSeletor($html, 'aside[role=dialog]', 1, '/Selecione a planilha com os projetos/');
-        $this->assertSeletor($html, 'aside[role=dialog] details summary', null, '/Sobre o arquivo/');
+        $this->assertSeletor($html, 'aside[role=dialog] details[open] summary', null, '/O que a planilha precisa ter/');
         $this->assertSeletor($html, 'aside[role=dialog] button', null, '/Cancelar/');
     }
 

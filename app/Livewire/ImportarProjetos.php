@@ -48,6 +48,9 @@ class ImportarProjetos extends Component
     public array $colunasIgnoradas = [];
 
     #[Locked]
+    public array $colunasLidas = [];
+
+    #[Locked]
     public int $importados = 0;
 
     // Projetos existentes que ganharam alunos na confirmação.
@@ -71,6 +74,7 @@ class ImportarProjetos extends Component
         $this->erros = $resultado->erros;
         $this->errosGerais = $resultado->errosGerais;
         $this->colunasIgnoradas = $resultado->colunasIgnoradas;
+        $this->colunasLidas = $resultado->colunasLidas;
         $this->etapa = 'previa';
         $this->arquivo->delete();
         $this->arquivo = null;
@@ -89,7 +93,7 @@ class ImportarProjetos extends Component
 
     public function recomecar(): void
     {
-        $this->reset('arquivo', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'importados', 'alterados');
+        $this->reset('arquivo', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'colunasLidas', 'importados', 'alterados');
         $this->etapa = 'escolher';
         $this->resetValidation();
     }

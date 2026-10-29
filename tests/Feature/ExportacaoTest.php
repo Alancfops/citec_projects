@@ -179,17 +179,17 @@ class ExportacaoTest extends TestCase
         $this->assertSame(['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Etapa do registro'], $linhas[1]);
         $this->assertSame('Registro de software 2026.2. '.count($esperados).' projetos.', $linhas[0][0]);
         $this->assertEqualsCanonicalizing($esperados, array_column(array_slice($linhas, 2), 1));
-        $this->assertSame('Documentação', $linhas[2][7]);
+        $this->assertSame('Envio da documentação', $linhas[2][7]);
     }
 
     public function test_exportacao_do_registro_respeita_busca_e_etapa(): void
     {
         $projeto = $this->quadroDoSemestre('2026.2')->projetos()->getQuery()->emRegistro()->orderBy('nome')->first();
-        $projeto->moverRegistroPara('pedido');
+        $projeto->moverRegistroPara('confirmacao_inpi');
 
-        $linhas = $this->registro(['etapa' => 'pedido']);
+        $linhas = $this->registro(['etapa' => 'confirmacao_inpi']);
         $this->assertSame([$projeto->nome], array_column(array_slice($linhas, 2), 1));
-        $this->assertStringContainsString('Etapa: Pedido no INPI', $linhas[0][0]);
+        $this->assertStringContainsString('Etapa: Confirmação INPI', $linhas[0][0]);
         $this->assertSame([], array_slice($this->registro(['q' => 'zzzz-nada']), 2));
     }
 

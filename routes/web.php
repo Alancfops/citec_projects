@@ -6,6 +6,7 @@ use App\Http\Controllers\QuadroController;
 use App\Livewire\Entrar;
 use App\Livewire\QuadroProjetos;
 use App\Livewire\RegistroProjetos;
+use App\Livewire\UsuariosPermissoes;
 use App\Models\Projeto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ Route::post('/quadros', [QuadroController::class, 'store'])->name('quadros.store
 
 // Registro de software ("Acompanhar publicação") dos projetos concluídos: o vigente e os de cada semestre.
 Route::get('/registro', RegistroProjetos::class)->name('registro');
+
+// Usuários e permissões: prévia visual (dados de exemplo, nada é gravado).
+Route::get('/usuarios', UsuariosPermissoes::class)->name('usuarios');
 Route::get('/quadros/{quadro}/registro', RegistroProjetos::class)->name('quadros.registro');
 
 // Endereço antigo da busca geral: hoje ela é o painel de busca sobre o quadro vigente.

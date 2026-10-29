@@ -53,6 +53,10 @@ class QuadroProjetos extends Component
     #[Url(except: 'tabela')]
     public string $visao = 'tabela';
 
+    // Etapa expandida no kanban (drill-down): só ela, em grade, com os cartões completos ("" = todas).
+    #[Url(except: '')]
+    public string $coluna = '';
+
     #[Url(history: true)]
     public $projeto = null;
 
@@ -69,6 +73,7 @@ class QuadroProjetos extends Component
         $this->quadro = $quadro?->exists ? $quadro : Quadro::vigenteOuCriar();
         $this->finalidades = $this->finalidadesValidas(explode(',', $this->finalidade));
         $this->finalidade = implode(',', $this->finalidades);
+        $this->expandirColuna($this->coluna);
     }
 
     public function updatedFinalidades(): void
@@ -124,7 +129,18 @@ class QuadroProjetos extends Component
     {
         if (in_array($visao, ['tabela', 'etapas'], true)) {
             $this->visao = $visao;
+            $this->coluna = '';
             $this->page = 1;
+        }
+    }
+
+    // Uma etapa ou "concluido"; "" volta para o quadro inteiro. Outro valor é ignorado.
+    public function expandirColuna(string $chave): void
+    {
+        if ($chave === '' || Etapa::destinoValido($chave)) {
+            $this->coluna = $chave;
+        } elseif (! Etapa::destinoValido($this->coluna)) {
+            $this->coluna = '';
         }
     }
 
@@ -254,6 +270,7 @@ class QuadroProjetos extends Component
         return array_filter([
             'q' => $this->q, 'status' => $this->status, 'finalidade' => $this->finalidade, 'sort' => $this->sort, 'dir' => $this->dir,
             'visao' => $this->visao === 'etapas' ? 'etapas' : null,
+            'coluna' => $this->visao === 'etapas' ? $this->coluna : null,
             'page' => $comPagina && $this->page > 1 ? $this->page : null,
         ], fn ($valor) => $valor !== '' && $valor !== null);
     }

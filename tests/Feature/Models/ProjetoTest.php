@@ -417,15 +417,25 @@ class ProjetoTest extends TestCase
         $this->assertSame('em_andamento', $this->estados($projeto)['validacao']);
     }
 
-    // --- Observação ---
+    // --- Observações (recados) ---
 
-    public function test_observacao_e_opcional_aparada_e_limitada(): void
+    public function test_recados_do_mais_novo_ao_mais_antigo_e_apagados_com_o_projeto(): void
     {
-        $projeto = $this->quadro->projetos()->create(['nome' => 'Com obs', 'observacao' => "  Cliente pediu reunião.\nVer com o setor.  "]);
-        $this->assertSame("Cliente pediu reunião.\nVer com o setor.", $projeto->fresh()->observacao);
-        $this->assertNull($this->quadro->projetos()->create(['nome' => 'Sem obs', 'observacao' => '   '])->fresh()->observacao);
+        $projeto = $this->quadro->projetos()->create(['nome' => 'Com recados']);
+        $antigo = $projeto->adicionarRecado("  Cliente pediu reunião.\nVer com o setor.  ");
+        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
+        $projeto->adicionarRecado('Depois');
 
-        $this->assertSame(['é muito longo (máximo de 2000 caracteres)'], $this->erros(['nome' => 'X', 'observacao' => str_repeat('a', 2001)])['observacao']);
-        $this->assertSame([], $this->erros(['nome' => 'X', 'observacao' => str_repeat('a', 2000)]));
+        $this->assertSame(['Depois', "Cliente pediu reunião.\nVer com o setor."], $projeto->recados()->pluck('texto')->all());
+        $this->assertSame(['CITEC', 'Equipe CITEC'], [$antigo->equipe, $antigo->autor]);
+
+        $projeto->delete();
+        $this->assertSame(0, \App\Models\Recado::count());
+    }
+
+    public function test_recado_vazio_e_recusado(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->quadro->projetos()->create(['nome' => 'X'])->adicionarRecado('   ');
     }
 }

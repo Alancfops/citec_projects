@@ -3,14 +3,18 @@
 namespace App\Models;
 
 use App\Casts\ListaPostgres;
+use App\Registro\CruzamentoAutores;
+use App\Registro\FormularioLido;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -38,19 +42,17 @@ class Projeto extends Model
     // Registro de software (área "Acompanhar publicação"): o projeto concluído passa por estas etapas,
     // na ordem; "registrado" é o fim (certificado emitido pelo INPI).
     public const ROTULOS_ETAPA_REGISTRO = [
-        'documentacao' => 'Documentação',
-        'autorizacoes' => 'Autorizações',
-        'pedido' => 'Pedido no INPI',
-        'analise' => 'Em análise',
+        'envio_documentacao' => 'Envio da documentação',
+        'analise_documentacao' => 'Análise da documentação e pagamento',
+        'confirmacao_inpi' => 'Confirmação INPI',
+        'analise_inpi' => 'Análise do INPI',
         'registrado' => 'Registrado',
     ];
 
-    public const ETAPAS_REGISTRO = ['documentacao', 'autorizacoes', 'pedido', 'analise', 'registrado'];
+    public const ETAPAS_REGISTRO = ['envio_documentacao', 'analise_documentacao', 'confirmacao_inpi', 'analise_inpi', 'registrado'];
 
     public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
-        'finalidade', 'finalidade_outro', 'orientador', 'observacao'];
-
-    public const MAXIMO_OBSERVACAO = 2000;
+        'finalidade', 'finalidade_outro', 'orientador'];
 
     // Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
     private const DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')";
@@ -69,7 +71,7 @@ class Projeto extends Model
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
     protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
-        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'observacao'];
+        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador'];
 
     protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}'];
 
@@ -120,6 +122,66 @@ class Projeto extends Model
         return $this->hasMany(Anexo::class)->orderBy('anexos.created_at')->orderBy('anexos.id');
     }
 
+    // Observações: recados do mais novo ao mais antigo (o banco apaga junto com o projeto).
+    public function recados(): HasMany
+    {
+        return $this->hasMany(Recado::class)->orderByDesc('recados.created_at')->orderByDesc('recados.id');
+    }
+
+    // Recado da "Equipe CITEC" (sem login ainda). O texto é aparado; vazio não vira recado.
+    public function adicionarRecado(string $texto): Recado
+    {
+        $texto = trim($texto);
+        if ($texto === '') {
+            throw new \InvalidArgumentException('Recado vazio.');
+        }
+
+        return $this->recados()->create(['texto' => $texto, 'equipe' => Recado::EQUIPE_PADRAO, 'autor' => Recado::AUTOR_PADRAO]);
+    }
+
+    // O formulário de registro de software confirmado (null = nenhum enviado).
+    public function registroSoftware(): HasOne
+    {
+        return $this->hasOne(RegistroSoftware::class);
+    }
+
+    // Confirma o formulário de registro lido: guarda os dados e os autores, troca o nome curto dos devs
+    // que casaram pelo nome completo do formulário e guarda o .docx como anexo (no lugar do anterior).
+    public function aplicarFormularioRegistro(FormularioLido $lido, UploadedFile $arquivo): RegistroSoftware
+    {
+        // O arquivo novo vai para o disco antes; o antigo só sai depois do commit. Se a gravação falhar,
+        // o novo é apagado e o anexo anterior continua inteiro.
+        $novo = new Anexo;
+        $novo->projeto_id = $this->id;
+        $novo->guardarArquivo($arquivo);
+        try {
+            [$registro, $caminhoAntigo] = DB::transaction(function () use ($lido, $novo) {
+                $cruzamento = (new CruzamentoAutores)->cruzar($this->devs_responsaveis, $lido->autores);
+                $this->devs_responsaveis = array_map(fn ($dev) => $cruzamento['trocas'][$dev] ?? $dev, $this->devs_responsaveis);
+                $this->saveQuietly();
+
+                $registro = $this->registroSoftware()->firstOrNew();
+                $antigo = $registro->anexo;
+                $novo->save();
+                $registro->fill([...$lido->dados, 'autores' => $cruzamento['autores']]);
+                $registro->anexo()->associate($novo);
+                $registro->save();
+                $antigo?->deleteQuietly(); // sem o evento que apaga o arquivo: ele sai depois do commit
+
+                return [$registro, $antigo?->caminho];
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk(Anexo::DISCO)->delete($novo->caminho);
+            throw $erro;
+        }
+        if ($caminhoAntigo) {
+            Storage::disk(Anexo::DISCO)->delete($caminhoAntigo);
+        }
+        $this->unsetRelation('registroSoftware')->unsetRelation('anexos');
+
+        return $registro;
+    }
+
     public function anexarArquivo(UploadedFile $arquivo): Anexo
     {
         $anexo = new Anexo;
@@ -163,7 +225,6 @@ class Projeto extends Model
             'finalidade' => ['nullable', Rule::in(self::FINALIDADES)],
             'finalidade_outro' => ['nullable', 'string', 'max:255', 'required_if:finalidade,outro'],
             'orientador' => ['nullable', 'string', 'max:255'],
-            'observacao' => ['nullable', 'string', 'max:'.self::MAXIMO_OBSERVACAO],
         ];
     }
 
@@ -194,7 +255,7 @@ class Projeto extends Model
     public function errosDeValidacao(): array
     {
         $dados = $this->only(['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
-            'finalidade', 'finalidade_outro', 'orientador', 'observacao']);
+            'finalidade', 'finalidade_outro', 'orientador']);
 
         return Validator::make($dados, self::regras(), self::mensagens())->errors()->toArray();
     }

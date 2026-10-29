@@ -39,8 +39,8 @@ class ImportacaoTest extends TestCase
         $this->assertSame([
             'nome' => 'App Novo', 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
             'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'finalidade_outro' => null, 'orientador' => 'Prof. Reis',
-            'observacao' => 'Começa em março',
         ], $resultado->novos[0]['atributos']);
+        $this->assertSame('Começa em março', $resultado->novos[0]['observacao']); // vira o primeiro recado
     }
 
     // Layout da planilha que o setor já usa ("Projetos TCC 2026 - 2026.1.csv"), com dados fictícios.
@@ -58,6 +58,45 @@ class ImportacaoTest extends TestCase
         $this->assertSame(['Plataforma de ensino clínico', 'Joana Prado', null, 'Arthur, Hugo', 'Odontologia'],
             [$primeiro['nome'], $primeiro['professor_cliente'], $primeiro['aluno_solicitante'], $primeiro['devs_texto'], $primeiro['curso_setor_solicitante']]);
         $this->assertSame(['Evelin', 'Thaís', 'Gabriel'], [$segundo['professor_cliente'], $segundo['aluno_solicitante'], $segundo['devs_texto']]);
+    }
+
+    // A prévia mostra de qual coluna da planilha veio cada campo; Semestre (do arquivo exportado) não entra.
+    public function test_previa_lista_as_colunas_lidas_e_o_campo_de_cada_uma(): void
+    {
+        $resultado = $this->analisar([
+            ['Nome do Projeto', 'Semestre', 'Professora Responsável', 'Devs', 'Contato', 'Requisitos'],
+            ['App', '2026.1', 'Joana', 'Ana', '', 'Concluída'],
+        ]);
+        $this->assertSame([
+            ['titulo' => 'Nome do Projeto', 'campo' => 'Projeto'],
+            ['titulo' => 'Professora Responsável', 'campo' => 'Professor(a)'],
+            ['titulo' => 'Devs', 'campo' => 'Dev(s)'],
+            ['titulo' => 'Requisitos', 'campo' => 'Etapa Requisitos'],
+        ], $resultado->colunasLidas);
+
+        // Planilha de TCC: o aluno é quem desenvolve.
+        $tcc = $this->analisar([['Aluno', 'Tipo', 'Título'], ['Ana', 'Projeto', 'App']]);
+        $this->assertSame(['Dev(s)', 'Tipo (artigos ficam de fora)', 'Projeto'], array_column($tcc->colunasLidas, 'campo'));
+    }
+
+    public function test_tela_de_escolher_mostra_as_colunas_que_o_sistema_le(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])->html();
+
+        $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 11);
+        $this->assertMatchesRegularExpression('/Projeto.*obrigatória/su', $linhas->eq(0)->text());
+        $this->assertMatchesRegularExpression('/Título/', $linhas->eq(0)->text());
+        $this->assertMatchesRegularExpression('/Pendente, Em andamento, Em revisão ou Concluída/', $html);
+    }
+
+    public function test_previa_mostra_as_colunas_lidas(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', $this->csv("Título;Aluno solicitante\nApp Z;Bia\n"))->html();
+
+        $itens = $this->assertSeletor($html, '#colunas-lidas li', 2);
+        $this->assertMatchesRegularExpression('/Título\s*→\s*vai para\s*Projeto/u', $itens->eq(0)->text());
+        $this->assertSame('Aluno solicitante', trim($itens->eq(1)->text())); // mesmo nome: sem seta
     }
 
     public function test_finalidade_fora_da_lista_vira_outro_com_o_texto(): void
@@ -250,6 +289,20 @@ class ImportacaoTest extends TestCase
         $this->assertSame([$quadro->id, ['Ana', 'Bia'], 'em_andamento'], [$primeiro->quadro_id, $primeiro->devs_responsaveis, $primeiro->status]);
         $this->assertSame(['concluida', 'em_revisao', 'pendente', 'pendente', 'pendente'], $primeiro->etapas->pluck('estado')->all());
         $this->assertSame('nao_finalizado', Projeto::where('nome', 'Importado 2')->value('status'));
+    }
+
+    // A coluna Observação vira o primeiro recado do projeto importado; longa demais é erro na linha.
+    public function test_observacao_da_planilha_vira_recado(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($quadro, [['Nome', 'Observação'], ['Com obs', ' Ligar para o cliente '], ['Sem obs', ''], ['Longa', str_repeat('a', 2001)]]);
+
+        $this->assertSame([['linha' => 4, 'mensagens' => ['Observação: é muito longo (máximo de 2000 caracteres)']]], $resultado->erros);
+        $importador->importar($quadro, $resultado->novos);
+
+        $this->assertSame(['Ligar para o cliente'], Projeto::where('nome', 'Com obs')->sole()->recados()->pluck('texto')->all());
+        $this->assertSame(0, Projeto::where('nome', 'Sem obs')->sole()->recados()->count());
     }
 
     public function test_importar_confere_de_novo_os_repetidos(): void
