@@ -49,7 +49,12 @@
             @else
               <a href="{{ route('anexos.show', $anexo) }}" target="_blank"
                  class="block truncate rounded text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $anexo->rotulo() }}</a>
-              <p class="text-xs text-slate-500"><span class="tabular-nums">{{ $anexo->tamanhoLegivel() }}</span> · {{ $anexo->updated_at->format('d/m/Y') }}</p>
+              <p class="text-xs text-slate-500">
+                @if ($anexo->id === $formularioRegistro)
+                  <span data-formulario-registro class="mb-0.5 block w-fit rounded bg-primary-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-primary-700">Formulário de registro</span>
+                @endif
+                <span class="tabular-nums">{{ $anexo->tamanhoLegivel() }}</span> · {{ $anexo->updated_at->format('d/m/Y') }}
+              </p>
             @endif
           </div>
           <div class="flex shrink-0 gap-0.5">

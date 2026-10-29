@@ -3,14 +3,18 @@
 namespace App\Models;
 
 use App\Casts\ListaPostgres;
+use App\Registro\CruzamentoAutores;
+use App\Registro\FormularioLido;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -118,6 +122,49 @@ class Projeto extends Model
     public function anexos(): HasMany
     {
         return $this->hasMany(Anexo::class)->orderBy('anexos.created_at')->orderBy('anexos.id');
+    }
+
+    // O formulário de registro de software confirmado (null = nenhum enviado).
+    public function registroSoftware(): HasOne
+    {
+        return $this->hasOne(RegistroSoftware::class);
+    }
+
+    // Confirma o formulário de registro lido: guarda os dados e os autores, troca o nome curto dos devs
+    // que casaram pelo nome completo do formulário e guarda o .docx como anexo (no lugar do anterior).
+    public function aplicarFormularioRegistro(FormularioLido $lido, UploadedFile $arquivo): RegistroSoftware
+    {
+        // O arquivo novo vai para o disco antes; o antigo só sai depois do commit. Se a gravação falhar,
+        // o novo é apagado e o anexo anterior continua inteiro.
+        $novo = new Anexo;
+        $novo->projeto_id = $this->id;
+        $novo->guardarArquivo($arquivo);
+        try {
+            [$registro, $caminhoAntigo] = DB::transaction(function () use ($lido, $novo) {
+                $cruzamento = (new CruzamentoAutores)->cruzar($this->devs_responsaveis, $lido->autores);
+                $this->devs_responsaveis = array_map(fn ($dev) => $cruzamento['trocas'][$dev] ?? $dev, $this->devs_responsaveis);
+                $this->saveQuietly();
+
+                $registro = $this->registroSoftware()->firstOrNew();
+                $antigo = $registro->anexo;
+                $novo->save();
+                $registro->fill([...$lido->dados, 'autores' => $cruzamento['autores']]);
+                $registro->anexo()->associate($novo);
+                $registro->save();
+                $antigo?->deleteQuietly(); // sem o evento que apaga o arquivo: ele sai depois do commit
+
+                return [$registro, $antigo?->caminho];
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk(Anexo::DISCO)->delete($novo->caminho);
+            throw $erro;
+        }
+        if ($caminhoAntigo) {
+            Storage::disk(Anexo::DISCO)->delete($caminhoAntigo);
+        }
+        $this->unsetRelation('registroSoftware')->unsetRelation('anexos');
+
+        return $registro;
     }
 
     public function anexarArquivo(UploadedFile $arquivo): Anexo
