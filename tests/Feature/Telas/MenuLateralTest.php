@@ -97,7 +97,7 @@ class MenuLateralTest extends TestCase
         $this->assertSeletor($html, 'fieldset legend', 1, 'Onde buscar');
         $link = $this->assertSeletor($html, '#resultados a', null, '/Identifica foto/');
         $this->assertSame(route('quadros.registro', ['quadro' => $foto->quadro_id, 'q' => 'Identifica foto']), $link->first()->attr('href'));
-        $this->assertSeletor($html, '#resultados', 1, '/Documentação/');
+        $this->assertSeletor($html, '#resultados', 1, '/Envio da documentação/');
 
         $tela->set('q', 'foto')->call('abrir', $foto->id)
             ->assertRedirect(route('quadros.registro', ['quadro' => $foto->quadro_id, 'q' => 'Identifica foto']));

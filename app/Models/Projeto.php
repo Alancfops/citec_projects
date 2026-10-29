@@ -38,14 +38,14 @@ class Projeto extends Model
     // Registro de software (área "Acompanhar publicação"): o projeto concluído passa por estas etapas,
     // na ordem; "registrado" é o fim (certificado emitido pelo INPI).
     public const ROTULOS_ETAPA_REGISTRO = [
-        'documentacao' => 'Documentação',
-        'autorizacoes' => 'Autorizações',
-        'pedido' => 'Pedido no INPI',
-        'analise' => 'Em análise',
+        'envio_documentacao' => 'Envio da documentação',
+        'analise_documentacao' => 'Análise da documentação e pagamento',
+        'confirmacao_inpi' => 'Confirmação INPI',
+        'analise_inpi' => 'Análise do INPI',
         'registrado' => 'Registrado',
     ];
 
-    public const ETAPAS_REGISTRO = ['documentacao', 'autorizacoes', 'pedido', 'analise', 'registrado'];
+    public const ETAPAS_REGISTRO = ['envio_documentacao', 'analise_documentacao', 'confirmacao_inpi', 'analise_inpi', 'registrado'];
 
     public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador', 'observacao'];

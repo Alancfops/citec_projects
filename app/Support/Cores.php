@@ -42,7 +42,7 @@ class Cores
     public static function etapaRegistro(string $etapa): string
     {
         return match ($etapa) {
-            'documentacao' => self::STATUS['nao_iniciado'],
+            'envio_documentacao' => self::STATUS['nao_iniciado'],
             'registrado' => self::STATUS['concluido'],
             default => self::STATUS['em_andamento'],
         };
