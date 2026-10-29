@@ -12,6 +12,7 @@ class ResultadoImportacao
      * @param  list<array{linha: int, mensagens: list<string>}>  $erros
      * @param  list<string>  $errosGerais
      * @param  list<string>  $colunasIgnoradas  títulos que não correspondem a nenhum campo (ex.: Contato)
+     * @param  list<array{titulo: string, campo: string}>  $colunasLidas  colunas importadas, na ordem da planilha
      */
     public function __construct(
         public array $novos = [],
@@ -20,5 +21,6 @@ class ResultadoImportacao
         public array $erros = [],
         public array $errosGerais = [],
         public array $colunasIgnoradas = [],
+        public array $colunasLidas = [],
     ) {}
 }

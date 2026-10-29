@@ -60,6 +60,45 @@ class ImportacaoTest extends TestCase
         $this->assertSame(['Evelin', 'Thaís', 'Gabriel'], [$segundo['professor_cliente'], $segundo['aluno_solicitante'], $segundo['devs_texto']]);
     }
 
+    // A prévia mostra de qual coluna da planilha veio cada campo; Semestre (do arquivo exportado) não entra.
+    public function test_previa_lista_as_colunas_lidas_e_o_campo_de_cada_uma(): void
+    {
+        $resultado = $this->analisar([
+            ['Nome do Projeto', 'Semestre', 'Professora Responsável', 'Devs', 'Contato', 'Requisitos'],
+            ['App', '2026.1', 'Joana', 'Ana', '', 'Concluída'],
+        ]);
+        $this->assertSame([
+            ['titulo' => 'Nome do Projeto', 'campo' => 'Projeto'],
+            ['titulo' => 'Professora Responsável', 'campo' => 'Professor(a)'],
+            ['titulo' => 'Devs', 'campo' => 'Dev(s)'],
+            ['titulo' => 'Requisitos', 'campo' => 'Etapa Requisitos'],
+        ], $resultado->colunasLidas);
+
+        // Planilha de TCC: o aluno é quem desenvolve.
+        $tcc = $this->analisar([['Aluno', 'Tipo', 'Título'], ['Ana', 'Projeto', 'App']]);
+        $this->assertSame(['Dev(s)', 'Tipo (artigos ficam de fora)', 'Projeto'], array_column($tcc->colunasLidas, 'campo'));
+    }
+
+    public function test_tela_de_escolher_mostra_as_colunas_que_o_sistema_le(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])->html();
+
+        $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 11);
+        $this->assertMatchesRegularExpression('/Projeto.*obrigatória/su', $linhas->eq(0)->text());
+        $this->assertMatchesRegularExpression('/Título/', $linhas->eq(0)->text());
+        $this->assertMatchesRegularExpression('/Pendente, Em andamento, Em revisão ou Concluída/', $html);
+    }
+
+    public function test_previa_mostra_as_colunas_lidas(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', $this->csv("Título;Aluno solicitante\nApp Z;Bia\n"))->html();
+
+        $itens = $this->assertSeletor($html, '#colunas-lidas li', 2);
+        $this->assertMatchesRegularExpression('/Título\s*→\s*vai para\s*Projeto/u', $itens->eq(0)->text());
+        $this->assertSame('Aluno solicitante', trim($itens->eq(1)->text())); // mesmo nome: sem seta
+    }
+
     public function test_finalidade_fora_da_lista_vira_outro_com_o_texto(): void
     {
         $resultado = $this->analisar([['Nome', 'Finalidade'], ['A', 'tcc'], ['B', 'Doutorado'], ['C', '']]);

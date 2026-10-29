@@ -119,7 +119,7 @@ class CelularTest extends TestCase
         $this->assertSeletor($html, 'aside[role=dialog] .sobretitulo', 1, 'Arquivos');
         $this->assertSeletor($html, 'aside[role=dialog] h2', 1, 'Importar projetos');
         $this->assertSeletor($html, 'aside[role=dialog]', 1, '/Selecione a planilha com os projetos/');
-        $this->assertSeletor($html, 'aside[role=dialog] details summary', null, '/Sobre o arquivo/');
+        $this->assertSeletor($html, 'aside[role=dialog] details[open] summary', null, '/O que a planilha precisa ter/');
         $this->assertSeletor($html, 'aside[role=dialog] button', null, '/Cancelar/');
     }
 

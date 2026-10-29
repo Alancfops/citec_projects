@@ -17,15 +17,40 @@
         <p id="arquivo_ajuda" class="text-sm font-medium text-red-600">{{ $message }}</p>
       @enderror
 
-      <details class="group border-y border-slate-200">
+      {{-- Aberto de início: quem monta a planilha precisa ver quais colunas o sistema lê. --}}
+      <details class="group border-y border-slate-200" open>
         <summary class="flex cursor-pointer list-none items-center justify-between py-3.5 text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
-          Sobre o arquivo
+          O que a planilha precisa ter
           <img src="{{ asset('icones/seta-baixo.svg') }}" alt="" width="12" height="12" class="transition-transform group-open:rotate-180">
         </summary>
-        <div class="space-y-2 pb-4 text-[0.8125rem] leading-relaxed text-slate-600">
-          <p>Planilha do Excel (.xlsx) ou CSV com um projeto por linha e os nomes das colunas no topo; só <strong class="text-slate-800">Projeto</strong> (ou Título) é obrigatória.</p>
-          <p>Colunas reconhecidas: Dev(s), Professor(a), Aluno solicitante, Curso, Orientador, Finalidade, Status e uma por etapa. Na planilha de TCC (Aluno, Tipo, Título, Orientador), o aluno entra como dev e os artigos ficam de fora.</p>
-          <p>Título repetido vira um projeto só; projeto que já existe no semestre só ganha os alunos que faltam. Nada é gravado antes de você conferir a prévia.</p>
+        <div class="space-y-3 pb-4 text-[0.8125rem] leading-relaxed text-slate-600">
+          <p>Excel (.xlsx) ou CSV com um projeto por linha e os nomes das colunas na primeira linha, em qualquer ordem. Só <strong class="text-slate-800">Projeto</strong> é obrigatória; as outras colunas são lidas se existirem, e as que o sistema não conhece são ignoradas.</p>
+          <table id="guia-colunas" class="w-full border-collapse text-left text-[0.8125rem]">
+            <caption class="sr-only">Colunas que o sistema lê na planilha</caption>
+            <thead class="max-sm:sr-only">
+              <tr class="border-b border-slate-200 text-xs text-slate-500">
+                <th scope="col" class="py-1.5 pr-3 font-semibold">Coluna</th>
+                <th scope="col" class="py-1.5 font-semibold">O que escrever</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @foreach (\App\Planilhas\ColunasProjeto::GUIA as $coluna)
+                <tr class="max-sm:block max-sm:py-2" wire:key="guia-{{ $loop->index }}">
+                  <th scope="row" class="py-2 pr-3 align-top font-normal max-sm:block max-sm:py-0 sm:w-2/5">
+                    <span class="font-semibold text-slate-900">{{ $coluna['coluna'] }}</span>
+                    @if ($coluna['obrigatoria'])
+                      <span class="ml-1 rounded bg-primary-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-primary-700">obrigatória</span>
+                    @endif
+                    @if ($coluna['tambem'])
+                      <span class="block text-xs text-slate-500">também: {{ $coluna['tambem'] }}</span>
+                    @endif
+                  </th>
+                  <td class="py-2 align-top max-sm:block max-sm:py-0">{{ $coluna['valores'] }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+          <p>Maiúsculas e acentos no nome da coluna não importam. Projeto que já existe no semestre só ganha os alunos que faltam. Nada é gravado antes de você conferir a prévia.</p>
           <p>
             Não tem a planilha pronta? Baixe o modelo:
             <a href="{{ route('importacao.modelo', 'xlsx') }}" class="font-semibold text-primary underline">Excel</a> ou
@@ -56,6 +81,20 @@
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold tabular-nums {{ $erros ? 'text-red-600' : 'text-slate-700' }}">{{ count($erros) }}</span><span class="text-sm text-slate-600">{{ count($erros) === 1 ? 'linha com erro' : 'linhas com erro' }}</span></li>
         </ul>
         <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ count($atualizados) === 1 ? '1 ganha alunos' : count($atualizados).' ganham alunos' }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
+
+        @if ($colunasLidas)
+          <div id="colunas-lidas" class="text-sm text-slate-600">
+            <p class="font-semibold text-slate-900">Colunas que o sistema vai ler</p>
+            <ul class="mt-1 flex flex-wrap gap-1.5">
+              @foreach ($colunasLidas as $coluna)
+                <li class="rounded border border-slate-200 bg-slate-50 px-2 py-0.5" wire:key="lida-{{ $loop->index }}">
+                  {{ $coluna['titulo'] }}@if (\App\Planilhas\ColunasProjeto::normalizar($coluna['titulo']) !== \App\Planilhas\ColunasProjeto::normalizar($coluna['campo']))
+                    <span aria-hidden="true">→</span><span class="sr-only">vai para</span> <strong class="font-semibold text-slate-800">{{ $coluna['campo'] }}</strong>@endif
+                </li>
+              @endforeach
+            </ul>
+          </div>
+        @endif
 
         @if ($colunasIgnoradas)
           <p class="text-sm text-slate-600">Colunas ignoradas (não existem no sistema): {{ implode(', ', $colunasIgnoradas) }}.</p>

@@ -30,6 +30,22 @@ class ColunasProjeto
         'status' => 'Status',
     ];
 
+    // Guia da tela de importar (o que a planilha pode ter): coluna, outros nomes aceitos no cabeçalho e o
+    // que escrever nela. Só a primeira é obrigatória. Acompanha SINONIMOS e as listas do ImportadorProjetos.
+    public const GUIA = [
+        ['coluna' => 'Projeto', 'obrigatoria' => true, 'tambem' => 'Nome do projeto, Título', 'valores' => 'O nome do projeto. Nome repetido em várias linhas vira um projeto só.'],
+        ['coluna' => 'Dev(s)', 'obrigatoria' => false, 'tambem' => 'Devs, Desenvolvedores', 'valores' => 'Nomes separados por vírgula, ponto e vírgula ou “e”.'],
+        ['coluna' => 'Professor(a)', 'obrigatoria' => false, 'tambem' => 'Professor, Professora responsável, Cliente', 'valores' => '“Isabele (aluno Luiz)” separa professora e aluno solicitante.'],
+        ['coluna' => 'Aluno solicitante', 'obrigatoria' => false, 'tambem' => 'Aluno, Solicitante', 'valores' => 'Na planilha de TCC (com a coluna Tipo), o Aluno entra como dev.'],
+        ['coluna' => 'Curso', 'obrigatoria' => false, 'tambem' => 'Setor, Curso/setor', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Orientador', 'obrigatoria' => false, 'tambem' => 'Orientadora', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'TCC, Mestrado, Pós-graduação ou Uso interno; outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC.'],
+        ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
+        ['coluna' => 'Requisitos, Prototipagem, Desenvolvimento, Validação, Publicação', 'obrigatoria' => false, 'tambem' => 'Design (no lugar de Prototipagem)', 'valores' => 'Uma coluna por etapa: Pendente, Em andamento, Em revisão ou Concluída.'],
+        ['coluna' => 'Tipo', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'Planilha de TCC: Projeto ou Artigo; os artigos ficam de fora.'],
+    ];
+
     // Grafias aceitas no cabeçalho (já normalizadas: minúsculas, sem acento, só letras e números).
     private const SINONIMOS = [
         'nome' => ['nome', 'nomedoprojeto', 'projeto', 'nomeprojeto', 'titulo'],
@@ -87,6 +103,22 @@ class ColunasProjeto
         }
 
         return null;
+    }
+
+    // O que o sistema faz com a coluna, para a prévia ("Título" → "Projeto"); null se ela não é importada
+    // (Semestre e afins vêm do arquivo exportado). Na planilha de TCC o Aluno é dev.
+    public static function rotuloDoCampo(string $campo, bool $modeloTcc = false): ?string
+    {
+        if (str_starts_with($campo, 'etapa:')) {
+            return 'Etapa '.Etapa::ROTULOS_NOME[substr($campo, 6)];
+        }
+
+        return match (true) {
+            $campo === 'tipo' => 'Tipo (artigos ficam de fora)',
+            $modeloTcc && $campo === 'aluno_solicitante' => 'Dev(s)',
+            $campo === 'finalidade_outro' => null,
+            default => self::ROTULOS[$campo] ?? null,
+        };
     }
 
     // Minúsculas, sem acento e com espaços simples (para comparar textos digitados à mão).

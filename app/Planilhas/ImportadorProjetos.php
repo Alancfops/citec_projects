@@ -79,6 +79,15 @@ class ImportadorProjetos
 
         // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
         $temTipo = in_array('tipo', $colunas, true);
+        $vistos = [];
+        foreach ($colunas as $posicao => $campo) {
+            // Coluna repetida: vale a primeira (como na leitura das linhas).
+            $rotulo = $campo === null || isset($vistos[$campo]) ? null : ColunasProjeto::rotuloDoCampo($campo, $temTipo);
+            if ($rotulo !== null) {
+                $resultado->colunasLidas[] = ['titulo' => $titulos[$posicao], 'campo' => $rotulo];
+            }
+            $vistos[$campo] = true;
+        }
         $grupos = [];
         foreach (array_slice($linhas, $inicio + 1, null, true) as $indice => $linha) {
             $numero = $indice + 1; // número da linha na planilha
