@@ -5,6 +5,7 @@ namespace App\Planilhas;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Recado;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use OpenSpout\Reader\XLSX\Reader;
@@ -161,6 +162,7 @@ class ImportadorProjetos
         $grupo['atributos']['devs_texto'] = $devs === [] ? null : implode(', ', $devs);
         $grupo['celulas_devs'] = [...$grupo['celulas_devs'], ...$item['celulas_devs']];
         $grupo['etapas'] = $grupo['etapas'] ?: $item['etapas'];
+        $grupo['observacao'] = $grupo['observacao'] ?: $item['observacao'];
         $grupo['nao_finalizado'] = $grupo['nao_finalizado'] || $item['nao_finalizado'];
 
         return $grupo;
@@ -236,6 +238,9 @@ class ImportadorProjetos
                 }
                 $projeto->status = $novo['nao_finalizado'] ? 'nao_finalizado' : $projeto->statusPelasEtapas();
                 $projeto->saveQuietly();
+                if (($novo['observacao'] ?? '') !== '') {
+                    $projeto->adicionarRecado($novo['observacao']);
+                }
                 $importados++;
             }
 
@@ -274,11 +279,13 @@ class ImportadorProjetos
             'finalidade' => $finalidade === '' ? '' : ($chaveFinalidade ?? 'outro'),
             'finalidade_outro' => $finalidade !== '' && $chaveFinalidade === null ? $finalidade : '',
             'orientador' => $valores['orientador'] ?? '',
-            'observacao' => $valores['observacao'] ?? '',
         ]);
         $atributos['devs_texto'] = implode(', ', array_filter(array_map('trim', explode(',', (string) $atributos['devs_texto']))));
 
-        $validador = Validator::make($atributos, Projeto::regras(), Projeto::mensagens());
+        // A observação não é campo do projeto: vira o primeiro recado dele.
+        $observacao = trim(preg_replace('/\s+/u', ' ', $valores['observacao'] ?? ''));
+        $validador = Validator::make([...$atributos, 'observacao' => $observacao === '' ? null : $observacao],
+            [...Projeto::regras(), 'observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]], Projeto::mensagens());
         foreach ($validador->errors()->messages() as $campo => $lista) {
             $rotulo = ColunasProjeto::ROTULOS[$campo] ?? $campo;
             $mensagens[] = "{$rotulo}: {$lista[0]}";
@@ -312,7 +319,7 @@ class ImportadorProjetos
 
         $atributos['devs_texto'] = $atributos['devs_texto'] === '' ? null : $atributos['devs_texto'];
 
-        return [['atributos' => $atributos, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
+        return [['atributos' => $atributos, 'observacao' => $observacao, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
     }
 
     // No modelo TCC o aluno vai para Dev(s) e, sem coluna de finalidade, o projeto é de TCC.

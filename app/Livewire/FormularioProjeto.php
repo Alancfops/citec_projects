@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Recado;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,7 @@ use Livewire\Component;
 class FormularioProjeto extends Component
 {
     private const CAMPOS = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
-        'finalidade', 'finalidade_outro', 'orientador', 'observacao'];
+        'finalidade', 'finalidade_outro', 'orientador'];
 
     #[Locked]
     public Quadro $quadro;
@@ -40,6 +41,7 @@ class FormularioProjeto extends Component
 
     public ?string $orientador = '';
 
+    // Só no projeto novo: vira o primeiro recado das observações (depois, recados se escrevem na janela).
     public ?string $observacao = '';
 
     // Só no projeto novo: a etapa em que ele entra (as anteriores ficam concluídas). "concluido" = todas.
@@ -63,14 +65,18 @@ class FormularioProjeto extends Component
             $this->{$campo} = $valor;
         }
 
+        $novo = ! $this->projeto;
+        $this->observacao = $novo ? trim((string) $this->observacao) : '';
+        $regras = Projeto::regras() + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
+
         try {
-            $dados = $this->validate(Projeto::regras(), Projeto::mensagens());
+            $dados = $this->validate($regras, Projeto::mensagens());
         } catch (ValidationException $erro) {
             $this->dispatch('formulario-com-erro'); // o foco vai para o primeiro campo inválido
             throw $erro;
         }
 
-        $novo = ! $this->projeto;
+        unset($dados['observacao']);
         $projeto = $this->projeto ?? new Projeto;
         $projeto->fill($dados);
         // Criar e já levar à etapa escolhida: tudo ou nada, para não sobrar projeto na etapa errada.
@@ -78,6 +84,9 @@ class FormularioProjeto extends Component
             $this->quadro->projetos()->save($projeto);
             if ($novo && Etapa::destinoValido($this->etapa) && $this->etapa !== Etapa::NOMES[0]) {
                 $projeto->moverPara($this->etapa === 'concluido' ? null : $this->etapa);
+            }
+            if ($novo && $this->observacao !== '') {
+                $projeto->adicionarRecado($this->observacao);
             }
         });
 

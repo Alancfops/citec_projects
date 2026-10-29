@@ -39,8 +39,8 @@ class ImportacaoTest extends TestCase
         $this->assertSame([
             'nome' => 'App Novo', 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
             'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'finalidade_outro' => null, 'orientador' => 'Prof. Reis',
-            'observacao' => 'Começa em março',
         ], $resultado->novos[0]['atributos']);
+        $this->assertSame('Começa em março', $resultado->novos[0]['observacao']); // vira o primeiro recado
     }
 
     // Layout da planilha que o setor já usa ("Projetos TCC 2026 - 2026.1.csv"), com dados fictícios.
@@ -289,6 +289,20 @@ class ImportacaoTest extends TestCase
         $this->assertSame([$quadro->id, ['Ana', 'Bia'], 'em_andamento'], [$primeiro->quadro_id, $primeiro->devs_responsaveis, $primeiro->status]);
         $this->assertSame(['concluida', 'em_revisao', 'pendente', 'pendente', 'pendente'], $primeiro->etapas->pluck('estado')->all());
         $this->assertSame('nao_finalizado', Projeto::where('nome', 'Importado 2')->value('status'));
+    }
+
+    // A coluna Observação vira o primeiro recado do projeto importado; longa demais é erro na linha.
+    public function test_observacao_da_planilha_vira_recado(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($quadro, [['Nome', 'Observação'], ['Com obs', ' Ligar para o cliente '], ['Sem obs', ''], ['Longa', str_repeat('a', 2001)]]);
+
+        $this->assertSame([['linha' => 4, 'mensagens' => ['Observação: é muito longo (máximo de 2000 caracteres)']]], $resultado->erros);
+        $importador->importar($quadro, $resultado->novos);
+
+        $this->assertSame(['Ligar para o cliente'], Projeto::where('nome', 'Com obs')->sole()->recados()->pluck('texto')->all());
+        $this->assertSame(0, Projeto::where('nome', 'Sem obs')->sole()->recados()->count());
     }
 
     public function test_importar_confere_de_novo_os_repetidos(): void

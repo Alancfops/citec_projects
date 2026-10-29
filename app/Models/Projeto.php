@@ -52,9 +52,7 @@ class Projeto extends Model
     public const ETAPAS_REGISTRO = ['envio_documentacao', 'analise_documentacao', 'confirmacao_inpi', 'analise_inpi', 'registrado'];
 
     public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
-        'finalidade', 'finalidade_outro', 'orientador', 'observacao'];
-
-    public const MAXIMO_OBSERVACAO = 2000;
+        'finalidade', 'finalidade_outro', 'orientador'];
 
     // Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
     private const DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')";
@@ -73,7 +71,7 @@ class Projeto extends Model
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
     protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
-        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'observacao'];
+        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador'];
 
     protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}'];
 
@@ -122,6 +120,23 @@ class Projeto extends Model
     public function anexos(): HasMany
     {
         return $this->hasMany(Anexo::class)->orderBy('anexos.created_at')->orderBy('anexos.id');
+    }
+
+    // Observações: recados do mais novo ao mais antigo (o banco apaga junto com o projeto).
+    public function recados(): HasMany
+    {
+        return $this->hasMany(Recado::class)->orderByDesc('recados.created_at')->orderByDesc('recados.id');
+    }
+
+    // Recado da "Equipe CITEC" (sem login ainda). O texto é aparado; vazio não vira recado.
+    public function adicionarRecado(string $texto): Recado
+    {
+        $texto = trim($texto);
+        if ($texto === '') {
+            throw new \InvalidArgumentException('Recado vazio.');
+        }
+
+        return $this->recados()->create(['texto' => $texto, 'equipe' => Recado::EQUIPE_PADRAO, 'autor' => Recado::AUTOR_PADRAO]);
     }
 
     // O formulário de registro de software confirmado (null = nenhum enviado).
@@ -210,7 +225,6 @@ class Projeto extends Model
             'finalidade' => ['nullable', Rule::in(self::FINALIDADES)],
             'finalidade_outro' => ['nullable', 'string', 'max:255', 'required_if:finalidade,outro'],
             'orientador' => ['nullable', 'string', 'max:255'],
-            'observacao' => ['nullable', 'string', 'max:'.self::MAXIMO_OBSERVACAO],
         ];
     }
 
@@ -241,7 +255,7 @@ class Projeto extends Model
     public function errosDeValidacao(): array
     {
         $dados = $this->only(['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
-            'finalidade', 'finalidade_outro', 'orientador', 'observacao']);
+            'finalidade', 'finalidade_outro', 'orientador']);
 
         return Validator::make($dados, self::regras(), self::mensagens())->errors()->toArray();
     }

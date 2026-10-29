@@ -70,6 +70,9 @@ class DadosDemonstracaoSeeder extends Seeder
         if ($dados['revisao'] ?? false) {
             Etapa::where('projeto_id', $projeto->id)->where('nome', $dados['etapa'])->first()->update(['estado' => 'em_revisao']);
         }
+        if (isset($dados['observacao'])) {
+            $projeto->adicionarRecado($dados['observacao']);
+        }
         if ($dados['nao_finalizado'] ?? false) {
             $projeto->refresh()->definirNaoFinalizado(true);
             $projeto->save();

@@ -15,7 +15,6 @@ trait AlternaNaoFinalizado
         'finalidade' => 'Finalidade',
         'finalidade_outro' => 'Qual finalidade?',
         'orientador' => 'Orientador',
-        'observacao' => 'Observação',
     ];
 
     // Grava o projeto inteiro: com outro campo inválido (dado antigo), mostra o erro e não muda o status.

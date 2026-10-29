@@ -65,11 +65,11 @@
                 @include('projetos.status', ['projeto' => $aberto])
               </div>
               <livewire:etapas-projeto :projeto="$aberto" :key="'etapas-resumo-'.$aberto->id" />
+              <livewire:observacao-projeto :projeto="$aberto" :key="'observacao-'.$aberto->id" />
             </div>
 
             {{-- Anexos na coluna da direita: as duas colunas ficam com alturas parecidas, sem vão acima dos botões. --}}
             <div class="flex min-w-0 flex-col gap-5">
-              <livewire:observacao-projeto :projeto="$aberto" :key="'observacao-'.$aberto->id" />
               @include('projetos.campos', ['projeto' => $aberto])
               <livewire:anexos-projeto :projeto="$aberto" :key="'anexos-'.$aberto->id" />
               @if ($aberto->status === 'concluido')

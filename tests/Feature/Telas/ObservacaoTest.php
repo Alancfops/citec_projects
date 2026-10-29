@@ -5,11 +5,13 @@ namespace Tests\Feature\Telas;
 use App\Livewire\FormularioProjeto;
 use App\Livewire\ObservacaoProjeto;
 use App\Models\Projeto;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Observação do projeto: texto livre que qualquer pessoa pode deixar, editável direto na gaveta e na
-// página do projeto (sem abrir o formulário inteiro) e também no formulário.
+// Observações do projeto: uma lista de recados (equipe, autor e data), o mais novo no topo. Fica na coluna
+// da esquerda da janela, embaixo das Etapas, com os 3 últimos e "Ver todas". Sem login, a autoria é a
+// "Equipe CITEC" e ninguém edita nem apaga recado.
 class ObservacaoTest extends TestCase
 {
     private function projeto(): Projeto
@@ -17,75 +19,110 @@ class ObservacaoTest extends TestCase
         return $this->projetoChamado('S/N');
     }
 
-    public function test_sem_observacao_oferece_adicionar(): void
+    private function tela()
     {
-        Livewire::test(ObservacaoProjeto::class, ['projeto' => $this->projeto()])
-            ->assertSee('Nenhuma observação')
-            ->assertSeeHtml('wire:click="editar"')
-            ->assertSee('Adicionar observação');
+        return Livewire::test(ObservacaoProjeto::class, ['projeto' => $this->projeto()]);
     }
 
-    public function test_adicionar_e_salvar_observacao(): void
+    public function test_sem_recado_oferece_escrever(): void
     {
-        $tela = Livewire::test(ObservacaoProjeto::class, ['projeto' => $this->projeto()])
-            ->call('editar')
-            ->assertSet('editando', true)
+        $this->tela()->assertSee('Nenhuma observação')->assertSeeHtml('wire:click="escrever"')->assertSee('Novo recado');
+    }
+
+    public function test_escrever_e_salvar_um_recado(): void
+    {
+        $tela = $this->tela()->call('escrever')->assertSet('escrevendo', true)
             ->set('texto', "  Aguardando o logo do cliente.\nReunião dia 10.  ")
-            ->call('salvar')
-            ->assertHasNoErrors()
-            ->assertSet('editando', false)
+            ->call('salvar')->assertHasNoErrors()->assertSet('escrevendo', false)->assertSet('texto', '')
             ->assertDispatched('observacao-salva');
 
-        $this->assertSame("Aguardando o logo do cliente.\nReunião dia 10.", $this->projeto()->observacao);
-        $this->assertSeletor($tela->html(), '#observacao-projeto-'.$this->projeto()->id.' p.whitespace-pre-line', 1, '/Aguardando o logo do cliente\\.\\s+Reunião dia 10\\./');
-        $tela->assertSee('Editar');
+        $recado = $this->projeto()->recados()->sole();
+        $this->assertSame(["Aguardando o logo do cliente.\nReunião dia 10.", 'CITEC', 'Equipe CITEC'], [$recado->texto, $recado->equipe, $recado->autor]);
+        $item = $this->assertSeletor($tela->html(), "#recado-{$recado->id}", 1);
+        $this->assertMatchesRegularExpression('/CITEC.*Equipe CITEC.*15\/10\/2026.*Aguardando o logo do cliente\.\s+Reunião dia 10\./su', $item->text());
     }
 
-    public function test_editar_traz_o_texto_atual_e_cancelar_nao_salva(): void
+    public function test_recado_vazio_ou_longo_demais_nao_salva(): void
+    {
+        $tela = $this->tela()->call('escrever')->set('texto', '   ')->call('salvar')->assertHasErrors(['texto'])->assertSet('escrevendo', true);
+        $tela->set('texto', str_repeat('a', 2001))->call('salvar')->assertHasErrors(['texto']);
+
+        $this->assertSame(0, $this->projeto()->recados()->count());
+        $this->assertSeletor($tela->html(), 'textarea[aria-invalid=true][maxlength="2000"]', 1);
+    }
+
+    public function test_cancelar_nao_salva(): void
+    {
+        $this->tela()->call('escrever')->set('texto', 'Rascunho')->call('cancelar')->assertSet('escrevendo', false)->assertSet('texto', '');
+        $this->assertSame(0, $this->projeto()->recados()->count());
+    }
+
+    public function test_mostra_os_3_mais_novos_e_ver_todas(): void
+    {
+        foreach (['primeiro', 'segundo', 'terceiro', 'quarto'] as $dias => $texto) {
+            Carbon::setTestNow(Carbon::create(2026, 10, 10 + $dias, 9));
+            $this->projeto()->adicionarRecado($texto);
+        }
+
+        $tela = $this->tela();
+        $this->assertSame(['quarto', 'terceiro', 'segundo'], $this->textos($tela->html()));
+        $this->assertSeletor($tela->html(), 'button[wire\:click=verTodas]', 1, '/Ver todas \(4\)/');
+
+        $tela->call('verTodas');
+        $this->assertSame(['quarto', 'terceiro', 'segundo', 'primeiro'], $this->textos($tela->html()));
+        $this->assertSeletor($tela->html(), 'button[wire\:click=verTodas]', 0);
+    }
+
+    public function test_nao_tem_editar_nem_apagar(): void
+    {
+        $this->projeto()->adicionarRecado('Fixo');
+        $this->tela()->assertDontSee('Editar')->assertDontSee('Apagar')->assertDontSee('Remover');
+    }
+
+    public function test_fica_embaixo_das_etapas_na_janela(): void
     {
         $projeto = $this->projeto();
-        $projeto->update(['observacao' => 'Original']);
+        $projeto->adicionarRecado('Visível na janela');
+        $html = $this->get("/?projeto={$projeto->id}")->getContent();
 
-        $tela = Livewire::test(ObservacaoProjeto::class, ['projeto' => $projeto])
-            ->call('editar')->assertSet('texto', 'Original');
-        $this->assertSeletor($tela->html(), 'textarea#observacao-'.$projeto->id.'[maxlength="2000"]', 1);
-
-        $tela->set('texto', 'Mudado')->call('cancelar')->assertSet('editando', false);
-        $this->assertSame('Original', $projeto->fresh()->observacao);
+        // A coluna que tem as observações é a primeira da grade e traz as Etapas antes delas.
+        $coluna = (new \Symfony\Component\DomCrawler\Crawler($html))->filterXPath("//section[@id='observacao-projeto-{$projeto->id}']/parent::div");
+        $this->assertSame(0, $coluna->previousAll()->count());
+        $this->assertMatchesRegularExpression('/Etapas.*Observações.*Visível na janela/su', $coluna->text());
     }
 
-    public function test_apagar_o_texto_remove_a_observacao(): void
-    {
-        $projeto = $this->projeto();
-        $projeto->update(['observacao' => 'Some']);
-        Livewire::test(ObservacaoProjeto::class, ['projeto' => $projeto])->call('editar')->set('texto', '  ')->call('salvar');
-        $this->assertNull($projeto->fresh()->observacao);
-    }
-
-    public function test_texto_longo_demais_mostra_o_erro_e_nao_salva(): void
-    {
-        $tela = Livewire::test(ObservacaoProjeto::class, ['projeto' => $this->projeto()])
-            ->call('editar')->set('texto', str_repeat('a', 2001))->call('salvar')
-            ->assertHasErrors(['texto'])->assertSet('editando', true);
-        $this->assertNull($this->projeto()->observacao);
-        $this->assertSeletor($tela->html(), 'textarea[aria-invalid=true]', 1);
-    }
-
-    public function test_observacao_aparece_na_janela_do_projeto(): void
-    {
-        $projeto = $this->projeto();
-        $projeto->update(['observacao' => 'Visível nos dois lugares']);
-        $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), "[role=dialog] #observacao-projeto-{$projeto->id}", 1, '/Visível nos dois lugares/');
-    }
-
-    public function test_formulario_tem_o_campo_de_observacao(): void
+    public function test_novo_projeto_com_observacao_vira_o_primeiro_recado_e_editar_nao_tem_o_campo(): void
     {
         $quadro = $this->quadroDoSemestre('2026.2');
         $tela = Livewire::test(FormularioProjeto::class, ['quadro' => $quadro]);
-        $this->assertSeletor($tela->html(), 'label[for=observacao]', 1, 'Observação');
         $this->assertSeletor($tela->html(), 'textarea#observacao[wire\:model=observacao]', 1);
+        $tela->set('nome', 'Com observação')->set('observacao', '  Anotado no cadastro ')->call('salvar')->assertHasNoErrors();
 
-        $tela->set('nome', 'Com observação')->set('observacao', 'Anotado no cadastro')->call('salvar')->assertHasNoErrors();
-        $this->assertSame('Anotado no cadastro', Projeto::where('nome', 'Com observação')->value('observacao'));
+        $projeto = Projeto::where('nome', 'Com observação')->sole();
+        $this->assertSame(['Anotado no cadastro'], $projeto->recados()->pluck('texto')->all());
+
+        $edicao = Livewire::test(FormularioProjeto::class, ['quadro' => $quadro, 'projeto' => $projeto]);
+        $this->assertSeletor($edicao->html(), 'textarea#observacao', 0);
+        $edicao->set('nome', 'Renomeado')->call('salvar')->assertHasNoErrors();
+        $this->assertSame(1, $projeto->recados()->count());
+    }
+
+    public function test_novo_projeto_sem_observacao_nao_cria_recado(): void
+    {
+        Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('nome', 'Sem observação')->set('observacao', '  ')->call('salvar')->assertHasNoErrors();
+        $this->assertSame(0, Projeto::where('nome', 'Sem observação')->sole()->recados()->count());
+    }
+
+    public function test_observacao_longa_demais_no_formulario_e_erro(): void
+    {
+        Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('nome', 'X')->set('observacao', str_repeat('a', 2001))->call('salvar')->assertHasErrors(['observacao']);
+        $this->assertSame(0, Projeto::where('nome', 'X')->count());
+    }
+
+    private function textos(string $html): array
+    {
+        return (new \Symfony\Component\DomCrawler\Crawler($html))->filter('[data-recado-texto]')->each(fn ($no) => trim($no->text()));
     }
 }
