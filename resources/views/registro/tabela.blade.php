@@ -13,7 +13,7 @@
         <div id="linha-registro-{{ $projeto->id }}" data-linha-registro wire:key="linha-registro-{{ $projeto->id }}"
              class="grid grid-cols-1 gap-y-1 border-b border-slate-200 px-4 py-3.5 text-sm last:border-b-0 md:items-center md:px-5 {{ $colunasGrade }}">
           <span class="min-w-0 lg:pr-4">
-            <a href="{{ route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]) }}"
+            <a href="{{ route('quadros.registro', ['quadro' => $projeto->quadro_id, ...$filtros, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
                class="line-clamp-2 rounded font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block md:truncate">{{ $projeto->nome }}</a>
             @include('projetos.selo-origem', ['projeto' => $projeto])
           </span>

@@ -60,7 +60,31 @@ SESSION_DRIVER=file
 SESSION_SECURE_COOKIE=true
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
+
+# Email da CITEC (senha temporária e código de "esqueci a senha"). Ver "Envio de email" abaixo.
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.office365.com
+MAIL_PORT=587
+MAIL_SCHEME=smtp
+MAIL_USERNAME=citec@cesmac.edu.br
+MAIL_PASSWORD=
+MAIL_FROM_ADDRESS=citec@cesmac.edu.br
+MAIL_FROM_NAME="CITEC · Gerenciador de Projetos"
 ```
+
+### Envio de email (pendente com a TI da CESMAC)
+
+O email da CESMAC é Microsoft 365 (Outlook). Para o sistema mandar email pela conta institucional da
+CITEC, a TI precisa liberar **um** destes caminhos:
+
+- **SMTP com senha (SMTP AUTH)** habilitado só na caixa da CITEC. É o que o `.env` acima usa; a
+  Microsoft está desligando esse caminho aos poucos, então pode não estar disponível.
+- **Aplicativo registrado no Microsoft 365 (Entra ID)** com permissão só de enviar email por essa conta
+  (Microsoft Graph, `Mail.Send` restrita à caixa da CITEC). É o caminho recomendado; exige um transporte
+  de email a mais no Laravel, a ser feito quando a TI liberar.
+
+Sem email funcionando, ninguém recebe a senha temporária nem o código. Para testar o envio depois de
+configurar: `php artisan usuarios:criar-citec` (seção 3) com um email de teste.
 
 O `APP_KEY` assina sessões e o estado das telas do Livewire: guarde-o fora do servidor também e não
 troque depois de publicado (trocar desloga quem estiver usando, sem perder dados). Os logs ficam em
@@ -77,6 +101,13 @@ cp .env.example .env   # e edite como na seção 2
 php artisan key:generate
 make assets            # composer sem pacotes de dev, CSS em public/build e caches do Laravel
 make migrate-prod      # cria as tabelas no citec_production
+```
+
+Depois, a primeira conta da CITEC (ela recebe a senha temporária por email e cadastra as outras pela
+tela de Usuários e permissões):
+
+```
+php artisan usuarios:criar-citec nome.sobrenome@cesmac.edu.br "Equipe CITEC"
 ```
 
 Não rode `db:seed`/`make db-setup` em produção: os dados de exemplo só existem para desenvolvimento

@@ -2,9 +2,9 @@
 
 namespace App\Support;
 
-// Dados da prévia de usuários e permissões (27/10/2026): o catálogo de permissões, os perfis prontos
-// combinados com o usuário e usuários de exemplo. Nada disso está no banco ainda; quando o controle de
-// acesso existir de verdade (serviço próprio ou dentro do app, ainda em discussão), sai daqui.
+// Perfis e permissões da prévia de 27/10/2026: o catálogo de permissões e os perfis prontos combinados com
+// o usuário. As contas já estão no banco (App\Models\Usuario, desde 03/11/2026) e guardam o id do perfil
+// daqui; quando as permissões passarem a valer de verdade, perfis e permissões vão para o banco também.
 class PreviaAcessos
 {
     public const AREAS = [
@@ -32,6 +32,9 @@ class PreviaAcessos
         'usuarios' => ['Gerenciar usuários e perfis', 'administracao', null],
     ];
 
+    // Quem não se encaixa nos perfis: as permissões ficam no próprio usuário, ligadas uma a uma.
+    public const PERSONALIZADO = 'personalizado';
+
     public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'cinza' => 'Cinza'];
 
     public static function perfis(): array
@@ -46,18 +49,6 @@ class PreviaAcessos
                 'permissoes' => ['ver_quadro', 'mudar_etapas', ...$gerais]],
             ['id' => 'registro', 'nome' => 'Equipe de registro', 'cor' => 'laranja', 'travado' => false,
                 'permissoes' => ['ver_registro', 'mudar_etapas_registro', ...$gerais]],
-        ];
-    }
-
-    public static function usuarios(): array
-    {
-        return [
-            ['usuario' => 'citec', 'nome' => 'Equipe CITEC', 'email' => 'citec@cesmac.edu.br', 'perfil' => 'citec', 'ativo' => true, 'acesso' => 'Agora'],
-            ['usuario' => 'ana.souza', 'nome' => 'Ana Souza', 'email' => 'ana.souza@cesmac.edu.br', 'perfil' => 'professora', 'ativo' => true, 'acesso' => 'Ontem'],
-            ['usuario' => 'lucas', 'nome' => 'Lucas Pereira', 'email' => 'lucas.pereira@cesmac.edu.br', 'perfil' => 'design', 'ativo' => true, 'acesso' => '24/10'],
-            ['usuario' => 'julia', 'nome' => 'Júlia Ramos', 'email' => 'julia.ramos@cesmac.edu.br', 'perfil' => 'design', 'ativo' => true, 'acesso' => '20/10'],
-            ['usuario' => 'marina', 'nome' => 'Marina Costa', 'email' => 'marina.costa@cesmac.edu.br', 'perfil' => 'registro', 'ativo' => true, 'acesso' => 'Hoje'],
-            ['usuario' => 'pedro', 'nome' => 'Pedro Nunes', 'email' => 'pedro.nunes@cesmac.edu.br', 'perfil' => 'design', 'ativo' => false, 'acesso' => '02/08'],
         ];
     }
 

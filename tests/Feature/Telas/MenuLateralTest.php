@@ -61,13 +61,13 @@ class MenuLateralTest extends TestCase
         $this->assertSeletor($html, '#menu-lateral a[title], #menu-lateral button[title]', 0);
     }
 
-    public function test_conta_no_pe_do_menu_leva_a_usuarios_e_ao_login(): void
+    public function test_conta_no_pe_do_menu_mostra_quem_entrou_e_leva_a_usuarios_e_ao_sair(): void
     {
         $conta = $this->assertSeletor($this->pagina('/'), '#menu-lateral #conta-menu', 1);
 
-        $this->assertMatchesRegularExpression('/Usuários e permissões.*Sair/s', $conta->text());
+        $this->assertMatchesRegularExpression('/Equipe CITEC.*Usuários e permissões.*Sair/s', $conta->text());
         $this->assertSame(route('usuarios'), $conta->filter('a')->eq(0)->attr('href'));
-        $this->assertSame(route('login'), $conta->filter('a')->eq(1)->attr('href'));
+        $this->assertSame(route('sair'), $conta->filter('form[method=POST]')->attr('action'));
         $this->assertDoesNotMatchRegularExpression('/Em breve/', $conta->text());
     }
 

@@ -2,20 +2,25 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AlternaNaoFinalizado;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 // Área "Acompanhar publicação": os projetos concluídos do semestre no registro de software. Tabela
 // (com a etapa escolhida na própria linha) ou colunas pela etapa do registro, com busca e filtro na URL.
-// O projeto em si abre no quadro de desenvolvimento.
+// O projeto abre na mesma janela do quadro de desenvolvimento, por cima do registro (?projeto=ID).
 class RegistroProjetos extends Component
 {
+    use AlternaNaoFinalizado;
+
     #[Locked]
     public Quadro $quadro;
 
@@ -37,6 +42,13 @@ class RegistroProjetos extends Component
     // Painel de busca geral sobre o registro (?painel=busca), como no quadro de desenvolvimento.
     #[Url(except: '', history: true)]
     public string $painel = '';
+
+    // Projeto aberto na janela (detalhe ou, com ?painel=editar, o formulário).
+    #[Url(history: true)]
+    public $projeto = null;
+
+    // Aviso depois de uma ação que tira o projeto da tela (exclusão, transferência).
+    public string $aviso = '';
 
     // Sem quadro na rota: o vigente, criado na hora se o banco estiver vazio.
     public function mount(?Quadro $quadro = null): void
@@ -65,12 +77,64 @@ class RegistroProjetos extends Component
 
     public function buscar(): void
     {
+        $this->projeto = null;
         $this->painel = 'busca';
     }
 
+    // Só abre projeto deste semestre (o "Cancelar" do formulário também volta por aqui).
+    public function abrir(int $id): void
+    {
+        if ($this->quadro->projetos()->whereKey($id)->exists()) {
+            $this->projeto = $id;
+            $this->painel = '';
+        }
+    }
+
+    public function editar(): void
+    {
+        if ($this->projetoAberto()) {
+            $this->painel = 'editar';
+        }
+    }
+
+    // Fecha a janela; busca, filtro e visão do registro continuam.
     public function fecharPainel(): void
     {
+        $this->projeto = null;
         $this->painel = '';
+    }
+
+    public function excluir(): void
+    {
+        if ($projeto = $this->projetoAberto()) {
+            DB::transaction(fn () => $projeto->delete());
+            $this->fecharPainel();
+            $this->aviso = "Projeto “{$projeto->nome}” excluído.";
+        }
+    }
+
+    #[On('projeto-transferido')]
+    public function aoTransferir(string $semestre): void
+    {
+        $this->fecharPainel();
+        $this->aviso = "Projeto transferido para {$semestre}.";
+    }
+
+    #[On('projeto-salvo')]
+    public function aoSalvar(int $id): void
+    {
+        $this->abrir($id);
+    }
+
+    // Etapa trocada na janela: o projeto pode entrar ou sair do registro no próximo render.
+    #[On('etapas-alteradas')]
+    public function aoAlterarEtapas(): void {}
+
+    public function alternarNaoFinalizado(): void
+    {
+        if ($projeto = $this->projetoAberto()) {
+            $this->alternarNaoFinalizadoDe($projeto);
+        }
     }
 
     // Etapa escolhida na tabela ou cartão solto em outra coluna. Ignora projeto fora deste registro.
@@ -90,6 +154,14 @@ class RegistroProjetos extends Component
             'visao' => $this->visao === 'etapas' ? 'etapas' : null,
             'coluna' => $this->visao === 'etapas' ? $this->coluna : null,
         ], fn ($valor) => $valor !== '' && $valor !== null);
+    }
+
+    // Qualquer projeto do semestre: mudando a etapa na janela, ele pode sair do registro e a janela continua.
+    private function projetoAberto(): ?Projeto
+    {
+        $id = filter_var($this->projeto, FILTER_VALIDATE_INT);
+
+        return $id ? $this->quadro->projetos()->with(['etapas', 'quadroOrigem'])->whereKey($id)->first() : null;
     }
 
     private function consulta(): Builder
@@ -124,6 +196,7 @@ class RegistroProjetos extends Component
             'projetos' => $lista,
             'colunas' => $colunas,
             'contagens' => $this->contagens(),
+            'aberto' => $this->projetoAberto(),
             // Quantos o Exportar vai baixar (a busca e a etapa da tela).
             'exportaveis' => $this->consulta()->buscar($this->q)->naEtapaDoRegistro($this->etapa)->count(),
             // No menu, cada semestre mostra quantos estão no registro (não o total de projetos).

@@ -4,15 +4,16 @@
 
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
   $semestreVigente = \App\Models\Quadro::semestrePara(today());
-  $nomesPerfis = array_column($perfis, 'nome', 'id');
-  $coresPerfis = array_column($perfis, 'cor', 'id');
+  $nomesPerfis = [...array_column($perfis, 'nome', 'id'), PreviaAcessos::PERSONALIZADO => 'Personalizado'];
+  $coresPerfis = [...array_column($perfis, 'cor', 'id'), PreviaAcessos::PERSONALIZADO => 'cinza'];
   $ativos = collect($usuarios)->where('ativo', true)->count();
+  $souCitec = (bool) auth()->user()?->ehCitec(); // só a CITEC mexe em conta CITEC e dá esse perfil
   $iniciais = fn (string $nome) => collect(preg_split('/\s+/', trim($nome)))->filter()->take(2)->map(fn ($parte) => mb_strtoupper(mb_substr($parte, 0, 1)))->implode('');
 @endphp
-{{-- Usuários e permissões (prévia, ver App\Livewire\UsuariosPermissoes): mesma moldura das áreas do quadro.
+{{-- Usuários e permissões (ver App\Livewire\UsuariosPermissoes): mesma moldura das áreas do quadro.
      Aba Usuários: lista (linhas em grade no computador, cartões no celular) com perfil, situação e último
      acesso. Aba Perfis: os perfis em cartões com o que cada um pode fazer, e o montador de perfil numa
-     janela. Nada é gravado: recarregar a página volta aos dados de exemplo. --}}
+     janela. As contas são gravadas; os perfis ainda são a prévia (montar perfil não é gravado). --}}
 <div class="flex min-h-dvh" x-data="{ menu: false, novoSemestre: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
   @include('partials.menu-lateral', ['area' => 'usuarios'])
 
@@ -31,7 +32,7 @@
 
   <main class="mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-4 pt-6 pb-12 md:px-8 md:pt-7">
     <p id="aviso-previa" class="mb-5 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
-      <strong>Prévia:</strong> usuários e perfis de exemplo para validar com as equipes. Dá para testar tudo, mas nada é salvo: ao recarregar, volta como estava.
+      <strong>Em construção:</strong> as contas já são de verdade (quem você cadastra recebe a senha por email), mas os perfis ainda são de exemplo: por enquanto todo mundo que entra vê o sistema inteiro, e perfis novos montados aqui não são salvos.
     </p>
 
     <div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
@@ -70,26 +71,28 @@
 
     @if ($aba === 'usuarios')
       <section id="painel-usuarios" role="tabpanel" aria-labelledby="aba-usuarios" class="mt-5">
+        @if ($avisoUsuarios !== '')
+          <p id="aviso-usuarios" role="status" wire:key="aviso-{{ md5($avisoUsuarios) }}" class="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700">{{ $avisoUsuarios }}</p>
+        @endif
         <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
           {{-- Cabeçalho só no computador; no celular cada usuário é um cartão. --}}
           <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold text-slate-600 md:grid">
-            <span>Nome</span><span>Usuário</span><span>Perfil</span><span>Situação</span><span>Último acesso</span><span class="w-[9.5rem]"></span>
+            <span>Nome</span><span>Email</span><span>Perfil</span><span>Situação</span><span>Último acesso</span><span class="w-[9.5rem]"></span>
           </div>
           <ul id="lista-usuarios" class="divide-y divide-slate-200">
             @foreach ($usuarios as $usuario)
               @php $citec = $usuario['perfil'] === 'citec'; @endphp
-              <li data-usuario="{{ $usuario['usuario'] }}" wire:key="usuario-{{ $usuario['usuario'] }}"
+              <li data-usuario="{{ $usuario['id'] }}" wire:key="usuario-{{ $usuario['id'] }}"
                   class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-4 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-4 md:px-5 md:py-3 {{ $usuario['ativo'] ? '' : 'bg-slate-50' }}">
                 <div class="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
                   <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full text-xs font-extrabold {{ $usuario['ativo'] ? 'bg-primary-100 text-primary-700' : 'bg-slate-100 text-slate-500' }}">{{ $iniciais($usuario['nome']) }}</span>
                   <div class="min-w-0">
-                    <p class="truncate text-sm font-bold {{ $usuario['ativo'] ? 'text-slate-900' : 'text-slate-600' }}">{{ $usuario['nome'] }}</p>
-                    <p class="truncate text-xs text-slate-600">{{ $usuario['email'] ?: 'Sem e-mail' }}</p>
+                    <p class="truncate text-sm font-bold {{ $usuario['ativo'] ? 'text-slate-900' : 'text-slate-600' }}">{{ $usuario['nome'] }}@if ($usuario['eu'])<span class="ml-1.5 text-xs font-semibold text-slate-600">(você)</span>@endif</p>
                   </div>
                 </div>
-                {{-- Celular: usuário, perfil, situação e acesso numa linha que quebra; no computador, colunas da grade. --}}
+                {{-- Celular: email, perfil, situação e acesso numa linha que quebra; no computador, colunas da grade. --}}
                 <div class="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
-                <p class="order-2 text-[0.8125rem] text-slate-700 md:order-none"><span class="sr-only">Usuário: </span>{{ $usuario['usuario'] }}</p>
+                <p class="order-2 w-full min-w-0 truncate text-[0.8125rem] text-slate-700 md:order-none md:w-auto"><span class="sr-only">Email: </span>{{ $usuario['email'] }}</p>
                 <p class="order-1 md:order-none">
                   <span class="sr-only">Perfil: </span>
                   <span class="inline-block rounded border px-1.5 py-0.5 text-xs font-bold {{ Cores::etiqueta($coresPerfis[$usuario['perfil']] ?? null) }}">{{ $nomesPerfis[$usuario['perfil']] ?? 'Sem perfil' }}</span>
@@ -101,13 +104,15 @@
                 <p class="order-4 w-full text-xs text-slate-600 md:order-none md:w-auto md:text-[0.8125rem]"><span class="md:sr-only">Último acesso: </span>{{ $usuario['acesso'] }}</p>
                 </div>
                 <div class="col-span-2 flex gap-2 md:col-span-1 md:w-[9.5rem] md:justify-end">
-                  <button type="button" wire:click="editarUsuario('{{ $usuario['usuario'] }}')" class="botao-secundario h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">
+                  @if (! $citec || $souCitec)
+                  <button type="button" wire:click="editarUsuario({{ $usuario['id'] }})" class="botao-secundario h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">
                     Editar<span class="sr-only"> {{ $usuario['nome'] }}</span>
                   </button>
-                  @if ($citec)
-                    <span class="inline-flex h-8 items-center justify-center px-2 text-xs font-semibold text-slate-600 md:w-[5.75rem]" title="A conta da CITEC não pode ser desativada">Administra</span>
+                  @endif
+                  @if ($citec || $usuario['eu'])
+                    <span class="inline-flex h-8 items-center justify-center px-2 text-xs font-semibold text-slate-600 md:w-[5.75rem]" title="{{ $citec ? 'A conta da CITEC não pode ser desativada' : 'Você não pode desativar a sua própria conta' }}">{{ $citec ? 'Administra' : 'Você' }}</span>
                   @else
-                    <button type="button" wire:click="alternarAtivo('{{ $usuario['usuario'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem] md:w-[5.75rem]">
+                    <button type="button" wire:click="alternarAtivo({{ $usuario['id'] }})" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem] md:w-[5.75rem]">
                       {{ $usuario['ativo'] ? 'Desativar' : 'Reativar' }}<span class="sr-only"> {{ $usuario['nome'] }}</span>
                     </button>
                   @endif
@@ -207,29 +212,27 @@
                 <input type="text" id="usuario-nome" wire:model="formUsuario.nome" autocomplete="off" @error('formUsuario.nome') aria-invalid="true" aria-describedby="usuario-nome-erro" @enderror class="campo @error('formUsuario.nome') campo-com-erro @enderror">
                 @error('formUsuario.nome')<p id="usuario-nome-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
               </div>
-              <div>
-                <label for="usuario-login" class="rotulo-campo mb-1.5">Usuário de acesso</label>
-                <input type="text" id="usuario-login" wire:model="formUsuario.usuario" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ex.: maria.silva"
-                       @error('formUsuario.usuario') aria-invalid="true" aria-describedby="usuario-login-erro" @enderror class="campo @error('formUsuario.usuario') campo-com-erro @enderror">
-                @error('formUsuario.usuario')<p id="usuario-login-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
-              </div>
-              <div>
-                <label for="usuario-email" class="rotulo-campo mb-1.5">E-mail <span class="font-normal text-slate-600">(opcional)</span></label>
-                <input type="email" id="usuario-email" wire:model="formUsuario.email" autocomplete="off" @error('formUsuario.email') aria-invalid="true" aria-describedby="usuario-email-erro" @enderror class="campo @error('formUsuario.email') campo-com-erro @enderror">
+              <div class="sm:col-span-2">
+                <label for="usuario-email" class="rotulo-campo mb-1.5">Email acadêmico</label>
+                <input type="email" id="usuario-email" wire:model="formUsuario.email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome@{{ \App\Models\Usuario::DOMINIO }}"
+                       @error('formUsuario.email') aria-invalid="true" aria-describedby="usuario-email-erro" @enderror class="campo @error('formUsuario.email') campo-com-erro @enderror">
                 @error('formUsuario.email')<p id="usuario-email-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+                <p class="mt-1.5 text-xs text-slate-600">É com ele que a pessoa entra no sistema.</p>
               </div>
             </div>
 
-            @php $contaCitec = ($formUsuario['editando'] ?? null) !== null && collect($usuarios)->firstWhere('usuario', $formUsuario['editando'])['perfil'] === 'citec'; @endphp
+            @php $contaCitec = ($formUsuario['editando'] ?? null) !== null && (collect($usuarios)->firstWhere('id', $formUsuario['editando'])['perfil'] ?? null) === 'citec'; @endphp
             @if ($contaCitec)
               <p class="mt-5 text-[0.8125rem] text-slate-600">Perfil: <strong class="text-slate-900">CITEC</strong>. A conta da CITEC sempre tem acesso total, para ninguém ficar sem quem administre.</p>
             @else
             <fieldset class="mt-5" @error('formUsuario.perfil') aria-describedby="usuario-perfil-erro" @enderror>
               <legend class="rotulo-campo mb-1.5">Perfil</legend>
               <div class="grid gap-2 sm:grid-cols-2">
-                @foreach ($perfis as $perfil)
+                {{-- Só os perfis prontos: os montados na aba Perfis ainda são prévia e não vão para uma conta. --}}
+                @foreach (PreviaAcessos::perfis() as $perfil)
+                  @continue($perfil['id'] === 'citec' && ! $souCitec)
                   <label wire:key="opcao-perfil-{{ $perfil['id'] }}" class="flex cursor-pointer gap-3 rounded-md border border-slate-200 px-3 py-2.5 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-focus-visible:outline-2 has-focus-visible:outline-primary">
-                    <input type="radio" name="perfil" value="{{ $perfil['id'] }}" wire:model="formUsuario.perfil" class="mt-1 accent-[var(--color-primary)]">
+                    <input type="radio" name="perfil" value="{{ $perfil['id'] }}" wire:model.live="formUsuario.perfil" class="mt-1 accent-[var(--color-primary)]">
                     <span class="min-w-0">
                       <span class="flex items-center gap-1.5 text-sm font-bold text-slate-900">
                         <span aria-hidden="true" class="size-2 rounded-full {{ Cores::AMOSTRA[$perfil['cor']] ?? Cores::AMOSTRA['cinza'] }}"></span>{{ $perfil['nome'] }}
@@ -245,24 +248,61 @@
                     </span>
                   </label>
                 @endforeach
+                @php $ligadas = count($formUsuario['permissoes'] ?? []); @endphp
+                <label wire:key="opcao-perfil-personalizado" class="flex cursor-pointer gap-3 rounded-md border border-slate-200 px-3 py-2.5 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-focus-visible:outline-2 has-focus-visible:outline-primary">
+                  <input type="radio" name="perfil" value="{{ PreviaAcessos::PERSONALIZADO }}" wire:model.live="formUsuario.perfil" class="mt-1 accent-[var(--color-primary)]">
+                  <span class="min-w-0">
+                    <span class="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                      <span aria-hidden="true" class="size-2 rounded-full {{ Cores::AMOSTRA['cinza'] }}"></span>Personalizado
+                    </span>
+                    <span class="mt-0.5 block text-xs text-slate-600">Só para este usuário: {{ $ligadas === 1 ? '1 permissão' : "{$ligadas} permissões" }}</span>
+                  </span>
+                </label>
               </div>
               @error('formUsuario.perfil')<p id="usuario-perfil-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
             </fieldset>
+
+            {{-- Personalizado: uma chave por permissão, todas desligadas no começo; as dependências se ajustam
+                 sozinhas (ligar uma liga a que ela precisa, desligar desliga as que dependem dela). --}}
+            @if (($formUsuario['perfil'] ?? '') === PreviaAcessos::PERSONALIZADO)
+              <div id="chaves-usuario" class="mt-3 rounded-md border border-slate-200 bg-slate-50 p-4">
+                <p class="text-[0.8125rem] text-slate-600">Escolha o que <strong class="text-slate-900">{{ \Illuminate\Support\Str::before(trim($formUsuario['nome'] ?? ''), ' ') ?: 'esta pessoa' }}</strong> pode fazer. Começa tudo desligado.</p>
+                @error('formUsuario.permissoes')<p role="alert" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+                <div class="mt-2 grid gap-x-6 sm:grid-cols-2 sm:items-start">
+                  @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['registro', 'gerais', 'administracao']] as $coluna => $areas)
+                    <div class="flex flex-col">
+                      @foreach ($areas as $area)
+                        <fieldset class="mt-3">
+                          <legend class="text-[0.6875rem] font-extrabold tracking-wide text-slate-600 uppercase">{{ PreviaAcessos::AREAS[$area] }}</legend>
+                          <div class="mt-1 divide-y divide-slate-200">
+                            @foreach (PreviaAcessos::PERMISSOES as $chave => [$rotulo, $daArea, $depende])
+                              @continue($daArea !== $area)
+                              <label wire:key="chave-{{ $chave }}" class="relative flex cursor-pointer items-center justify-between gap-3 py-2">
+                                <span class="text-[0.8125rem] leading-snug text-slate-800">
+                                  {{ $rotulo }}
+                                  @if ($depende)
+                                    <span class="block text-[0.6875rem] text-slate-600">precisa de "{{ PreviaAcessos::PERMISSOES[$depende][0] }}"</span>
+                                  @endif
+                                </span>
+                                <input type="checkbox" role="switch" value="{{ $chave }}" wire:model.live="formUsuario.permissoes" class="peer sr-only">
+                                <span aria-hidden="true" class="relative h-5 w-9 shrink-0 rounded-full bg-slate-500 transition-colors peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-[#ffffff] after:shadow after:transition-transform peer-checked:after:translate-x-4"></span>
+                              </label>
+                            @endforeach
+                          </div>
+                        </fieldset>
+                      @endforeach
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            @endif
             @endif
 
             @if ($usuarioNovo)
-              <div class="mt-5 rounded-md border border-slate-200 bg-slate-50 p-4" x-data="{ copiada: false }">
-                <label for="usuario-senha" class="rotulo-campo mb-1.5">Senha temporária</label>
-                <div class="flex gap-2">
-                  <input type="text" id="usuario-senha" value="{{ $formUsuario['senha'] }}" readonly class="campo bg-white font-mono tracking-wider">
-                  <button type="button" x-on:click="navigator.clipboard?.writeText('{{ $formUsuario['senha'] }}'); copiada = true; setTimeout(() => copiada = false, 1800)"
-                          class="botao-secundario shrink-0 cursor-pointer px-3 py-0" x-text="copiada ? 'Copiada' : 'Copiar'">Copiar</button>
-                  <button type="button" wire:click="gerarSenha" aria-label="Gerar outra senha" class="botao-icone shrink-0">
-                    <svg aria-hidden="true" class="size-[1.125rem]" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2v3h-3"/></svg>
-                  </button>
-                </div>
-                <p class="mt-2 text-xs text-slate-600">Passe a senha para a pessoa. No primeiro acesso ela troca por uma só dela.</p>
-              </div>
+              <p id="explica-senha" class="mt-5 rounded-md border border-slate-200 bg-slate-50 p-4 text-[0.8125rem] text-slate-700">
+                Ao salvar, a pessoa recebe no email uma <strong class="text-slate-900">senha temporária</strong>, que vale por {{ \App\Models\Usuario::DIAS_SENHA_TEMPORARIA }} dias.
+                No primeiro acesso, o sistema pede para ela criar a própria senha.
+              </p>
             @endif
           @else
             <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -276,7 +316,7 @@
                 <legend class="rotulo-campo mb-1.5">Cor da etiqueta</legend>
                 <div class="flex h-[2.625rem] items-center gap-1.5">
                   @foreach (PreviaAcessos::CORES as $cor => $nomeCor)
-                    <label class="grid size-8 cursor-pointer place-items-center rounded-full has-checked:ring-2 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-primary">
+                    <label class="relative grid size-8 cursor-pointer place-items-center rounded-full has-checked:ring-2 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-primary">
                       <input type="radio" name="cor" value="{{ $cor }}" wire:model.live="formPerfil.cor" class="sr-only">
                       <span aria-hidden="true" class="size-5 rounded-full {{ Cores::AMOSTRA[$cor] }}"></span>
                       <span class="sr-only">{{ $nomeCor }}</span>

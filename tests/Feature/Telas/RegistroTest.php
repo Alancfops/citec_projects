@@ -48,13 +48,59 @@ class RegistroTest extends TestCase
         $this->assertSeletor($html, '#registro-linhas [data-linha-registro]', 3);
     }
 
-    public function test_nome_do_projeto_abre_o_projeto_no_quadro_de_desenvolvimento(): void
+    public function test_nome_do_projeto_abre_a_janela_sobre_o_proprio_registro(): void
     {
         $foto = $this->projetoChamado('Identifica foto');
 
-        $link = $this->assertSeletor($this->pagina(), "#linha-registro-{$foto->id} a", 1, '/Identifica foto/');
+        $link = $this->assertSeletor($this->pagina('/registro?etapa=envio_documentacao'), "#linha-registro-{$foto->id} a", 1, '/Identifica foto/');
+        $this->assertSame(route('quadros.registro', ['quadro' => $foto->quadro_id, 'etapa' => 'envio_documentacao', 'projeto' => $foto->id]), $link->attr('href'));
+        $this->assertSame("abrir({$foto->id})", $link->attr('wire:click.prevent'));
 
-        $this->assertSame(route('quadros.show', ['quadro' => $foto->quadro_id, 'projeto' => $foto->id]), $link->attr('href'));
+        $cartao = $this->assertSeletor($this->pagina('/registro?visao=etapas'), "#cartao-registro-{$foto->id}", 1);
+        $this->assertSame("abrir({$foto->id})", $cartao->attr('wire:click.prevent'));
+
+        // Pelo endereço: a janela abre e o registro continua de fundo.
+        $html = $this->pagina("/registro?projeto={$foto->id}");
+        $this->assertSeletor($html, '#painel-titulo', 1, '/Identifica foto/');
+        $this->assertSeletor($html, '#registro-linhas [data-linha-registro]', 2);
+        $this->assertSeletor($html, '#registro-software', 1);
+    }
+
+    public function test_janela_do_projeto_no_registro_fecha_edita_e_exclui_sem_sair_dele(): void
+    {
+        $foto = $this->projetoChamado('Identifica foto');
+
+        $tela = Livewire::test(RegistroProjetos::class)->set('etapa', 'envio_documentacao')->call('abrir', $foto->id);
+        $this->assertSame($foto->id, $tela->get('projeto'));
+        $this->assertSeletor($tela->html(), '#painel-titulo', 1, '/Identifica foto/');
+
+        // Fechar mantém o filtro do registro.
+        $tela->call('fecharPainel');
+        $this->assertNull($tela->get('projeto'));
+        $this->assertSame('envio_documentacao', $tela->get('etapa'));
+        $this->assertSeletor($tela->html(), '#painel-titulo', 0);
+
+        $tela->call('abrir', $foto->id)->call('editar');
+        $this->assertSame('editar', $tela->get('painel'));
+        $this->assertSeletor($tela->html(), '#painel-titulo', 1, '/Editar projeto/');
+        $tela->dispatch('projeto-salvo', id: $foto->id);
+        $this->assertSame('', $tela->get('painel'));
+        $this->assertSame($foto->id, $tela->get('projeto'));
+
+        $tela->call('excluir');
+        $this->assertNull(Projeto::find($foto->id));
+        $this->assertNull($tela->get('projeto'));
+        $this->assertSeletor($tela->html(), '[role=status]', 1, '/Projeto “Identifica foto” excluído/');
+    }
+
+    public function test_janela_do_registro_so_abre_projeto_do_semestre(): void
+    {
+        $deOutro = $this->quadroDoSemestre('2026.1')->projetos()->firstOrFail();
+
+        $tela = Livewire::test(RegistroProjetos::class)->call('abrir', $deOutro->id);
+
+        $this->assertNull($tela->get('projeto'));
+        $this->assertSeletor($this->pagina("/registro?projeto={$deOutro->id}"), '#painel-titulo', 0);
     }
 
     public function test_etapa_escolhida_na_tabela_move_o_projeto_no_registro(): void

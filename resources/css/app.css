@@ -177,6 +177,24 @@ html:has([data-trava-rolagem]) {
 .fala-cesmaquinho[data-pose='tapando-olhos'] { --cabeca: 7.5rem; }
 .fala-cesmaquinho[data-pose='piscando'] { --cabeca: 6.6rem; }
 
+/* Computador: o Cesmaquinho fica centralizado sobre o cartão (cada pose centrada pela própria largura).
+   --meia = metade da largura da pose; balão e "zzz" seguem a cabeça a partir do centro. */
+@media (width >= 52.8rem) { /* = md */
+  .cesmaquinho { left: calc(50% - 7rem); }
+  .cesmaquinho img { left: 50%; translate: -50% 0; }
+  .fala-cesmaquinho {
+    --meia: 3.9rem;
+    left: calc(50% - var(--meia) + var(--cabeca));
+    max-width: min(11rem, calc(50% + var(--meia) - var(--cabeca) - 0.5rem));
+  }
+  .fala-cesmaquinho[data-pose='acenando'] { --meia: 4.75rem; }
+  .fala-cesmaquinho[data-pose='espiando'] { --meia: 4.3rem; }
+  .fala-cesmaquinho[data-pose='tapando-olhos'] { --meia: 4.35rem; }
+  .fala-cesmaquinho[data-pose='piscando'] { --meia: 3.6rem; }
+  .fala-cesmaquinho[data-pose='maos-na-cintura'] { --meia: 4.15rem; }
+  .zzz-cesmaquinho { left: calc(50% + 2.3rem); }
+}
+
 .fala-cesmaquinho::after {
   content: '';
   position: absolute;

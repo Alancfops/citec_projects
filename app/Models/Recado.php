@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // Recado nas observações do projeto. Sem login, todo recado é da "Equipe CITEC"; quando houver usuários,
-// equipe e autor vêm da conta. Recado não é editado nem apagado.
+// equipe e autor vêm da conta. Recado não é editado; quem escreveu remove o seu, e a CITEC remove qualquer um.
 class Recado extends Model
 {
     public const MAXIMO = 2000;
@@ -31,6 +31,12 @@ class Recado extends Model
             "{$campo}.max" => 'é muito longo (máximo de '.self::MAXIMO.' caracteres)',
             "{$campo}.*" => 'não é válido',
         ];
+    }
+
+    // Pelo nome do autor enquanto não há contas; com login, comparar o usuário dono do recado.
+    public function podeSerRemovidoPor(string $equipe, string $autor): bool
+    {
+        return $equipe === self::EQUIPE_PADRAO || $autor === $this->autor;
     }
 
     public function projeto(): BelongsTo

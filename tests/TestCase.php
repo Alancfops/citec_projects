@@ -4,9 +4,11 @@ namespace Tests;
 
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Usuario;
 use Database\Seeders\DadosExemploSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Carbon;
 use Normalizer;
 use Symfony\Component\DomCrawler\Crawler;
 
@@ -23,9 +25,23 @@ abstract class TestCase extends BaseTestCase
     {
         // Data fixa (antes dos dados de exemplo serem gravados): o semestre vigente vem do calendário,
         // e os dados de exemplo são de 2026.1 e 2026.2.
-        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::create(2026, 10, 15, 10));
+        Carbon::setTestNow(Carbon::create(2026, 10, 15, 10));
         parent::setUp();
         $this->withoutVite(); // os testes não dependem do CSS compilado
+        $this->entrarComo('citec@cesmac.edu.br'); // as telas pedem login; quem testa o login sai antes
+    }
+
+    protected function entrarComo(string $email): Usuario
+    {
+        $usuario = Usuario::porEmail($email);
+        $this->actingAs($usuario);
+
+        return $usuario;
+    }
+
+    protected function sairDaConta(): void
+    {
+        $this->app['auth']->forgetGuards();
     }
 
     protected function projetoChamado(string $nome): Projeto

@@ -5,7 +5,7 @@
   @if ($etapa === 'escolher')
     <section class="flex flex-col gap-4">
       <label for="arquivo"
-             class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center hover:border-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {{ $errors->has('arquivo') ? 'border-red-600 bg-red-50' : 'border-primary-200 bg-white' }}">
+             class="relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center hover:border-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {{ $errors->has('arquivo') ? 'border-red-600 bg-red-50' : 'border-primary-200 bg-white' }}">
         <svg aria-hidden="true" class="size-8 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M12 18v-6m0 0-2.5 2.5M12 12l2.5 2.5"/></svg>
         <span class="text-sm font-semibold text-primary">Escolher arquivo</span>
         <span class="text-xs text-slate-500">.xlsx ou .csv, até 5 MB</span>

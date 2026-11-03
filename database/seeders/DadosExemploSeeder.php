@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Usuario;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -34,8 +35,26 @@ class DadosExemploSeeder extends Seeder
         ],
     ];
 
+    // Contas de exemplo, todas com a senha Usuario::SENHA_EXEMPLO e já trocada (entram direto). A da
+    // CITEC (citec@cesmac.edu.br) é a que os testes usam por padrão (tests/TestCase.php).
+    public const USUARIOS = [
+        ['nome' => 'Equipe CITEC', 'email' => 'citec@cesmac.edu.br', 'perfil' => 'citec'],
+        ['nome' => 'Ana Souza', 'email' => 'ana.souza@cesmac.edu.br', 'perfil' => 'professora'],
+        ['nome' => 'Lucas Pereira', 'email' => 'lucas.pereira@cesmac.edu.br', 'perfil' => 'design'],
+        ['nome' => 'Júlia Ramos', 'email' => 'julia.ramos@cesmac.edu.br', 'perfil' => 'design'],
+        ['nome' => 'Marina Costa', 'email' => 'marina.costa@cesmac.edu.br', 'perfil' => 'registro'],
+        ['nome' => 'Pedro Nunes', 'email' => 'pedro.nunes@cesmac.edu.br', 'perfil' => 'design', 'ativo' => false],
+    ];
+
     public function run(): void
     {
+        foreach (self::USUARIOS as $dados) {
+            $usuario = Usuario::porEmail($dados['email']) ?? new Usuario;
+            if (! $usuario->exists) {
+                $usuario->fill($dados)->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
+            }
+        }
+
         DB::transaction(function () {
             foreach (self::PROJETOS as $semestre => $projetos) {
                 $quadro = Quadro::firstOrCreate(['semestre' => $semestre]);

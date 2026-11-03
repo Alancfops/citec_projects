@@ -137,9 +137,23 @@ semestre.
 
 ## Acesso
 
-Sem autenticação no MVP. Acesso via link direto, usado apenas pelos funcionários
-do setor — não há tela de login. Autenticação fica como possível evolução futura
-caso o link circule além do público pretendido.
+**Login desde 03/11/2026** (antes: sem autenticação, acesso por link). Decidido
+manter o login dentro do próprio gerenciador por enquanto (a ideia de um serviço de
+acesso separado, compartilhado com o portfólio da CITEC, ficou para depois).
+
+- Entra pelo **email acadêmico** (@cesmac.edu.br). Não existe "criar conta": só a
+  CITEC cadastra, na tela Usuários e permissões.
+- Ao ser cadastrada, a pessoa recebe por email uma **senha temporária** (vale 7
+  dias). No primeiro acesso o sistema obriga a criar a própria senha.
+- **Esqueceu a senha?** — na tela de login a pessoa informa o email e recebe um
+  **código de 6 números** (vale 15 minutos, 5 tentativas), digita o código e cria
+  uma senha nova. A tela responde igual para email com ou sem conta.
+- Quem usa não é da área de tecnologia: telas e mensagens em português simples.
+- Conta desativada não entra (e sai na hora, se estiver usando).
+- Por enquanto só "gerenciar usuários" é conferido; os perfis e as demais
+  permissões ainda são a prévia e serão aplicados depois.
+- O envio real de email depende da TI da CESMAC liberar a conta da CITEC no
+  Microsoft 365 (ver `docs/deploy.md`).
 
 ## Stack
 

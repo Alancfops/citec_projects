@@ -7,11 +7,12 @@ use App\Livewire\ObservacaoProjeto;
 use App\Models\Projeto;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
+use Symfony\Component\DomCrawler\Crawler;
 use Tests\TestCase;
 
 // Observações do projeto: uma lista de recados (equipe, autor e data), o mais novo no topo. Fica na coluna
 // da esquerda da janela, embaixo das Etapas, com os 3 últimos e "Ver todas". Sem login, a autoria é a
-// "Equipe CITEC" e ninguém edita nem apaga recado.
+// "Equipe CITEC"; ninguém edita recado, e quem escreveu (ou a equipe CITEC) remove.
 class ObservacaoTest extends TestCase
 {
     private function projeto(): Projeto
@@ -73,10 +74,43 @@ class ObservacaoTest extends TestCase
         $this->assertSeletor($tela->html(), 'button[wire\:click=verTodas]', 0);
     }
 
-    public function test_nao_tem_editar_nem_apagar(): void
+    public function test_remover_recado_com_confirmacao(): void
     {
-        $this->projeto()->adicionarRecado('Fixo');
-        $this->tela()->assertDontSee('Editar')->assertDontSee('Apagar')->assertDontSee('Remover');
+        $fica = $this->projeto()->adicionarRecado('Fica');
+        $sai = $this->projeto()->adicionarRecado('Sai');
+
+        $tela = $this->tela()->assertDontSee('Editar');
+        $botao = $this->assertSeletor($tela->html(), "#recado-{$sai->id} button[wire\\:click='remover({$sai->id})']", 1, '/Remover/');
+        $this->assertSame('Remover recado?', $botao->attr('data-confirmar-titulo'));
+        $this->assertNotNull($botao->attr('data-confirmar-perigo'));
+
+        $tela->call('remover', $sai->id);
+
+        $this->assertSame([$fica->id], $this->projeto()->recados()->pluck('id')->all());
+        $this->assertSame(['Fica'], $this->textos($tela->html()));
+        $this->assertSeletor($tela->html(), 'h3', 1, '/Observações \(1\)/');
+    }
+
+    // Enquanto o recado não guarda quem escreveu (vem fixo "Equipe CITEC"), só a CITEC remove.
+    public function test_quem_nao_e_citec_nao_remove_recado(): void
+    {
+        $recado = $this->projeto()->adicionarRecado('Fica');
+        $this->entrarComo('lucas.pereira@cesmac.edu.br');
+
+        $tela = $this->tela();
+        $this->assertSeletor($tela->html(), "#recado-{$recado->id} button[wire\\:click='remover({$recado->id})']", 0);
+        $tela->call('remover', $recado->id);
+
+        $this->assertNotNull($recado->fresh());
+    }
+
+    public function test_nao_remove_recado_de_outro_projeto(): void
+    {
+        $deOutro = $this->projetoChamado('Identifica foto')->adicionarRecado('De outro projeto');
+
+        $this->tela()->call('remover', $deOutro->id);
+
+        $this->assertNotNull($deOutro->fresh());
     }
 
     public function test_fica_embaixo_das_etapas_na_janela(): void
@@ -86,7 +120,7 @@ class ObservacaoTest extends TestCase
         $html = $this->get("/?projeto={$projeto->id}")->getContent();
 
         // A coluna que tem as observações é a primeira da grade e traz as Etapas antes delas.
-        $coluna = (new \Symfony\Component\DomCrawler\Crawler($html))->filterXPath("//section[@id='observacao-projeto-{$projeto->id}']/parent::div");
+        $coluna = (new Crawler($html))->filterXPath("//section[@id='observacao-projeto-{$projeto->id}']/parent::div");
         $this->assertSame(0, $coluna->previousAll()->count());
         $this->assertMatchesRegularExpression('/Etapas.*Observações.*Visível na janela/su', $coluna->text());
     }
@@ -123,6 +157,6 @@ class ObservacaoTest extends TestCase
 
     private function textos(string $html): array
     {
-        return (new \Symfony\Component\DomCrawler\Crawler($html))->filter('[data-recado-texto]')->each(fn ($no) => trim($no->text()));
+        return (new Crawler($html))->filter('[data-recado-texto]')->each(fn ($no) => trim($no->text()));
     }
 }

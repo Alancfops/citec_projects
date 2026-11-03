@@ -3,23 +3,51 @@
 namespace Tests\Feature\Telas;
 
 use App\Livewire\Entrar;
+use App\Livewire\TrocarSenha;
+use App\Mail\CodigoRecuperacao;
+use App\Mail\SenhaTemporaria;
+use App\Models\Usuario;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Tela de login (prévia, 26/10/2026): ainda não há usuários nem bloqueio das páginas. O "Sair" do menu
-// leva para cá e um acesso temporário (citec / 12345) volta para o semestre vigente.
+// Login de verdade (03/11/2026): entra pelo email acadêmico. Só a CITEC cria contas; a senha temporária
+// chega por email e o primeiro acesso obriga a criar a própria. "Esqueceu a senha?" manda um código de
+// 6 números. Todas as telas do sistema pedem login.
 class LoginTest extends TestCase
 {
-    public function test_tela_de_login_tem_cartao_com_usuario_senha_e_olhinho(): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->sairDaConta();
+    }
+
+    private function contaNova(array $dados = []): Usuario
+    {
+        Mail::fake();
+
+        return Usuario::criarComSenhaTemporaria(['nome' => 'Bruno Alves', 'email' => 'bruno.alves@cesmac.edu.br', 'perfil' => 'design', ...$dados]);
+    }
+
+    private function senhaEnviada(): string
+    {
+        return Mail::sent(SenhaTemporaria::class)->last()->senha;
+    }
+
+    // --- Tela ---
+
+    public function test_tela_de_login_tem_cartao_com_email_senha_e_olhinho(): void
     {
         $html = $this->get(route('login'))->assertOk()->getContent();
 
         $cartao = $this->assertSeletor($html, 'form#cartao-login', 1);
-        $this->assertSame(1, $cartao->filter('input#usuario')->count());
+        $this->assertSame('email', $cartao->filter('input#email')->attr('type'));
         $this->assertSame('password', $cartao->filter('input#senha')->attr('type'));
         $this->assertSame(1, $cartao->filter('button#mostrar-senha[aria-pressed]')->count());
-        $this->assertStringContainsString('Fale com o admin', $cartao->text());
-        $this->assertSeletor($html, 'a[href*="cadastro"], a[href*="registrar"]', 0, 'quem dá acesso é o admin');
+        $this->assertSame(1, $cartao->filter('button[wire\:click=esqueciSenha]')->count());
+        $this->assertSeletor($html, 'a[href*="cadastro"], a[href*="registrar"]', 0, 'quem dá acesso é a CITEC');
         $this->assertSeletor($html, 'main button#alternar-tema', 1);
     }
 
@@ -27,8 +55,6 @@ class LoginTest extends TestCase
     {
         $html = $this->get(route('login'))->getContent();
 
-        // As reações do cartão usam 7 poses ("espiando" com a senha à mostra); "sentado" e "olhos fechados"
-        // só aparecem na estampa.
         $poses = $this->assertSeletor($html, '#cesmaquinho img[data-pose]', 7)->each(fn ($img) => $img->attr('data-pose'));
         $this->assertEqualsCanonicalizing(['olhos-abertos', 'acenando', 'tapando-olhos', 'espiando', 'piscando', 'maos-na-cintura', 'sono'], $poses);
         foreach ($poses as $pose) {
@@ -39,38 +65,224 @@ class LoginTest extends TestCase
         $this->assertStringContainsString('max-md:hidden', $lado->attr('class'), 'no celular só o cartão e o Cesmaquinho');
         $estampa = array_unique($lado->filter('.estampa-login img')->each(fn ($img) => basename($img->attr('src'))));
         $this->assertCount(8, $estampa);
-        foreach ($estampa as $arquivo) {
-            $this->assertFileExists(public_path("cesmaquinho/{$arquivo}"));
+    }
+
+    // --- Entrar ---
+
+    public function test_todas_as_telas_pedem_login(): void
+    {
+        foreach (['/', route('registro'), route('usuarios'), route('quadros.show', $this->quadroDoSemestre('2026.1'))] as $endereco) {
+            $this->get($endereco)->assertRedirect(route('login'));
         }
     }
 
     public function test_campos_vazios_dao_erro(): void
     {
         Livewire::test(Entrar::class)->call('entrar')
-            ->assertHasErrors(['usuario' => 'required', 'senha' => 'required'])
+            ->assertHasErrors(['email' => 'required', 'senha' => 'required'])
             ->assertDispatched('login-erro')
             ->assertNoRedirect();
     }
 
-    public function test_usuario_ou_senha_errados_dao_erro(): void
+    public function test_email_ou_senha_errados_dao_o_mesmo_erro(): void
     {
-        Livewire::test(Entrar::class)->set('usuario', 'citec')->set('senha', '00000')->call('entrar')
-            ->assertHasErrors('senha')
-            ->assertSee('Usuário ou senha incorretos.')
-            ->assertDispatched('login-erro')
-            ->assertNoRedirect();
+        foreach ([['citec@cesmac.edu.br', 'errada123'], ['ninguem@cesmac.edu.br', Usuario::SENHA_EXEMPLO]] as [$email, $senha]) {
+            Livewire::test(Entrar::class)->set('email', $email)->set('senha', $senha)->call('entrar')
+                ->assertHasErrors('senha')
+                ->assertSee('Email ou senha incorretos.')
+                ->assertDispatched('login-erro')
+                ->assertNoRedirect();
+        }
+        $this->assertGuest();
     }
 
-    public function test_acesso_temporario_volta_para_o_semestre_vigente(): void
+    public function test_entra_com_email_sem_diferenca_de_maiusculas_e_volta_para_o_quadro(): void
     {
-        Livewire::test(Entrar::class)->set('usuario', ' CITEC ')->set('senha', '12345')->call('entrar')
+        Livewire::test(Entrar::class)->set('email', '  CITEC@cesmac.edu.br ')->set('senha', Usuario::SENHA_EXEMPLO)->call('entrar')
             ->assertHasNoErrors()
             ->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs(Usuario::porEmail('citec@cesmac.edu.br'));
+        $this->assertNotNull(Usuario::porEmail('citec@cesmac.edu.br')->ultimo_acesso_em);
     }
 
-    public function test_sair_do_menu_lateral_leva_para_o_login(): void
+    public function test_conta_desativada_nao_entra(): void
     {
-        $sair = $this->assertSeletor($this->get('/')->getContent(), '#conta-menu a', 1, '/Sair/');
-        $this->assertSame(route('login'), $sair->attr('href'));
+        Livewire::test(Entrar::class)->set('email', 'pedro.nunes@cesmac.edu.br')->set('senha', Usuario::SENHA_EXEMPLO)->call('entrar')
+            ->assertHasErrors('senha')
+            ->assertSee('Sua conta está desativada. Fale com a equipe CITEC.');
+        $this->assertGuest();
+    }
+
+    public function test_muitas_tentativas_erradas_bloqueiam_por_um_tempo(): void
+    {
+        $tela = Livewire::test(Entrar::class)->set('email', 'citec@cesmac.edu.br');
+        foreach (range(1, 5) as $vez) {
+            $tela->set('senha', "errada{$vez}")->call('entrar');
+        }
+
+        $tela->set('senha', Usuario::SENHA_EXEMPLO)->call('entrar')
+            ->assertHasErrors('senha')
+            ->assertSee('Muitas tentativas');
+        $this->assertGuest();
+    }
+
+    // --- Primeiro acesso ---
+
+    public function test_primeiro_acesso_com_a_senha_temporaria_obriga_a_trocar(): void
+    {
+        $conta = $this->contaNova();
+
+        Livewire::test(Entrar::class)->set('email', $conta->email)->set('senha', $this->senhaEnviada())->call('entrar')
+            ->assertRedirect(route('senha.trocar'));
+
+        // Enquanto não troca, qualquer tela leva de volta para a troca.
+        $this->get('/')->assertRedirect(route('senha.trocar'));
+        $this->get(route('senha.trocar'))->assertOk()->assertSee('Crie a sua senha');
+    }
+
+    public function test_senha_temporaria_vencida_manda_usar_o_esqueci_a_senha(): void
+    {
+        $conta = $this->contaNova();
+        Carbon::setTestNow(Carbon::now()->addDays(Usuario::DIAS_SENHA_TEMPORARIA + 1));
+
+        Livewire::test(Entrar::class)->set('email', $conta->email)->set('senha', $this->senhaEnviada())->call('entrar')
+            ->assertHasErrors('senha')
+            ->assertSee('Sua senha temporária venceu');
+        $this->assertGuest();
+    }
+
+    public function test_trocar_senha_confere_tamanho_e_confirmacao_e_libera_o_sistema(): void
+    {
+        $conta = $this->contaNova();
+        $this->actingAs($conta);
+
+        Livewire::test(TrocarSenha::class)->set('senha', 'curta')->set('senha_confirmation', 'curta')->call('salvar')
+            ->assertHasErrors(['senha' => 'min']);
+        Livewire::test(TrocarSenha::class)->set('senha', 'senha-boa-1')->set('senha_confirmation', 'outra-coisa')->call('salvar')
+            ->assertHasErrors(['senha' => 'confirmed']);
+
+        Livewire::test(TrocarSenha::class)->set('senha', 'senha-boa-1')->set('senha_confirmation', 'senha-boa-1')->call('salvar')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('raiz'));
+
+        $conta->refresh();
+        $this->assertFalse($conta->trocar_senha);
+        $this->assertTrue(Hash::check('senha-boa-1', $conta->password));
+        $this->get('/')->assertOk();
+    }
+
+    public function test_quem_ja_trocou_nao_fica_na_tela_de_troca(): void
+    {
+        $this->entrarComo('citec@cesmac.edu.br');
+
+        $this->get(route('senha.trocar'))->assertRedirect(route('raiz'));
+    }
+
+    // --- Esqueci a senha ---
+
+    public function test_esqueci_a_senha_manda_codigo_e_cria_senha_nova(): void
+    {
+        Mail::fake();
+        $tela = Livewire::test(Entrar::class)->set('email', 'ana.souza@cesmac.edu.br')->call('esqueciSenha')
+            ->assertSet('etapa', 'esqueci')
+            ->call('enviarCodigo')
+            ->assertHasNoErrors()
+            ->assertSet('etapa', 'codigo');
+        $codigo = Mail::sent(CodigoRecuperacao::class)->first()->codigo;
+
+        $tela->set('codigo', $codigo === '000000' ? '111111' : '000000')->call('conferirCodigo')
+            ->assertHasErrors('codigo')->assertSet('etapa', 'codigo');
+
+        $tela->set('codigo', $codigo)->call('conferirCodigo')->assertHasNoErrors()->assertSet('etapa', 'nova-senha')
+            ->set('novaSenha', 'nova-senha-ana')->set('novaSenha_confirmation', 'nova-senha-ana')->call('salvarNovaSenha')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs($ana = Usuario::porEmail('ana.souza@cesmac.edu.br'));
+        $this->assertTrue(Hash::check('nova-senha-ana', $ana->password));
+    }
+
+    public function test_esqueci_a_senha_nao_revela_quem_tem_conta(): void
+    {
+        Mail::fake();
+
+        foreach (['ninguem@cesmac.edu.br', 'pedro.nunes@cesmac.edu.br'] as $email) {
+            Livewire::test(Entrar::class)->set('email', $email)->call('esqueciSenha')->call('enviarCodigo')
+                ->assertHasNoErrors()
+                ->assertSet('etapa', 'codigo')
+                ->assertSee('Se esse email tiver acesso');
+        }
+        Mail::assertNothingSent();
+    }
+
+    public function test_esqueci_a_senha_no_primeiro_acesso_tambem_serve(): void
+    {
+        $conta = $this->contaNova();
+        $conta->enviarCodigoRecuperacao();
+        $codigo = Mail::sent(CodigoRecuperacao::class)->last()->codigo;
+
+        Livewire::test(Entrar::class)->set('email', $conta->email)->set('etapa', 'codigo')->set('codigo', $codigo)->call('conferirCodigo')
+            ->set('novaSenha', 'senha-do-bruno')->set('novaSenha_confirmation', 'senha-do-bruno')->call('salvarNovaSenha')
+            ->assertRedirect(route('raiz'));
+
+        $this->assertFalse($conta->fresh()->trocar_senha);
+        $this->get('/')->assertOk();
+    }
+
+    public function test_email_que_nao_sai_no_esqueci_a_senha_responde_igual(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP fora do ar'));
+
+        Livewire::test(Entrar::class)->set('email', 'ana.souza@cesmac.edu.br')->call('esqueciSenha')->call('enviarCodigo')
+            ->assertHasNoErrors()->assertSet('etapa', 'codigo')->assertSee('Se esse email tiver acesso');
+    }
+
+    public function test_conta_desativada_na_tela_de_troca_nao_grava_a_senha(): void
+    {
+        $conta = $this->contaNova();
+        $this->actingAs($conta);
+        Usuario::whereKey($conta->id)->update(['ativo' => false]);
+
+        Livewire::test(TrocarSenha::class)->set('senha', 'senha-boa-1')->set('senha_confirmation', 'senha-boa-1')->call('salvar')
+            ->assertRedirect(route('login'));
+
+        $this->assertTrue($conta->fresh()->trocar_senha);
+        $this->assertGuest();
+    }
+
+    public function test_pular_a_etapa_do_codigo_nao_troca_a_senha(): void
+    {
+        Livewire::test(Entrar::class)->set('email', 'ana.souza@cesmac.edu.br')->set('etapa', 'nova-senha')->set('codigo', '123456')
+            ->set('novaSenha', 'invasor-123')->set('novaSenha_confirmation', 'invasor-123')->call('salvarNovaSenha')
+            ->assertHasErrors('codigo')
+            ->assertNoRedirect();
+
+        $this->assertGuest();
+        $this->assertTrue(Hash::check(Usuario::SENHA_EXEMPLO, Usuario::porEmail('ana.souza@cesmac.edu.br')->password));
+    }
+
+    // --- Sair ---
+
+    public function test_sair_encerra_a_sessao(): void
+    {
+        $this->entrarComo('citec@cesmac.edu.br');
+        $html = $this->get('/')->getContent();
+
+        $form = $this->assertSeletor($html, '#conta-menu form[method=POST]', 1, '/Sair/');
+        $this->assertSame(route('sair'), $form->attr('action'));
+
+        $this->post(route('sair'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_conta_desativada_no_meio_do_uso_e_tirada_do_sistema(): void
+    {
+        $lucas = Usuario::porEmail('lucas.pereira@cesmac.edu.br');
+        $this->actingAs($lucas);
+        $lucas->forceFill(['ativo' => false])->save();
+
+        $this->get('/')->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 }

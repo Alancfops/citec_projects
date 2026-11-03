@@ -8,8 +8,8 @@
 {{-- Cartão do registro. No pé, o progresso nas etapas do registro (verde = já passou ou registrado, azul = atual).
      Enxuto (todas as colunas): nome, o selo "Registrado" e o progresso.
      Completo (etapa expandida): finalidade, nome, professor e curso; no pé, o progresso e as iniciais dos devs.
-     Abre o projeto no desenvolvimento. --}}
-<a href="{{ route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]) }}" id="cartao-registro-{{ $projeto->id }}"
+     Abre a janela do projeto por cima do registro. --}}
+<a href="{{ route('quadros.registro', ['quadro' => $projeto->quadro_id, ...$filtros, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})" id="cartao-registro-{{ $projeto->id }}"
    data-projeto-id="{{ $projeto->id }}" draggable="false" wire:key="cartao-registro-{{ $projeto->id }}"
    class="group relative block shrink-0 cursor-grab rounded-[7px] border border-slate-200 bg-white px-3.5 pt-3 pb-2.5 shadow-[var(--shadow-cartao)] transition-[translate,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0">
   @if ($completo)
