@@ -9,7 +9,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 // Observações do projeto (janela do projeto, embaixo das Etapas): recados com equipe, autor e data, o mais
-// novo no topo. Mostra os 3 últimos e "Ver todas". Recado não é editado nem apagado.
+// novo no topo. Mostra os 3 últimos e "Ver todas". Recado não é editado; quem pode remover vê "Remover".
 class ObservacaoProjeto extends Component
 {
     public const VISIVEIS = 3;
@@ -42,6 +42,22 @@ class ObservacaoProjeto extends Component
         $this->projeto->adicionarRecado($this->texto);
         $this->reset('escrevendo', 'texto');
         $this->dispatch('observacao-salva');
+    }
+
+    // Só recado deste projeto e que a conta atual pode remover; o resto é ignorado.
+    public function remover(int $id): void
+    {
+        $recado = $this->projeto->recados()->whereKey($id)->first();
+        if ($recado && $this->podeRemover($recado)) {
+            $recado->delete();
+        }
+    }
+
+    // O recado ainda não guarda a conta de quem escreveu (vem fixo "Equipe CITEC"), então por enquanto só
+    // quem tem o perfil CITEC remove. Quando o recado ganhar o autor, quem escreveu remove o seu também.
+    public function podeRemover(Recado $recado): bool
+    {
+        return (bool) auth()->user()?->ehCitec() && $recado->podeSerRemovidoPor(Recado::EQUIPE_PADRAO, Recado::AUTOR_PADRAO);
     }
 
     public function verTodas(): void

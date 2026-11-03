@@ -3,16 +3,20 @@
 namespace App\Livewire;
 
 use App\Models\Quadro;
+use App\Models\Usuario;
 use App\Support\PreviaAcessos;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-// Usuários e permissões (prévia visual de 27/10/2026, para o usuário validar com as equipes): usuários
-// e perfis de exemplo (App\Support\PreviaAcessos) que só vivem na tela, sem banco e sem login de
-// verdade. A CITEC cadastra os usuários (não há cadastro aberto) e monta perfis com as permissões;
-// o perfil CITEC tem acesso total e não muda, para ninguém se trancar do lado de fora.
+// Usuários e permissões. As contas são de verdade desde 03/11/2026: a CITEC cadastra pelo email acadêmico
+// e a pessoa recebe a senha temporária por email (não há cadastro aberto). Os perfis ainda são a prévia
+// de 27/10 (App\Support\PreviaAcessos): montar ou editar perfil só vive na tela, e uma conta só recebe um
+// dos perfis prontos ou o Personalizado. O perfil CITEC tem acesso total e não muda, para ninguém se
+// trancar do lado de fora.
 class UsuariosPermissoes extends Component
 {
     // "usuarios" (padrão) ou "perfis".
@@ -22,22 +26,22 @@ class UsuariosPermissoes extends Component
     // Janela aberta: "" (nenhuma), "usuario" ou "perfil".
     public string $painel = '';
 
-    public array $usuarios = [];
-
     public array $perfis = [];
 
-    // Usuário em edição (null = novo).
+    // Usuário em edição (editando = id; null = novo).
     public array $formUsuario = [];
+
+    // Confirmação depois de salvar (ex.: para onde a senha temporária foi).
+    public string $avisoUsuarios = '';
 
     // Perfil em edição: base é o "Começar a partir de" do perfil novo.
     public array $formPerfil = [];
 
-    // Permissões antes da última mudança, para ajustar as dependências.
+    // Permissões antes da última mudança, para ajustar as dependências (perfil ou usuário personalizado).
     private array $permissoesAntes = [];
 
     public function mount(): void
     {
-        $this->usuarios = PreviaAcessos::usuarios();
         $this->perfis = PreviaAcessos::perfis();
         if (! in_array($this->aba, ['usuarios', 'perfis'], true)) {
             $this->aba = 'usuarios';
@@ -61,67 +65,106 @@ class UsuariosPermissoes extends Component
 
     public function novoUsuario(): void
     {
-        $this->formUsuario = ['editando' => null, 'nome' => '', 'usuario' => '', 'email' => '', 'perfil' => '', 'senha' => $this->senhaTemporaria()];
+        $this->formUsuario = ['editando' => null, 'nome' => '', 'email' => '', 'perfil' => '', 'permissoes' => []];
         $this->abrir('usuario');
     }
 
-    public function editarUsuario(string $usuario): void
+    public function editarUsuario(int $id): void
     {
-        $dados = $this->usuario($usuario);
-        if ($dados) {
-            $this->formUsuario = ['editando' => $usuario, ...array_intersect_key($dados, array_flip(['nome', 'usuario', 'email', 'perfil'])), 'senha' => null];
+        $usuario = Usuario::find($id);
+        if ($usuario && $this->podeEditar($usuario)) {
+            $this->formUsuario = ['editando' => $usuario->id, 'nome' => $usuario->nome, 'email' => $usuario->email,
+                'perfil' => $usuario->perfil, 'permissoes' => $usuario->permissoes ?? []];
             $this->abrir('usuario');
         }
     }
 
-    public function gerarSenha(): void
+    public function updatingFormUsuario(mixed $valor, ?string $chave = null): void
     {
-        $this->formUsuario['senha'] = $this->senhaTemporaria();
+        $this->permissoesAntes = $this->formUsuario['permissoes'] ?? [];
+    }
+
+    // Trocar o perfil descarta as chaves (Personalizado sempre começa desligado); ligar ou desligar uma
+    // chave ajusta as dependências, como no montador de perfil.
+    public function updatedFormUsuario(mixed $valor, ?string $chave = null): void
+    {
+        if ($chave === 'perfil') {
+            $this->formUsuario['permissoes'] = [];
+        } elseif ($chave === 'permissoes' || str_starts_with($chave, 'permissoes.')) {
+            $this->formUsuario['permissoes'] = PreviaAcessos::ajustarDependencias($this->permissoesAntes, (array) $this->formUsuario['permissoes']);
+        }
     }
 
     public function salvarUsuario(): void
     {
         $editando = $this->formUsuario['editando'] ?? null;
-        $outros = collect($this->usuarios)->pluck('usuario')->reject(fn ($usuario) => $usuario === $editando)->all();
-        $this->formUsuario['usuario'] = Str::lower(trim((string) ($this->formUsuario['usuario'] ?? '')));
+        $atual = $editando !== null ? Usuario::findOrFail($editando) : null;
+        abort_if($atual && ! $this->podeEditar($atual), 403);
+        // Só quem é CITEC dá o perfil CITEC (senão um gestor Personalizado viraria administrador).
+        $perfisPermitidos = collect(PreviaAcessos::perfis())->pluck('id')
+            ->reject(fn ($perfil) => $perfil === 'citec' && ! Auth::user()->ehCitec() && $atual?->perfil !== 'citec')
+            ->push(PreviaAcessos::PERSONALIZADO)->all();
+        $this->formUsuario['email'] = Usuario::normalizarEmail($this->formUsuario['email'] ?? '');
+        $emailRepetido = Usuario::whereRaw('lower(email) = ?', [$this->formUsuario['email']])->when($editando, fn ($consulta) => $consulta->whereKeyNot($editando))->exists();
         $this->validate([
             'formUsuario.nome' => ['required', 'string', 'max:120'],
-            'formUsuario.usuario' => ['required', 'regex:/^[a-z0-9._-]+$/', 'max:40', 'not_in:'.implode(',', $outros)],
-            'formUsuario.email' => ['nullable', 'email', 'max:160'],
-            'formUsuario.perfil' => ['required', 'in:'.implode(',', array_column($this->perfis, 'id'))],
+            'formUsuario.email' => ['required', 'email', 'max:160', function ($atributo, $email, $falhar) use ($emailRepetido) {
+                if (! Usuario::emailAcademico($email)) {
+                    $falhar('Use o email acadêmico (@'.Usuario::DOMINIO.').');
+                } elseif ($emailRepetido) {
+                    $falhar('Já existe uma conta com esse email.');
+                }
+            }],
+            // Só os perfis prontos: os montados aqui ainda são prévia e somem ao recarregar.
+            'formUsuario.perfil' => ['required', 'in:'.implode(',', $perfisPermitidos)],
+            'formUsuario.permissoes' => ['array', 'required_if:formUsuario.perfil,'.PreviaAcessos::PERSONALIZADO],
+            'formUsuario.permissoes.*' => ['in:'.implode(',', array_keys(PreviaAcessos::PERMISSOES))],
         ], [
             'formUsuario.nome.required' => 'Informe o nome.',
-            'formUsuario.usuario.required' => 'Informe o usuário de acesso.',
-            'formUsuario.usuario.regex' => 'Use só letras minúsculas, números, ponto, hífen ou sublinhado.',
-            'formUsuario.usuario.not_in' => 'Já existe alguém com esse usuário.',
-            'formUsuario.email.email' => 'Confira o e-mail.',
+            'formUsuario.email.required' => 'Informe o email acadêmico.',
+            'formUsuario.email.email' => 'Confira o email: falta algo, como o @.',
             'formUsuario.perfil.required' => 'Escolha o perfil.',
-            'formUsuario.perfil.in' => 'Escolha o perfil.',
+            'formUsuario.perfil.in' => 'Escolha um dos perfis prontos ou o Personalizado.',
+            'formUsuario.permissoes.required_if' => 'Ligue pelo menos uma permissão.',
+            'formUsuario.permissoes.*.in' => 'Essa permissão não existe.',
         ]);
 
-        $dados = array_intersect_key($this->formUsuario, array_flip(['usuario', 'nome', 'email', 'perfil']));
+        $dados = array_intersect_key($this->formUsuario, array_flip(['nome', 'email', 'perfil']));
+        $dados['nome'] = trim($dados['nome']);
         // A conta da CITEC continua CITEC: é ela quem administra, não pode se trancar do lado de fora.
-        if ($editando !== null && ($this->usuario($editando)['perfil'] ?? null) === 'citec') {
+        if ($atual?->perfil === 'citec') {
             $dados['perfil'] = 'citec';
         }
-        if ($editando === null) {
-            $this->usuarios[] = [...$dados, 'ativo' => true, 'acesso' => 'Nunca entrou'];
+        // As chaves só valem no Personalizado; num perfil, as permissões são as dele.
+        $dados['permissoes'] = $dados['perfil'] === PreviaAcessos::PERSONALIZADO
+            ? PreviaAcessos::ajustarDependencias([], $this->formUsuario['permissoes'])
+            : null;
+
+        if ($atual) {
+            $atual->update($dados);
+            $this->avisoUsuarios = "Dados de {$atual->nome} salvos.";
         } else {
-            $this->usuarios = array_map(fn ($usuario) => $usuario['usuario'] === $editando ? [...$usuario, ...$dados] : $usuario, $this->usuarios);
+            try {
+                $novo = Usuario::criarComSenhaTemporaria($dados);
+            } catch (\Throwable $erro) {
+                report($erro);
+                $this->addError('formUsuario.email', 'Não conseguimos mandar o email com a senha agora, então a conta não foi criada. Tente de novo em alguns minutos.');
+
+                return;
+            }
+            $this->avisoUsuarios = "Pronto! {$novo->nome} recebeu a senha temporária em {$novo->email}.";
         }
         $this->fecharPainel();
     }
 
-    // O usuário da CITEC não se desativa (é quem administra).
-    public function alternarAtivo(string $usuario): void
+    // A conta da CITEC não se desativa (é quem administra), e ninguém desativa a si mesmo.
+    public function alternarAtivo(int $id): void
     {
-        $this->usuarios = array_map(function ($dados) use ($usuario) {
-            if ($dados['usuario'] === $usuario && $dados['perfil'] !== 'citec') {
-                $dados['ativo'] = ! $dados['ativo'];
-            }
-
-            return $dados;
-        }, $this->usuarios);
+        $usuario = Usuario::find($id);
+        if ($usuario && $usuario->perfil !== 'citec' && ! $usuario->is(Auth::user())) {
+            $usuario->update(['ativo' => ! $usuario->ativo]);
+            $this->avisoUsuarios = $usuario->ativo ? "{$usuario->nome} pode entrar de novo." : "{$usuario->nome} não consegue mais entrar.";
+        }
     }
 
     // --- Perfis ---
@@ -163,12 +206,12 @@ class UsuariosPermissoes extends Component
         return ! in_array($id, array_column(PreviaAcessos::perfis(), 'id'), true) && $this->usuariosDoPerfil($id) === 0;
     }
 
-    public function updatingFormPerfil(mixed $valor, string $chave): void
+    public function updatingFormPerfil(mixed $valor, ?string $chave = null): void
     {
         $this->permissoesAntes = $this->formPerfil['permissoes'] ?? [];
     }
 
-    public function updatedFormPerfil(mixed $valor, string $chave): void
+    public function updatedFormPerfil(mixed $valor, ?string $chave = null): void
     {
         if ($chave === 'base') {
             $this->formPerfil['permissoes'] = $this->perfil((string) $valor)['permissoes'] ?? $this->formPerfil['permissoes'];
@@ -208,19 +251,25 @@ class UsuariosPermissoes extends Component
         $this->fecharPainel();
     }
 
+    // Uma consulta só por renderização, mesmo com vários cartões de perfil.
+    private ?array $contagemPorPerfil = null;
+
     public function usuariosDoPerfil(string $id): int
     {
-        return collect($this->usuarios)->where('perfil', $id)->count();
+        $this->contagemPorPerfil ??= Usuario::selectRaw('perfil, count(*) as total')->groupBy('perfil')->pluck('total', 'perfil')->all();
+
+        return (int) ($this->contagemPorPerfil[$id] ?? 0);
+    }
+
+    // A conta da CITEC só é editada por quem também é CITEC.
+    public function podeEditar(Usuario $usuario): bool
+    {
+        return ! $usuario->ehCitec() || Auth::user()->ehCitec();
     }
 
     public function perfil(string $id): ?array
     {
         return collect($this->perfis)->firstWhere('id', $id);
-    }
-
-    private function usuario(string $usuario): ?array
-    {
-        return collect($this->usuarios)->firstWhere('usuario', $usuario);
     }
 
     private function abrir(string $painel): void
@@ -229,18 +278,29 @@ class UsuariosPermissoes extends Component
         $this->painel = $painel;
     }
 
-    // Sem letras que se confundem (l, 1, O, 0), para a CITEC ditar ou digitar sem erro.
-    private function senhaTemporaria(): string
+    // "Nunca entrou", "Hoje", "Ontem" ou a data.
+    private static function ultimoAcesso(?Carbon $quando): string
     {
-        $letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-        return implode('', array_map(fn () => $letras[random_int(0, strlen($letras) - 1)], range(1, 10)));
+        return match (true) {
+            $quando === null => 'Nunca entrou',
+            $quando->isToday() => 'Hoje',
+            $quando->isYesterday() => 'Ontem',
+            default => $quando->format('d/m/Y'),
+        };
     }
 
     public function render(): View
     {
         // O menu lateral é o mesmo das áreas do quadro: leva ao semestre vigente.
+        $usuarios = Usuario::orderByRaw("perfil <> 'citec'")->orderBy('nome')->get()
+            ->map(fn (Usuario $usuario) => [
+                'id' => $usuario->id, 'nome' => $usuario->nome, 'email' => $usuario->email, 'perfil' => $usuario->perfil,
+                'ativo' => $usuario->ativo, 'acesso' => self::ultimoAcesso($usuario->ultimo_acesso_em),
+                'eu' => $usuario->is(Auth::user()),
+            ])->all();
+
         return view('livewire.usuarios-permissoes', [
+            'usuarios' => $usuarios,
             'quadro' => Quadro::vigenteOuCriar(),
             'quadros' => Quadro::recentesPrimeiro()->withCount('projetos')->get(),
         ])->title('Usuários e permissões · Projetos CITEC');

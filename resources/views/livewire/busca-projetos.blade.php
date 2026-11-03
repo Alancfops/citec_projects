@@ -21,7 +21,7 @@
       <fieldset id="escopo" class="flex gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 sm:self-start">
         <legend class="sr-only">Onde buscar</legend>
         @foreach (['semestre' => "Semestre {$quadro}", 'todos' => 'Todos os semestres'] as $valor => $rotulo)
-          <label class="flex flex-1 cursor-pointer">
+          <label class="relative flex flex-1 cursor-pointer">
             <input type="radio" name="busca_escopo" value="{{ $valor }}" wire:model.live="escopo" @checked($escopo === $valor) class="peer sr-only">
             <span class="{{ $segmento }}">{{ $rotulo }}</span>
           </label>
@@ -33,7 +33,7 @@
       <fieldset class="flex flex-wrap gap-1.5">
         <legend class="sr-only">Filtrar por status</legend>
         @foreach (['' => 'Todos'] + \App\Models\Projeto::ROTULOS_STATUS as $valor => $rotulo)
-          <label class="shrink-0">
+          <label class="relative shrink-0">
             <input type="radio" name="busca_status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
             <span class="inline-flex h-7 cursor-pointer items-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 peer-not-checked:hover:border-primary-300 peer-checked:border-transparent peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
               {{ $rotulo }}

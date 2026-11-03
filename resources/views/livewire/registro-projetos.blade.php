@@ -29,7 +29,7 @@
       {{-- Computador: as ações à vista. Celular: no menu ⋯. --}}
       <div class="hidden items-center gap-2 md:flex">
         <button type="button" aria-haspopup="dialog" aria-controls="janela-exportar" x-on:click="exportar = true" class="botao-secundario h-9 cursor-pointer px-3 py-0">
-          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12v1.5h10V12"/></svg>
+          <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 12v1.5h10V12"/></svg>
           Exportar
         </button>
         <span class="mx-1.5 h-6 w-px bg-slate-200" aria-hidden="true"></span>
@@ -38,6 +38,12 @@
       @include('partials.menu-acoes')
     </div>
   </header>
+
+  @if ($aviso !== '')
+    <div role="status" class="px-4 pt-4 sm:px-8">
+      <p class="rounded-md bg-primary-100 px-4 py-2 text-sm text-primary-700">{{ $aviso }}</p>
+    </div>
+  @endif
 
   <main class="mx-auto flex w-full max-w-[118.75rem] flex-1 flex-col pt-6 md:min-h-0 md:pt-7">
     <div class="flex flex-col px-4 md:px-8">
@@ -138,7 +144,7 @@
                 <legend class="mb-2 text-xs font-bold tracking-wide text-slate-600 uppercase">Etapa do registro</legend>
                 <div class="flex flex-wrap gap-2">
                   @foreach ($etapasDoRegistro as $valor => [$rotulo, $chave, $contagem])
-                    <label class="group shrink-0">
+                    <label class="group relative shrink-0">
                       <input type="radio" name="etapa_movel" value="{{ $valor }}" wire:model.live="etapa" @checked($etapa === (string) $valor) class="peer sr-only">
                       <span class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 peer-checked:border-primary peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
                         {{ $rotulo }}
@@ -169,6 +175,7 @@
       @include('registro.tabela')
     @endif
 
+    @include('quadro.painel', ['etapa' => ''])
     @include('quadro.busca', ['area' => 'registro'])
   </main>
   </div>

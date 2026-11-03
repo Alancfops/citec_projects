@@ -12,7 +12,7 @@
       'pdf' => ['PDF para impressão', '.pdf', 'M4 3.5h8l3 3V16a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 4 16V4a.5.5 0 0 1 .5-.5ZM7 10h6M7 12.5h6M7 15h3'],
   ];
   $endereco = fn (string $formato, bool $comFiltros) => route($rota, [...($comFiltros ? $parametros : ['quadro' => $parametros['quadro']]), 'formato' => $formato]);
-  $opcao = 'flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 px-3.5 py-3 text-slate-700 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-checked:text-primary-700 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
+  $opcao = 'relative flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 px-3.5 py-3 text-slate-700 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-checked:text-primary-700 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
 @endphp
 <div x-show="exportar" x-cloak x-bind:data-trava-rolagem="exportar" x-on:keydown.escape.window="exportar = false"
      class="fixed inset-0 z-50 flex items-center justify-center p-4">

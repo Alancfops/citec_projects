@@ -170,26 +170,33 @@
     </button>
   </nav>
 
-  {{-- Conta: ainda sem login de verdade, então a pessoa é sempre a "Equipe CITEC". "Usuários e
-       permissões" leva à prévia (dados de exemplo) e o "Sair" à prévia da tela de login. Quando vier o
-       controle de acesso, aqui entram o nome de quem entrou e "Usuários e permissões" só para quem
-       pode gerenciar usuários. --}}
+  {{-- Conta: quem entrou (nome e perfil), "Usuários e permissões" só para quem gerencia usuários e o
+       "Sair" (POST, encerra a sessão). --}}
+  @php
+    $conta = auth()->user();
+    $iniciaisConta = collect(preg_split('/\s+/', trim($conta?->nome ?? '')))->filter()->map(fn ($parte) => mb_substr($parte, 0, 1))->take(2)->implode('');
+  @endphp
   <div id="conta-menu" class="mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3">
-    <div class="flex h-11 items-center justify-center gap-3 px-1.5 whitespace-nowrap group-data-aberto:justify-start" data-dica="Equipe CITEC">
-      <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[0.6875rem] font-extrabold text-slate-600">CT</span>
+    <div class="flex h-11 items-center justify-center gap-3 px-1.5 whitespace-nowrap group-data-aberto:justify-start" data-dica="{{ $conta?->nome }}">
+      <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[0.6875rem] font-extrabold text-slate-600 uppercase">{{ $iniciaisConta }}</span>
       <span class="sr-only min-w-0 flex-1 flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
-        <strong class="truncate text-xs text-slate-900">Equipe CITEC</strong>
-        <small class="text-[0.6875rem] text-slate-600">Perfil CITEC</small>
+        <strong class="truncate text-xs text-slate-900">{{ $conta?->nome }}</strong>
+        <small class="truncate text-[0.6875rem] text-slate-600">Perfil {{ $conta?->nomeDoPerfil() }}</small>
       </span>
     </div>
-    <a href="{{ route('usuarios') }}" @if ($area === 'usuarios') aria-current="page" @endif data-dica="Usuários e permissões"
-       class="{{ $item }} {{ $cores($area === 'usuarios') }}">
-      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.75"/><path d="M2.5 16c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><circle cx="14" cy="7.5" r="2.25"/><path d="M13.5 12.1c1.9.1 3.4 1.3 4 3.4"/></svg>
-      <span class="sr-only group-data-aberto:not-sr-only">Usuários e permissões</span>
-    </a>
-    <a href="{{ route('login') }}" data-dica="Sair" class="{{ $item }} {{ $cores() }}">
-      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5H4.5v13H8M12.5 6.5 16 10l-3.5 3.5M16 10H8"/></svg>
-      <span class="sr-only group-data-aberto:not-sr-only">Sair</span>
-    </a>
+    @can('gerenciar-usuarios')
+      <a href="{{ route('usuarios') }}" @if ($area === 'usuarios') aria-current="page" @endif data-dica="Usuários e permissões"
+         class="{{ $item }} {{ $cores($area === 'usuarios') }}">
+        <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.75"/><path d="M2.5 16c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><circle cx="14" cy="7.5" r="2.25"/><path d="M13.5 12.1c1.9.1 3.4 1.3 4 3.4"/></svg>
+        <span class="sr-only group-data-aberto:not-sr-only">Usuários e permissões</span>
+      </a>
+    @endcan
+    <form method="POST" action="{{ route('sair') }}" class="contents">
+      @csrf
+      <button type="submit" data-dica="Sair" class="{{ $item }} {{ $cores() }} w-full cursor-pointer text-left">
+        <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5H4.5v13H8M12.5 6.5 16 10l-3.5 3.5M16 10H8"/></svg>
+        <span class="sr-only group-data-aberto:not-sr-only">Sair</span>
+      </button>
+    </form>
   </div>
 </aside>
