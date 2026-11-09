@@ -31,6 +31,13 @@
 
       {{-- Computador: as ações à vista. Celular: no menu ⋯ (e "Novo projeto" ao lado do título). --}}
       <div class="hidden items-center gap-2 md:flex">
+        @can('apresentar')
+          {{-- Modo apresentação (TV): só o perfil CITEC; só no computador (a TV fica ligada num). --}}
+          <a href="{{ route('quadros.apresentacao', $quadro) }}" id="abrir-apresentacao" class="botao-secundario h-9 px-3 py-0">
+            <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg>
+            Modo apresentação
+          </a>
+        @endcan
         <button type="button" aria-haspopup="dialog" aria-controls="janela-exportar" x-on:click="exportar = true" class="botao-secundario h-9 cursor-pointer px-3 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 12v1.5h10V12"/></svg>
           Exportar

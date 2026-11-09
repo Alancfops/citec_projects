@@ -23,8 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Por enquanto a única permissão conferida de verdade (as outras vêm depois).
+        // Permissões conferidas de verdade por enquanto (as outras vêm depois).
         Gate::define('gerenciar-usuarios', fn (Usuario $usuario) => $usuario->podeGerenciarUsuarios());
+        // Modo apresentação (TV do setor): só o perfil CITEC.
+        Gate::define('apresentar', fn (Usuario $usuario) => $usuario->ehCitec());
 
         // As ações do Livewire passam pela mesma verificação da conta que a página.
         Livewire::addPersistentMiddleware([VerificarConta::class]);
