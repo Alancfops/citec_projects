@@ -135,6 +135,17 @@ class ApresentacaoTest extends TestCase
         $this->assertStringNotContainsString('wire:poll', $html);
     }
 
+    // Tela grande (monitor 2K/4K) mostra 15 cartões por página (5×3) em vez de 8 (4×2): menos páginas.
+    public function test_tela_grande_mostra_mais_cartoes_por_pagina(): void
+    {
+        $mural = $this->assertSeletor($this->pagina(), '[data-recarregar-segundos]', 1);
+
+        $this->assertSame('11', $mural->attr('data-total'));
+        $this->assertSame('8', $mural->attr('data-por-pagina'));
+        $this->assertSame('15', $mural->attr('data-por-pagina-tela-grande'));
+        $this->assertSame('10', $mural->attr('data-segundos-por-pagina'));
+    }
+
     public function test_barra_segue_o_estado_de_cada_etapa(): void
     {
         $projeto = $this->projetoChamado('Badges p/ alunos Odont.');
