@@ -325,6 +325,24 @@ class Projeto extends Model
         $query->comStatus($status)->comFinalidades($finalidades)->buscar($q)->ordenarPor($sort, $dir);
     }
 
+    // Quem aparece no modo apresentação (TV): todos menos os "Não finalizado".
+    public function scopeApresentavel(Builder $query): void
+    {
+        $query->where('projetos.status', '!=', 'nao_finalizado');
+    }
+
+    // Os cartões do modo apresentação: na ordem padrão do quadro, com as etapas (sem N+1).
+    public function scopeNaApresentacao(Builder $query): void
+    {
+        $query->apresentavel()->ordenarPor('nome', 'asc')->with('etapas');
+    }
+
+    // Software com o registro no INPI concluído (última etapa do registro).
+    public function scopeRegistrado(Builder $query): void
+    {
+        $query->emRegistro()->where('projetos.etapa_registro', 'registrado');
+    }
+
     // Registro de software: só os concluídos. Quem for reaberto sai e volta na mesma etapa ao concluir de novo.
     public function scopeEmRegistro(Builder $query): void
     {

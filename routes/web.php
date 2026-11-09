@@ -4,6 +4,7 @@ use App\Http\Controllers\AnexoController;
 use App\Http\Controllers\ExportacaoController;
 use App\Http\Controllers\QuadroController;
 use App\Http\Controllers\SairController;
+use App\Livewire\ApresentacaoQuadro;
 use App\Livewire\Entrar;
 use App\Livewire\QuadroProjetos;
 use App\Livewire\RegistroProjetos;
@@ -24,6 +25,8 @@ Route::middleware(['auth', 'conta'])->group(function () {
     Route::get('/', QuadroProjetos::class)->name('raiz');
     Route::get('/quadros/{quadro}', QuadroProjetos::class)->name('quadros.show');
     Route::post('/quadros', [QuadroController::class, 'store'])->name('quadros.store');
+    // Modo apresentação (TV): o mural do semestre, só para o perfil CITEC.
+    Route::get('/quadros/{quadro}/apresentacao', ApresentacaoQuadro::class)->middleware('can:apresentar')->name('quadros.apresentacao');
 
     // Registro de software ("Acompanhar publicação") dos projetos concluídos: o vigente e os de cada semestre.
     Route::get('/registro', RegistroProjetos::class)->name('registro');

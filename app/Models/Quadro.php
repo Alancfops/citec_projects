@@ -120,6 +120,24 @@ class Quadro extends Model implements Stringable
         return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
     }
 
+    // Números do topo do modo apresentação, com as mesmas regras dos cartões (Projeto::apresentavel).
+    // Devs e cursos repetidos contam uma vez (sem diferenciar caixa, acento e espaços nas pontas; vazio não conta).
+    public function numerosDaApresentacao(): array
+    {
+        $projetos = fn () => $this->projetos()->apresentavel();
+        $distintos = fn (string $expressao) => "count(DISTINCT NULLIF(lower(unaccent(trim({$expressao}))), ''))";
+        $contagens = $projetos()->toBase()->selectRaw('count(*) AS projetos, '.$distintos('projetos.curso_setor_solicitante').' AS cursos')->first();
+        $devs = DB::query()->fromSub($projetos()->toBase()->selectRaw('unnest(projetos.devs_responsaveis) AS dev'), 'devs')
+            ->selectRaw($distintos('dev').' AS total')->value('total');
+
+        return [
+            'projetos' => (int) $contagens->projetos,
+            'devs' => (int) $devs,
+            'cursos' => (int) $contagens->cursos,
+            'registrados' => $projetos()->registrado()->count(),
+        ];
+    }
+
     public function pendentesDeRegistro(): int
     {
         return $this->projetos()->pendenteDeRegistro()->count();
