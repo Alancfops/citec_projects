@@ -197,11 +197,26 @@ class UsuariosTest extends TestCase
         $this->assertNull(Usuario::porEmail('bruno@cesmac.edu.br'));
     }
 
-    public function test_aba_perfis_mostra_os_quatro_perfis_prontos(): void
+    public function test_conta_com_perfil_desenvolvedor_ou_cliente(): void
+    {
+        Mail::fake();
+        foreach (['desenvolvedor' => 'Desenvolvedor', 'cliente' => 'Cliente'] as $perfil => $nome) {
+            Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
+                ->set('formUsuario.nome', "Conta {$nome}")->set('formUsuario.email', "{$perfil}@cesmac.edu.br")->set('formUsuario.perfil', $perfil)
+                ->call('salvarUsuario')->assertHasNoErrors();
+
+            $conta = Usuario::porEmail("{$perfil}@cesmac.edu.br");
+            $this->assertSame([$perfil, $nome], [$conta->perfil, $conta->nomeDoPerfil()]);
+        }
+    }
+
+    public function test_aba_perfis_mostra_os_seis_perfis_prontos(): void
     {
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
 
-        $this->assertSeletor($html, '#lista-perfis [data-perfil]', 4);
+        $this->assertSeletor($html, '#lista-perfis [data-perfil]', 6);
+        $this->assertSeletor($html, '#lista-perfis [data-perfil=desenvolvedor]', 1, '/Vê só os projetos ligados a ele \(em breve\)\./');
+        $this->assertSeletor($html, '#lista-perfis [data-perfil=cliente]', 1, '/Vê só os projetos ligados a ele \(em breve\)\./');
         $citec = $this->assertSeletor($html, '#lista-perfis [data-perfil=citec]', 1, '/Acesso total/');
         $this->assertSame(0, $citec->filter('[wire\:click^=editarPerfil]')->count(), 'o perfil CITEC não se edita');
     }
@@ -225,7 +240,7 @@ class UsuariosTest extends TestCase
         $tela->set('formPerfil.nome', 'Estagiário de design')->set('formPerfil.cor', 'cinza')
             ->call('salvarPerfil')->assertHasNoErrors()->assertSet('painel', '');
 
-        $this->assertSeletor($tela->html(), '#lista-perfis [data-perfil]', 5);
+        $this->assertSeletor($tela->html(), '#lista-perfis [data-perfil]', 7);
         $this->assertSeletor($tela->html(), '#lista-perfis', 1, '/Estagiário de design/');
     }
 

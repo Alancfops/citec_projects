@@ -150,6 +150,9 @@
               @if ($perfil['travado'])
                 <p class="mt-4 text-[0.8125rem] text-slate-700">Pode tudo, nas duas áreas e na administração. Não pode ser alterado, para a CITEC nunca perder o acesso.</p>
               @else
+                @isset($perfil['escopo'])
+                  <p class="mt-4 text-[0.8125rem] text-slate-700">{{ $perfil['escopo'] }}</p>
+                @endisset
                 <dl class="mt-4 flex flex-col gap-3">
                   @foreach (PreviaAcessos::resumo($perfil['permissoes']) as $area => $rotulos)
                     <div>

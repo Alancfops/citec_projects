@@ -35,7 +35,12 @@ class PreviaAcessos
     // Quem não se encaixa nos perfis: as permissões ficam no próprio usuário, ligadas uma a uma.
     public const PERSONALIZADO = 'personalizado';
 
-    public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'cinza' => 'Cinza'];
+    public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'roxo' => 'Roxo', 'cinza' => 'Cinza'];
+
+    // Perfis ligados a projetos (aluno desenvolvedor e professora cliente): a pessoa vai ver só os
+    // projetos ligados a ela, o que ainda não existe. Não se editam nem se duplicam, para ninguém ganhar
+    // acesso ao quadro antes disso.
+    public const ESCOPO_PROJETOS = 'Vê só os projetos ligados a ele (em breve).';
 
     public static function perfis(): array
     {
@@ -49,6 +54,10 @@ class PreviaAcessos
                 'permissoes' => ['ver_quadro', 'mudar_etapas', ...$gerais]],
             ['id' => 'registro', 'nome' => 'Equipe de registro', 'cor' => 'laranja', 'travado' => false,
                 'permissoes' => ['ver_registro', 'mudar_etapas_registro', ...$gerais]],
+            ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'roxo', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
+                'permissoes' => $gerais],
+            ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
+                'permissoes' => ['observacoes']],
         ];
     }
 
