@@ -248,16 +248,26 @@ class LeitorFormulario
     // completo", "Qualificação/profissão"); linhas sem nome ficam de fora.
     private function autores(DOMElement $tabela): array
     {
+        // Cada linha indexada pela coluna da grade: célula que ocupa várias colunas (gridSpan) conta por
+        // todas, e a continuação de uma célula mesclada na vertical (vMerge) repete o texto de cima.
         $linhas = [];
+        $acima = [];
         foreach ($tabela->childNodes as $linha) {
             if ($linha instanceof DOMElement && $linha->localName === 'tr') {
                 $celulas = [];
                 foreach ($linha->childNodes as $celula) {
                     if ($celula instanceof DOMElement && $celula->localName === 'tc') {
-                        $celulas[] = trim(preg_replace('/\s+/u', ' ', $this->texto($celula)));
+                        $coluna = count($celulas);
+                        $texto = trim(preg_replace('/\s+/u', ' ', $this->texto($celula)));
+                        $vMerge = $this->propriedadeDaCelula($celula, 'vMerge');
+                        if ($vMerge !== null && $vMerge !== 'restart') {
+                            $texto = $acima[$coluna] ?? '';
+                        }
+                        $span = max(1, min(64, (int) ($this->propriedadeDaCelula($celula, 'gridSpan') ?? 1)));
+                        array_push($celulas, $texto, ...array_fill(0, $span - 1, ''));
                     }
                 }
-                $linhas[] = $celulas;
+                $linhas[] = $acima = $celulas;
             }
         }
         $cabecalho = array_map([ColunasProjeto::class, 'normalizar'], array_shift($linhas) ?? []);
@@ -281,6 +291,22 @@ class LeitorFormulario
         }
 
         return [$autores, []];
+    }
+
+    // w:val de uma propriedade da célula (w:tcPr/w:<nome>): null se ela não existe, '' se existe sem valor.
+    private function propriedadeDaCelula(DOMElement $celula, string $nome): ?string
+    {
+        foreach ($celula->childNodes as $propriedades) {
+            if ($propriedades instanceof DOMElement && $propriedades->localName === 'tcPr') {
+                foreach ($propriedades->childNodes as $propriedade) {
+                    if ($propriedade instanceof DOMElement && $propriedade->localName === $nome) {
+                        return $propriedade->getAttributeNS(self::W, 'val');
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     // dd/mm/aaaa (também d/m/aa e "-" no lugar de "/"); null se não for uma data válida.

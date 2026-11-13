@@ -12,7 +12,8 @@ trait MontaFormularioDocx
     protected function formularioDocx(array $paragrafos, array $linhasAutores = [], string $nome = 'formulario.docx', array $cabecalhoAutores = ['Nome', 'CPF', 'Qualificação', 'E-mail', 'Telefone']): UploadedFile
     {
         $p = fn (string $texto) => '<w:p><w:r><w:t xml:space="preserve">'.htmlspecialchars($texto, ENT_XML1).'</w:t></w:r></w:p>';
-        $celula = fn (string $texto) => '<w:tc>'.$p($texto).'</w:tc>';
+        // Célula que começa com "<w:tc" entra como XML cru (células mescladas).
+        $celula = fn (string $texto) => str_starts_with($texto, '<w:tc') ? $texto : '<w:tc>'.$p($texto).'</w:tc>';
         $tabela = '<w:tbl>'.implode('', array_map(fn (array $linha) => '<w:tr>'.implode('', array_map($celula, $linha)).'</w:tr>',
             [$cabecalhoAutores, ...$linhasAutores])).'</w:tbl>';
 

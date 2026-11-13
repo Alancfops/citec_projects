@@ -150,6 +150,30 @@ class LeitorFormularioTest extends TestCase
         $this->assertSame([['nome' => 'Ana Lima', 'qualificacao' => 'Estudante']], $lido->autores);
     }
 
+    // Célula que ocupa duas colunas (gridSpan) não empurra as colunas seguintes.
+    public function test_celula_mesclada_na_horizontal_nao_desloca_colunas(): void
+    {
+        $nomeLargo = '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Ana Lima</w:t></w:r></w:p></w:tc>';
+        $lido = $this->ler($this->formularioDocx(['Nome do Software: X', 'Autores:'],
+            [[$nomeLargo, 'Estudante']], cabecalhoAutores: ['Nome', 'CPF', 'Qualificação']));
+
+        $this->assertSame([['nome' => 'Ana Lima', 'qualificacao' => 'Estudante']], $lido->autores);
+    }
+
+    // Célula mesclada na vertical (vMerge): as linhas de baixo repetem o valor da primeira.
+    public function test_celula_mesclada_na_vertical_repete_o_valor(): void
+    {
+        $inicio = '<w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>Estudante</w:t></w:r></w:p></w:tc>';
+        $continua = '<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>';
+        $lido = $this->ler($this->formularioDocx(['Nome do Software: X', 'Autores:'],
+            [['Ana Lima', $inicio], ['Bia Rocha', $continua]], cabecalhoAutores: ['Nome', 'Qualificação']));
+
+        $this->assertSame([
+            ['nome' => 'Ana Lima', 'qualificacao' => 'Estudante'],
+            ['nome' => 'Bia Rocha', 'qualificacao' => 'Estudante'],
+        ], $lido->autores);
+    }
+
     public function test_tabela_de_autores_sem_coluna_nome_vira_aviso(): void
     {
         $lido = $this->ler($this->formularioDocx(['Nome do Software: X', 'Autores:'], [['Ana Lima', 'Estudante']], cabecalhoAutores: ['Pessoa', 'Cargo']));
