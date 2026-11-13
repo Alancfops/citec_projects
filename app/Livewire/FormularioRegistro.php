@@ -48,6 +48,12 @@ class FormularioRegistro extends Component
         return $this->projetoCarregado ??= Projeto::find($this->projetoId);
     }
 
+    // Outro arquivo escolhido: o envio temporário anterior sai na hora, sem esperar a limpeza de 24 h.
+    public function updatingArquivo(): void
+    {
+        $this->descartarArquivo();
+    }
+
     public function updatedArquivo(LeitorFormulario $leitor): void
     {
         $projeto = $this->projeto();

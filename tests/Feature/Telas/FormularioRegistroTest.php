@@ -135,6 +135,19 @@ class FormularioRegistroTest extends TestCase
         $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
     }
 
+    // Escolher outro arquivo apaga na hora o envio temporário anterior (sem esperar a limpeza de 24 h).
+    public function test_escolher_outro_arquivo_apaga_o_envio_anterior(): void
+    {
+        $tela = $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES, 'primeiro.docx'));
+        $primeiro = $tela->get('arquivo');
+        $this->assertTrue($primeiro->exists());
+
+        $tela->set('arquivo', $this->formularioPreenchido(self::AUTORES, 'segundo.docx'));
+
+        $this->assertFalse($primeiro->exists());
+        $this->assertTrue($tela->get('arquivo')->exists());
+    }
+
     public function test_cancelar_volta_sem_gravar(): void
     {
         $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES))->call('cancelar')->assertSet('etapa', 'ver');
