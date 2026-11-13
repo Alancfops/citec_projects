@@ -26,7 +26,7 @@ class UsuariosTest extends TestCase
         $html = $this->get(route('usuarios'))->assertOk()->getContent();
 
         $this->assertSeletor($html, 'h1', 1, 'Usuários e permissões');
-        $this->assertSeletor($html, '#lista-usuarios [data-usuario]', 6);
+        $this->assertSeletor($html, '#lista-usuarios [data-usuario]', 7);
         $this->assertSeletor($html, '#lista-usuarios', 1, '/Professora de TCC/');
         $this->assertSeletor($html, '#lista-usuarios [data-usuario='.$this->id('pedro.nunes@cesmac.edu.br').']', 1, '/Desativado/');
 
@@ -61,14 +61,14 @@ class UsuariosTest extends TestCase
         $this->assertSame(['Bruno Alves', 'citec', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
         Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno.alves@cesmac.edu.br'));
 
-        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 7);
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 8);
         $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/CITEC.*Nunca entrou/s');
         $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/bruno.alves@cesmac.edu.br/');
     }
 
     public function test_janela_do_usuario_novo_explica_a_senha_por_email(): void
     {
-        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.acesso', 'externo')->html();
 
         $this->assertSeletor($html, 'input#usuario-email[type=email]', 1);
         $this->assertSeletor($html, 'input#usuario-login', 0, 'o login é o email');
@@ -76,14 +76,13 @@ class UsuariosTest extends TestCase
         $this->assertSeletor($html, '#explica-senha', 1, '/senha temporária/');
     }
 
-    public function test_email_precisa_ser_academico_e_nao_repetido(): void
+    public function test_email_da_conta_externa_e_obrigatorio_e_nao_repete(): void
     {
         Mail::fake();
-        $tela = fn (string $email) => Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
+        $tela = fn (string $email) => Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.acesso', 'externo')
             ->set('formUsuario.nome', 'Outra')->set('formUsuario.email', $email)->set('formUsuario.perfil', 'citec')->call('salvarUsuario');
 
         $tela('')->assertHasErrors(['formUsuario.email' => 'required']);
-        $tela('outra@gmail.com')->assertHasErrors('formUsuario.email')->assertSee('Use o email acadêmico (@cesmac.edu.br).');
         $tela('ANA.SOUZA@cesmac.edu.br')->assertHasErrors('formUsuario.email')->assertSee('Já existe uma conta com esse email.')->assertSet('painel', 'usuario');
         Mail::assertNothingSent();
     }
@@ -201,22 +200,24 @@ class UsuariosTest extends TestCase
     {
         Mail::fake();
         // Entram pelo SSO: o aluno pela matrícula, a professora pelo usuário CESMAC; email fica de fora.
-        foreach (['desenvolvedor' => ['Desenvolvedor', 'matricula', '20261234'], 'cliente' => ['Cliente', 'usuario_cesmac', 'maria.lima']] as $perfil => [$nome, $campo, $valor]) {
+        foreach (['desenvolvedor' => ['Desenvolvedor', '20261234'], 'cliente' => ['Cliente', 'maria.lima']] as $perfil => [$nome, $login]) {
             Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-                ->set('formUsuario.nome', "Conta {$nome}")->set("formUsuario.{$campo}", $valor)->set('formUsuario.perfil', $perfil)
+                ->set('formUsuario.nome', "Conta {$nome}")->set('formUsuario.login_cesmac', $login)->set('formUsuario.perfil', $perfil)
                 ->call('salvarUsuario')->assertHasNoErrors();
 
-            $conta = Usuario::where($campo, $valor)->first();
+            $conta = Usuario::porLoginCesmac($login);
             $this->assertSame([$perfil, $nome], [$conta->perfil, $conta->nomeDoPerfil()]);
         }
     }
 
-    // "nome@{{ … }}" no Blade é o escape de "{{": aparecia o código no lugar do domínio.
-    public function test_exemplo_do_email_academico_mostra_o_dominio(): void
+    // "nome@{{ … }}" no Blade é o escape de "{{": o exemplo mostrava código. Agora é um email genérico,
+    // porque a conta externa aceita qualquer domínio.
+    public function test_exemplo_do_email_e_generico_e_sem_codigo(): void
     {
         $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
 
-        $this->assertSeletor($html, 'input#usuario-email[placeholder="nome@cesmac.edu.br"]', 1);
+        $this->assertSeletor($html, 'input#usuario-email[placeholder="nome@exemplo.com"]', 1);
+        $this->assertStringNotContainsString('{{', $html);
     }
 
     // Na escolha do perfil da conta, a linha de baixo diz o que o perfil faz de verdade.
@@ -294,7 +295,7 @@ class UsuariosTest extends TestCase
 
         return Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
             ->set('formUsuario.nome', 'Rafael Lima')->set('formUsuario.email', 'rafael.lima@cesmac.edu.br')->set('formUsuario.perfil', 'personalizado')
-            ->set('formUsuario.usuario_cesmac', 'rafael.lima');
+            ->set('formUsuario.login_cesmac', 'rafael.lima');
     }
 
     public function test_personalizado_mostra_as_chaves_todas_desligadas(): void
@@ -372,207 +373,125 @@ class UsuariosTest extends TestCase
         }
     }
 
-    // --- Usuário CESMAC e matrícula (para o "Entrar com a conta CESMAC") ---
+    // --- Acadêmico (login CESMAC, entra pelo SSO) ou externo (email e senha) — 13/11/2026 ---
 
-    public function test_criar_usuario_com_usuario_cesmac_e_matricula(): void
+    private function novaConta(array $campos)
     {
         Mail::fake();
-        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->assertSet('formUsuario.usuario_cesmac', '')->assertSet('formUsuario.matricula', '')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', 'bruno.alves@cesmac.edu.br')->set('formUsuario.perfil', 'design')
-            ->set('formUsuario.usuario_cesmac', ' Bruno.Alves ')->set('formUsuario.matricula', ' 20269999 ')
-            ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
-
-        $bruno = Usuario::porEmail('bruno.alves@cesmac.edu.br');
-        $this->assertSame(['bruno.alves', '20269999'], [$bruno->usuario_cesmac, $bruno->matricula]);
-    }
-
-    // Fora da CITEC a pessoa entra só pelo SSO: o email vira contato opcional e não há senha.
-    public function test_conta_fora_da_citec_sem_email_e_sem_senha(): void
-    {
-        Mail::fake();
-        $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.perfil', 'design')->set('formUsuario.matricula', '20269999')
-            ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
-
-        $bruno = Usuario::where('matricula', '20269999')->sole();
-        $this->assertSame([null, null, null], [$bruno->email, $bruno->usuario_cesmac, $bruno->password]);
-        Mail::assertNothingSent();
-        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves.*conta CESMAC/');
-    }
-
-    public function test_conta_fora_da_citec_precisa_do_usuario_cesmac_ou_da_matricula(): void
-    {
-        Mail::fake();
-        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', 'bruno.alves@cesmac.edu.br')->set('formUsuario.perfil', 'design')
-            ->call('salvarUsuario')
-            ->assertHasErrors(['formUsuario.usuario_cesmac' => 'Preencha o usuário CESMAC ou a matrícula. É com um deles que a pessoa entra.'])
-            ->assertHasNoErrors(['formUsuario.matricula', 'formUsuario.email'])
-            ->assertSet('painel', 'usuario');
-
-        $this->assertNull(Usuario::porEmail('bruno.alves@cesmac.edu.br'));
-        Mail::assertNothingSent();
-    }
-
-    public function test_conta_da_citec_precisa_de_email_e_dispensa_o_login_cesmac(): void
-    {
-        Mail::fake();
-        $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Outra CITEC')->set('formUsuario.perfil', 'citec')->call('salvarUsuario')
-            ->assertHasErrors(['formUsuario.email' => 'Informe o email acadêmico. A conta da CITEC entra com ele.'])
-            ->assertHasNoErrors(['formUsuario.usuario_cesmac']);
-
-        $tela->set('formUsuario.email', 'outra.citec@cesmac.edu.br')->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
-
-        $nova = Usuario::porEmail('outra.citec@cesmac.edu.br');
-        $this->assertSame(['citec', null, null, true], [$nova->perfil, $nova->usuario_cesmac, $nova->matricula, $nova->trocar_senha]);
-        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('outra.citec@cesmac.edu.br'));
-    }
-
-    public function test_conta_nova_nao_pode_usar_login_cesmac_de_outra_conta(): void
-    {
-        Mail::fake();
-        Usuario::porEmail('ana.souza@cesmac.edu.br')->update(['usuario_cesmac' => 'ana.souza', 'matricula' => '20261234']);
-        $nova = fn () => Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.perfil', 'design');
-
-        $nova()->set('formUsuario.usuario_cesmac', 'Ana.Souza')->call('salvarUsuario')
-            ->assertHasErrors(['formUsuario.usuario_cesmac' => 'Esse login CESMAC já está em outra conta.']);
-        $nova()->set('formUsuario.matricula', 'ana.souza')->call('salvarUsuario')
-            ->assertHasErrors(['formUsuario.matricula' => 'Esse login CESMAC já está em outra conta.']);
-        $this->assertSame(0, Usuario::where('nome', 'Bruno Alves')->count());
-    }
-
-    // Erro ao salvar não mexe no que a pessoa digitou (a normalização é só na hora de gravar).
-    public function test_salvar_com_erro_nao_altera_o_que_foi_digitado(): void
-    {
-        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', '')->set('formUsuario.perfil', 'design')
-            ->set('formUsuario.usuario_cesmac', ' Bruno.Alves ')->set('formUsuario.matricula', ' 2026AB ')
-            ->call('salvarUsuario')->assertHasErrors('formUsuario.nome')
-            ->assertHasNoErrors(['formUsuario.usuario_cesmac', 'formUsuario.matricula'])
-            ->assertSet('formUsuario.usuario_cesmac', ' Bruno.Alves ')->assertSet('formUsuario.matricula', ' 2026AB ');
-    }
-
-    // --- Troca de perfil entre a CITEC e o resto ---
-
-    public function test_passar_conta_para_a_citec_pede_email_e_manda_senha_temporaria(): void
-    {
-        Mail::fake();
-        $bruno = Usuario::criar(['nome' => 'Bruno Alves', 'perfil' => 'design', 'usuario_cesmac' => 'bruno.alves']);
-
-        $tela = Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $bruno->id)->set('formUsuario.perfil', 'citec')->call('salvarUsuario')
-            ->assertHasErrors(['formUsuario.email' => 'Informe o email acadêmico. A conta da CITEC entra com ele.']);
-        $this->assertSame('design', $bruno->fresh()->perfil);
-        Mail::assertNothingSent();
-
-        $tela->set('formUsuario.email', 'bruno.alves@cesmac.edu.br')->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '')
-            ->assertSee('Bruno Alves agora é da CITEC e recebeu a senha temporária em bruno.alves@cesmac.edu.br.');
-        $this->assertSame(['citec', true], [$bruno->fresh()->perfil, $bruno->fresh()->trocar_senha]);
-        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno.alves@cesmac.edu.br'));
-    }
-
-    public function test_passar_para_a_citec_sem_conseguir_mandar_o_email_nao_muda_o_perfil(): void
-    {
-        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP fora do ar'));
-        $julia = $this->id('julia.ramos@cesmac.edu.br');
-
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $julia)->set('formUsuario.perfil', 'citec')->call('salvarUsuario')
-            ->assertHasErrors('formUsuario.email')->assertSet('painel', 'usuario');
-
-        $this->assertSame('design', Usuario::find($julia)->perfil);
-    }
-
-    public function test_tirar_outra_conta_da_citec_pede_login_cesmac_e_apaga_a_senha(): void
-    {
-        Mail::fake();
-        $outra = Usuario::criar(['nome' => 'Outra CITEC', 'email' => 'outra.citec@cesmac.edu.br', 'perfil' => 'citec']);
-
-        $tela = Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $outra->id)->set('formUsuario.perfil', 'design')->call('salvarUsuario')
-            ->assertHasErrors('formUsuario.usuario_cesmac');
-        $this->assertSame('citec', $outra->fresh()->perfil);
-
-        $tela->set('formUsuario.usuario_cesmac', 'outra.citec')->call('salvarUsuario')->assertHasNoErrors();
-        $this->assertSame(['design', null], [$outra->fresh()->perfil, $outra->fresh()->password]);
-    }
-
-    public function test_editar_usuario_carrega_troca_e_limpa_usuario_cesmac_e_matricula(): void
-    {
-        $id = $this->id('julia.ramos@cesmac.edu.br');
-        Usuario::find($id)->update(['usuario_cesmac' => 'julia.ramos', 'matricula' => '20261111']);
-
-        $tela = Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $id)
-            ->assertSet('formUsuario.usuario_cesmac', 'julia.ramos')->assertSet('formUsuario.matricula', '20261111')
-            ->set('formUsuario.usuario_cesmac', 'jramos')->call('salvarUsuario')->assertHasNoErrors();
-        $this->assertSame(['jramos', '20261111'], [Usuario::find($id)->usuario_cesmac, Usuario::find($id)->matricula]);
-
-        $tela->call('editarUsuario', $id)->set('formUsuario.usuario_cesmac', '')->call('salvarUsuario')->assertHasNoErrors();
-        $this->assertSame([null, '20261111'], [Usuario::find($id)->usuario_cesmac, Usuario::find($id)->matricula]);
-
-        $tela->call('editarUsuario', $id)->set('formUsuario.matricula', '')->call('salvarUsuario')->assertHasErrors('formUsuario.usuario_cesmac');
-        $this->assertSame('20261111', Usuario::find($id)->matricula);
-    }
-
-    public function test_janela_do_usuario_tem_usuario_cesmac_e_matricula_opcionais_com_explicacao(): void
-    {
-        $id = $this->id('julia.ramos@cesmac.edu.br');
-        Usuario::find($id)->update(['usuario_cesmac' => 'julia.ramos', 'matricula' => '20261111']);
-
-        foreach ([Livewire::test(UsuariosPermissoes::class)->call('novoUsuario'), Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $id)] as $tela) {
-            $html = $tela->html();
-            $this->assertSeletor($html, '#conta-cesmac legend', 1, '/Conta CESMAC.*opcional/s');
-            $this->assertSeletor($html, '#conta-cesmac[aria-describedby=conta-cesmac-dica]', 1);
-            $this->assertSeletor($html, '#conta-cesmac-dica', 1, '/Preencha um dos dois.*professores.*usuário.*alunos.*matrícula/s');
-            $this->assertSeletor($html, 'label[for=usuario-cesmac]', 1, 'Usuário CESMAC');
-            $this->assertSeletor($html, 'input#usuario-cesmac[wire\\:model="formUsuario.usuario_cesmac"]:not([required])', 1);
-            $this->assertSeletor($html, 'label[for=usuario-matricula]', 1, 'Matrícula');
-            $this->assertSeletor($html, 'input#usuario-matricula[wire\\:model="formUsuario.matricula"]:not([required])', 1);
+        $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.perfil', 'design');
+        foreach ($campos as $campo => $valor) {
+            $tela->set("formUsuario.{$campo}", $valor);
         }
+
+        return $tela->call('salvarUsuario');
     }
 
-    public function test_erro_no_usuario_cesmac_e_na_matricula_aparece_junto_do_campo(): void
+    public function test_conta_nova_comeca_academica(): void
     {
-        $html = Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $this->id('julia.ramos@cesmac.edu.br'))
-            ->set('formUsuario.usuario_cesmac', 'julia ramos')->set('formUsuario.matricula', 'a b')->call('salvarUsuario')->html();
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->assertSet('formUsuario.acesso', 'academico')->html();
 
-        foreach (['usuario-cesmac', 'usuario-matricula'] as $id) {
-            $this->assertSeletor($html, "input#{$id}.campo-com-erro[aria-invalid=true][aria-describedby={$id}-erro]", 1);
-            $this->assertSeletor($html, "#{$id}-erro", 1, 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.');
-        }
+        $this->assertSeletor($html, 'input[type=radio][wire\:model\.live="formUsuario.acesso"]', 2);
+        $this->assertSeletor($html, 'label[for=usuario-login-cesmac]', 1, 'Usuário CESMAC ou matrícula');
+        $this->assertSeletor($html, 'input#usuario-login-cesmac[placeholder="nome.sobrenome ou 20261234"]', 1);
+        $this->assertSeletor($html, 'label[for=usuario-email]', 1, '/Email\s*\(opcional\)/');
+        $this->assertSeletor($html, '#explica-senha', 0, 'conta acadêmica não tem senha');
     }
 
-    public function test_usuario_cesmac_e_matricula_nao_repetem_em_outra_conta(): void
+    public function test_criar_conta_academica_so_com_o_login_cesmac(): void
     {
-        $ana = $this->id('ana.souza@cesmac.edu.br');
-        Usuario::find($ana)->update(['usuario_cesmac' => 'ana.souza', 'matricula' => '20261234']);
-        $julia = $this->id('julia.ramos@cesmac.edu.br');
-        $tela = fn (array $campos) => tap(Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $julia),
-            fn ($tela) => collect($campos)->each(fn ($valor, $campo) => $tela->set("formUsuario.{$campo}", $valor)))->call('salvarUsuario');
+        $tela = $this->novaConta(['login_cesmac' => ' Bruno.Alves '])->assertHasNoErrors()->assertSet('painel', '');
 
-        $tela(['usuario_cesmac' => 'ANA.SOUZA'])->assertHasErrors(['formUsuario.usuario_cesmac' => 'Esse login CESMAC já está em outra conta.']);
-        $tela(['matricula' => '20261234'])->assertHasErrors(['formUsuario.matricula' => 'Esse login CESMAC já está em outra conta.']);
-        // O SSO manda um texto só (usuário ou matrícula): também não pode repetir entre as duas colunas.
-        $tela(['usuario_cesmac' => '20261234'])->assertHasErrors('formUsuario.usuario_cesmac');
-        $tela(['matricula' => 'ana.souza'])->assertHasErrors('formUsuario.matricula');
-        $this->assertSame(['julia.ramos', null], [Usuario::find($julia)->usuario_cesmac, Usuario::find($julia)->matricula]);
-
-        // A própria conta pode continuar com os mesmos valores (e repetir o usuário como matrícula).
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $ana)->set('formUsuario.matricula', 'ana.souza')
-            ->call('salvarUsuario')->assertHasNoErrors();
+        $bruno = Usuario::porLoginCesmac('bruno.alves');
+        $this->assertSame([null, null], [$bruno->email, $bruno->password]);
+        Mail::assertNothingSent();
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves já pode entrar pelo login acadêmico/');
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/bruno\.alves/');
     }
 
-    public function test_usuario_cesmac_e_matricula_com_formato_estranho_sao_recusados(): void
+    public function test_conta_academica_precisa_do_login_cesmac(): void
     {
-        $julia = $this->id('julia.ramos@cesmac.edu.br');
+        $this->novaConta(['email' => 'bruno@cesmac.edu.br'])
+            ->assertHasErrors(['formUsuario.login_cesmac' => 'Informe o usuário CESMAC ou a matrícula.'])->assertHasNoErrors('formUsuario.email');
+    }
+
+    public function test_criar_conta_externa_de_parceiro_com_qualquer_dominio(): void
+    {
+        $tela = $this->novaConta(['acesso' => 'externo', 'email' => 'Contato@Empresa.com.br', 'login_cesmac' => 'ignorado'])->assertHasNoErrors();
+
+        $conta = Usuario::porEmail('contato@empresa.com.br');
+        $this->assertSame([null, true], [$conta->login_cesmac, $conta->trocar_senha]);
+        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('contato@empresa.com.br'));
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/recebeu a senha temporária em contato@empresa\.com\.br/');
+    }
+
+    public function test_conta_externa_precisa_do_email(): void
+    {
+        $this->novaConta(['acesso' => 'externo'])->assertHasErrors(['formUsuario.email' => 'Informe o email. A pessoa entra com ele.']);
+    }
+
+    public function test_janela_da_conta_externa_mostra_o_email_e_esconde_o_login_cesmac(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.acesso', 'externo')->html();
+
+        $this->assertSeletor($html, 'input#usuario-login-cesmac', 0);
+        $this->assertSeletor($html, 'input#usuario-email[placeholder="nome@exemplo.com"]', 1);
+        $this->assertSeletor($html, 'label[for=usuario-email]', 1, '/^\s*Email\s*$/');
+    }
+
+    public function test_perfil_citec_e_sempre_externo(): void
+    {
+        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.perfil', 'citec')->assertSet('formUsuario.acesso', 'externo');
+
+        $this->novaConta(['perfil' => 'citec', 'acesso' => 'academico', 'login_cesmac' => 'outra.citec', 'email' => 'outra@cesmac.edu.br'])
+            ->assertHasErrors(['formUsuario.acesso' => 'A conta da CITEC entra com email e senha.']);
+        $this->assertNull(Usuario::porEmail('outra@cesmac.edu.br'));
+    }
+
+    public function test_login_cesmac_nao_repete_nem_aceita_formato_estranho(): void
+    {
+        $this->novaConta(['login_cesmac' => 'ANA.SOUZA'])->assertHasErrors(['formUsuario.login_cesmac' => 'Esse login CESMAC já está em outra conta.']);
+        $this->novaConta(['login_cesmac' => 'bruno alves'])->assertHasErrors(['formUsuario.login_cesmac' => 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.']);
+        $this->novaConta(['login_cesmac' => str_repeat('1', 61)])->assertHasErrors(['formUsuario.login_cesmac' => 'Use até 60 caracteres.']);
+    }
+
+    public function test_erro_nao_altera_o_que_foi_digitado(): void
+    {
+        $this->novaConta(['login_cesmac' => ' Bruno.Alves ', 'nome' => ''])->assertHasErrors('formUsuario.nome')
+            ->assertHasNoErrors('formUsuario.login_cesmac')->assertSet('formUsuario.login_cesmac', ' Bruno.Alves ');
+    }
+
+    public function test_editar_abre_com_o_tipo_certo(): void
+    {
+        $julia = Usuario::porEmail('julia.ramos@cesmac.edu.br')->id;
+        $parceiro = Usuario::porEmail('contato@parceiro.com.br')->id;
 
         Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $julia)
-            ->set('formUsuario.usuario_cesmac', 'julia ramos')->set('formUsuario.matricula', str_repeat('1', 61))
-            ->call('salvarUsuario')->assertHasErrors([
-                'formUsuario.usuario_cesmac' => 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.',
-                'formUsuario.matricula' => 'max',
-            ]);
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $julia)
-            ->set('formUsuario.usuario_cesmac', 'julia@cesmac.edu.br')->call('salvarUsuario')->assertHasErrors('formUsuario.usuario_cesmac');
+            ->assertSet('formUsuario.acesso', 'academico')->assertSet('formUsuario.login_cesmac', 'julia.ramos')
+            ->call('editarUsuario', $parceiro)->assertSet('formUsuario.acesso', 'externo')->assertSet('formUsuario.login_cesmac', '');
+    }
+
+    public function test_passar_de_academica_para_externa_pede_email_e_manda_senha(): void
+    {
+        Mail::fake();
+        $bruno = Usuario::criar(['nome' => 'Bruno Alves', 'perfil' => 'design', 'login_cesmac' => 'bruno.alves']);
+
+        $tela = Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $bruno->id)->set('formUsuario.acesso', 'externo')->call('salvarUsuario')
+            ->assertHasErrors(['formUsuario.email' => 'Informe o email. A pessoa entra com ele.']);
+        $this->assertSame('bruno.alves', $bruno->fresh()->login_cesmac);
+
+        $tela->set('formUsuario.email', 'bruno@parceiro.com.br')->call('salvarUsuario')->assertHasNoErrors();
+        $this->assertSame([null, true], [$bruno->fresh()->login_cesmac, $bruno->fresh()->trocar_senha]);
+        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno@parceiro.com.br'));
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves agora entra com email e senha e recebeu a senha temporária em bruno@parceiro\.com\.br/');
+    }
+
+    public function test_passar_de_externa_para_academica_apaga_a_senha(): void
+    {
+        $parceiro = Usuario::porEmail('contato@parceiro.com.br');
+
+        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $parceiro->id)
+            ->set('formUsuario.acesso', 'academico')->set('formUsuario.login_cesmac', 'parceiro.cesmac')->call('salvarUsuario')->assertHasNoErrors();
+
+        $this->assertSame(['parceiro.cesmac', null], [$parceiro->fresh()->login_cesmac, $parceiro->fresh()->password]);
     }
 }

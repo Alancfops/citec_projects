@@ -37,7 +37,6 @@ class LoginCesmacTest extends TestCase
         config(['services.sso_cesmac' => ['base_url' => self::SSO, 'client_id' => self::CLIENTE, 'redirect_uri' => self::RETORNO]]);
         Http::preventStrayRequests();
 
-        Usuario::porEmail('ana.souza@cesmac.edu.br')->update(['usuario_cesmac' => 'ana.souza', 'matricula' => '20261234']);
     }
 
     // --- Apoio: chaves RSA, token assinado e o SSO falso ---
@@ -168,6 +167,7 @@ class LoginCesmacTest extends TestCase
 
     public function test_entra_pela_matricula(): void
     {
+        $this->ana()->update(['login_cesmac' => '20261234']);
         $this->ssoResponde($this->token(['sub' => '20261234']));
 
         $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));

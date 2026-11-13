@@ -108,7 +108,7 @@ class LoginTest extends TestCase
 
     public function test_conta_desativada_nao_entra(): void
     {
-        Usuario::porEmail('pedro.nunes@cesmac.edu.br')->forceFill(['perfil' => 'citec'])->save();
+        Usuario::porEmail('pedro.nunes@cesmac.edu.br')->forceFill(['login_cesmac' => null])->save(); // externa: entra com senha
         Livewire::test(Entrar::class)->set('email', 'pedro.nunes@cesmac.edu.br')->set('senha', Usuario::SENHA_EXEMPLO)->call('entrar')
             ->assertHasErrors('senha')
             ->assertSee('Sua conta está desativada. Fale com a equipe CITEC.');
