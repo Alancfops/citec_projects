@@ -12,11 +12,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
-// Conta de acesso (03/11/2026). Só a CITEC cadastra. Desde 10/11/2026 só as contas da CITEC (que não existem
-// no SSO) entram com email acadêmico e senha: a senha temporária vai por email e vence; no primeiro acesso a
-// pessoa cria a própria (trocar_senha); quem esquece recebe um código de 6 números por email, que vale pouco
-// tempo e poucas tentativas. As outras contas entram só pelo SSO da CESMAC (usuário CESMAC ou matrícula),
-// não têm senha e o email delas é só contato (opcional).
+// Conta de acesso (03/11/2026). Só a CITEC cadastra. Desde 13/11/2026 há dois tipos:
+// - Acadêmica (tem login_cesmac, o usuário CESMAC ou a matrícula): entra pelo SSO da CESMAC, não tem senha e
+//   o email é só contato (opcional).
+// - Externa (sem login_cesmac: parcerias e a própria CITEC, que não existe no SSO): entra com email (de
+//   qualquer domínio) e senha. A senha temporária vai por email e vence; no primeiro acesso a pessoa cria a
+//   própria (trocar_senha); quem esquece recebe um código de 6 números por email, que vale pouco tempo e
+//   poucas tentativas.
 // Os perfis ainda são os da prévia (App\Support\PreviaAcessos); por enquanto só "gerenciar usuários"
 // é conferido, o resto das permissões vem depois.
 class Usuario extends Autenticavel
@@ -36,7 +38,7 @@ class Usuario extends Autenticavel
 
     protected $table = 'usuarios';
 
-    protected $fillable = ['nome', 'email', 'perfil', 'permissoes', 'ativo', 'usuario_cesmac', 'matricula'];
+    protected $fillable = ['nome', 'email', 'perfil', 'permissoes', 'ativo', 'login_cesmac'];
 
     protected $hidden = ['password', 'remember_token', 'codigo_hash'];
 
@@ -77,11 +79,11 @@ class Usuario extends Autenticavel
         $this->attributes['email'] = self::normalizarEmail($email) ?: null;
     }
 
-    // --- Senha: só a CITEC ---
+    // --- Senha: só as contas externas ---
 
     public function usaSenha(): bool
     {
-        return $this->ehCitec();
+        return $this->login_cesmac === null;
     }
 
     // Conta que pode entrar com email e senha (ou pedir o código de "esqueci a senha").
@@ -99,7 +101,7 @@ class Usuario extends Autenticavel
 
     // --- Login com a conta CESMAC (SSO) ---
 
-    // Usuário CESMAC e matrícula: minúsculas e sem espaços nas pontas; vazio vira nulo (a coluna é única).
+    // Usuário CESMAC ou matrícula: minúsculas e sem espaços nas pontas; vazio vira nulo (a coluna é única).
     public static function normalizarLoginCesmac(?string $login): ?string
     {
         $login = Str::lower(trim((string) $login));
@@ -107,36 +109,27 @@ class Usuario extends Autenticavel
         return $login === '' ? null : $login;
     }
 
-    // O SSO manda um texto só (usuário ou matrícula). Se ele casar com duas contas, não escolhe nenhuma.
+    // O SSO manda um texto só (usuário ou matrícula), que é o login_cesmac da conta.
     public static function porLoginCesmac(?string $login): ?self
     {
         $login = self::normalizarLoginCesmac($login);
-        if ($login === null) {
-            return null;
-        }
-        $encontrados = self::where('usuario_cesmac', $login)->orWhere('matricula', $login)->limit(2)->get();
 
-        return $encontrados->count() === 1 ? $encontrados->first() : null;
+        return $login === null ? null : self::where('login_cesmac', $login)->first();
     }
 
-    public function setUsuarioCesmacAttribute(?string $login): void
+    public function setLoginCesmacAttribute(?string $login): void
     {
-        $this->attributes['usuario_cesmac'] = self::normalizarLoginCesmac($login);
+        $this->attributes['login_cesmac'] = self::normalizarLoginCesmac($login);
     }
 
-    public function setMatriculaAttribute(?string $login): void
-    {
-        $this->attributes['matricula'] = self::normalizarLoginCesmac($login);
-    }
-
-    // A conta da CITEC nasce com a senha temporária enviada por email; as outras, sem senha (entram pelo SSO).
+    // A conta externa nasce com a senha temporária enviada por email; a acadêmica, sem senha (entra pelo SSO).
     public static function criar(array $dados): self
     {
-        if (($dados['perfil'] ?? null) === 'citec') {
+        $usuario = new self($dados);
+        if ($usuario->usaSenha()) {
             return self::criarComSenhaTemporaria($dados);
         }
 
-        $usuario = new self($dados);
         $usuario->forceFill(['password' => null, 'trocar_senha' => false])->save();
 
         return $usuario;
@@ -156,25 +149,25 @@ class Usuario extends Autenticavel
         });
     }
 
-    // Grava a edição. Quem passa para a CITEC ganha senha temporária por email (se o email não sai, nada é
-    // gravado e a exceção sobe); quem sai da CITEC perde a senha. Devolve se mandou a senha temporária.
+    // Grava a edição. A conta que passa a ser externa ganha senha temporária por email (se o email não sai,
+    // nada é gravado e a exceção sobe); a que passa a ser acadêmica perde a senha. Devolve se mandou a senha.
     public function atualizar(array $dados): bool
     {
-        $eraCitec = $this->ehCitec();
+        $usavaSenha = $this->usaSenha();
         $this->fill($dados);
-        $entraNaCitec = ! $eraCitec && $this->ehCitec();
-        if ($eraCitec && ! $this->ehCitec()) {
+        $passaAUsarSenha = ! $usavaSenha && $this->usaSenha();
+        if ($usavaSenha && ! $this->usaSenha()) {
             $this->removerSenha();
         }
 
-        return DB::transaction(function () use ($entraNaCitec) {
-            $senha = $entraNaCitec ? $this->prepararSenhaTemporaria() : null;
+        return DB::transaction(function () use ($passaAUsarSenha) {
+            $senha = $passaAUsarSenha ? $this->prepararSenhaTemporaria() : null;
             $this->save();
             if ($senha !== null) {
                 Mail::to($this->email)->send(new SenhaTemporaria($this, $senha));
             }
 
-            return $entraNaCitec;
+            return $passaAUsarSenha;
         });
     }
 

@@ -165,64 +165,53 @@ class UsuarioTest extends TestCase
         $this->assertTrue(Hash::check(Usuario::SENHA_EXEMPLO, $citec->password));
     }
 
-    // --- Login com a conta CESMAC (SSO) ---
+    // --- Login acadêmico (SSO): um campo só, "usuário CESMAC ou matrícula" (13/11/2026) ---
 
-    public function test_usuario_cesmac_e_matricula_sao_gravados_normalizados_e_vazio_vira_nulo(): void
+    public function test_login_cesmac_e_gravado_normalizado_e_vazio_vira_nulo(): void
     {
         $ana = Usuario::porEmail('ana.souza@cesmac.edu.br');
-        $ana->update(['usuario_cesmac' => '  Ana.Souza ', 'matricula' => ' 20261234 ']);
-        $this->assertSame(['ana.souza', '20261234'], [$ana->fresh()->usuario_cesmac, $ana->fresh()->matricula]);
+        $ana->update(['login_cesmac' => '  Ana.Souza ']);
+        $this->assertSame('ana.souza', $ana->fresh()->login_cesmac);
 
-        $ana->update(['usuario_cesmac' => '   ', 'matricula' => '']);
-        $this->assertSame([null, null], [$ana->fresh()->usuario_cesmac, $ana->fresh()->matricula]);
+        $ana->update(['login_cesmac' => '   ']);
+        $this->assertNull($ana->fresh()->login_cesmac);
     }
 
-    public function test_por_login_cesmac_acha_pelo_usuario_ou_pela_matricula(): void
+    public function test_por_login_cesmac_acha_pelo_campo_unico(): void
     {
         $ana = Usuario::porEmail('ana.souza@cesmac.edu.br');
-        $ana->update(['usuario_cesmac' => 'ana.souza', 'matricula' => '20261234']);
+        $ana->update(['login_cesmac' => '20261234']);
 
-        $this->assertTrue($ana->is(Usuario::porLoginCesmac(' ANA.Souza ')));
-        $this->assertTrue($ana->is(Usuario::porLoginCesmac('20261234')));
+        $this->assertTrue($ana->is(Usuario::porLoginCesmac(' 20261234 ')));
+        $this->assertTrue(Usuario::porEmail('lucas.pereira@cesmac.edu.br')->is(Usuario::porLoginCesmac('LUCAS.Pereira')));
         $this->assertNull(Usuario::porLoginCesmac('outra.pessoa'));
         $this->assertNull(Usuario::porLoginCesmac(''));
         $this->assertNull(Usuario::porLoginCesmac(null));
     }
 
-    // Se o mesmo texto ficasse no usuário de uma conta e na matrícula de outra, não dá para saber quem é.
-    public function test_por_login_cesmac_nao_escolhe_entre_duas_contas(): void
+    public function test_banco_nao_aceita_login_cesmac_repetido(): void
     {
-        Usuario::porEmail('ana.souza@cesmac.edu.br')->update(['usuario_cesmac' => '20261234']);
-        Usuario::porEmail('lucas.pereira@cesmac.edu.br')->update(['matricula' => '20261234']);
-
-        $this->assertNull(Usuario::porLoginCesmac('20261234'));
-    }
-
-    public function test_banco_nao_aceita_usuario_cesmac_ou_matricula_repetidos(): void
-    {
-        Usuario::porEmail('ana.souza@cesmac.edu.br')->update(['usuario_cesmac' => 'ana.souza', 'matricula' => '20261234']);
-
-        foreach (['usuario_cesmac' => 'ana.souza', 'matricula' => '20261234'] as $coluna => $valor) {
-            try {
-                DB::transaction(fn () => Usuario::porEmail('lucas.pereira@cesmac.edu.br')->update([$coluna => $valor]));
-                $this->fail("{$coluna} repetido foi aceito");
-            } catch (QueryException $erro) {
-                $this->assertSame('23505', $erro->getCode(), 'violação de unicidade');
-            }
+        try {
+            DB::transaction(fn () => Usuario::porEmail('lucas.pereira@cesmac.edu.br')->update(['login_cesmac' => 'ana.souza']));
+            $this->fail('login_cesmac repetido foi aceito');
+        } catch (QueryException $erro) {
+            $this->assertSame('23505', $erro->getCode(), 'violação de unicidade');
         }
     }
 
-    // --- Só a CITEC entra com email e senha; as outras contas entram pelo SSO (10/11/2026) ---
+    // --- Acadêmica (com login CESMAC, entra pelo SSO) ou externa (email e senha: parceiros e a CITEC) ---
 
-    public function test_so_a_conta_citec_usa_senha(): void
+    public function test_conta_externa_usa_senha_e_academica_nao(): void
     {
         $this->assertTrue(Usuario::porEmail('citec@cesmac.edu.br')->usaSenha());
+        $this->assertTrue(Usuario::porEmail('contato@parceiro.com.br')->usaSenha());
         $this->assertFalse(Usuario::porEmail('ana.souza@cesmac.edu.br')->usaSenha());
     }
 
-    public function test_conta_com_senha_por_email_so_acha_a_da_citec(): void
+    public function test_conta_com_senha_por_email_acha_as_externas(): void
     {
         $this->assertSame('citec', Usuario::contaComSenhaPorEmail(' CITEC@cesmac.edu.br ')->perfil);
+        $this->assertSame('Parceiro Exemplo', Usuario::contaComSenhaPorEmail('Contato@Parceiro.com.br')->nome);
         $this->assertNull(Usuario::contaComSenhaPorEmail('ana.souza@cesmac.edu.br'));
         $this->assertNull(Usuario::contaComSenhaPorEmail('ninguem@cesmac.edu.br'));
     }
@@ -230,71 +219,71 @@ class UsuarioTest extends TestCase
     public function test_so_conta_que_usa_senha_precisa_trocar_a_temporaria(): void
     {
         $ana = Usuario::porEmail('ana.souza@cesmac.edu.br')->forceFill(['trocar_senha' => true]);
-        $citec = Usuario::porEmail('citec@cesmac.edu.br')->forceFill(['trocar_senha' => true]);
+        $parceiro = Usuario::porEmail('contato@parceiro.com.br')->forceFill(['trocar_senha' => true]);
 
         $this->assertFalse($ana->precisaTrocarSenha());
-        $this->assertTrue($citec->precisaTrocarSenha());
+        $this->assertTrue($parceiro->precisaTrocarSenha());
     }
 
-    public function test_criar_conta_fora_da_citec_nao_tem_senha_nem_manda_email(): void
+    public function test_criar_conta_academica_nao_tem_senha_nem_manda_email(): void
     {
         Mail::fake();
 
-        $bruno = Usuario::criar(['nome' => 'Bruno Alves', 'email' => '', 'perfil' => 'design', 'usuario_cesmac' => 'bruno.alves']);
-        $carla = Usuario::criar(['nome' => 'Carla Dias', 'perfil' => 'design', 'matricula' => '20265555']);
+        $bruno = Usuario::criar(['nome' => 'Bruno Alves', 'email' => '', 'perfil' => 'design', 'login_cesmac' => 'bruno.alves']);
+        $carla = Usuario::criar(['nome' => 'Carla Dias', 'perfil' => 'desenvolvedor', 'login_cesmac' => '20265555']);
 
         $this->assertSame([null, null, false, null], [$bruno->fresh()->email, $bruno->fresh()->password, $bruno->fresh()->trocar_senha, $bruno->fresh()->senha_temporaria_expira_em]);
         $this->assertNull($carla->fresh()->email, 'várias contas sem email convivem com o email único');
         Mail::assertNothingSent();
     }
 
-    public function test_criar_conta_da_citec_manda_senha_temporaria(): void
+    public function test_criar_conta_externa_de_qualquer_dominio_manda_senha_temporaria(): void
     {
         Mail::fake();
 
-        $nova = Usuario::criar(['nome' => 'Outra CITEC', 'email' => 'outra.citec@cesmac.edu.br', 'perfil' => 'citec']);
+        $nova = Usuario::criar(['nome' => 'Parceira', 'email' => 'parceira@gmail.com', 'perfil' => 'professora']);
 
         $this->assertTrue($nova->trocar_senha);
-        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('outra.citec@cesmac.edu.br') && Hash::check($email->senha, $nova->fresh()->password));
+        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('parceira@gmail.com') && Hash::check($email->senha, $nova->fresh()->password));
     }
 
-    public function test_passar_para_a_citec_manda_senha_temporaria(): void
+    public function test_passar_de_academica_para_externa_manda_senha_temporaria(): void
     {
         Mail::fake();
         $julia = Usuario::porEmail('julia.ramos@cesmac.edu.br');
 
-        $this->assertTrue($julia->atualizar(['perfil' => 'citec']));
+        $this->assertTrue($julia->atualizar(['login_cesmac' => null]));
 
         $julia = $julia->fresh();
-        $this->assertSame(['citec', true], [$julia->perfil, $julia->trocar_senha]);
+        $this->assertSame([null, true], [$julia->login_cesmac, $julia->trocar_senha]);
         $this->assertTrue(Carbon::now()->addDays(Usuario::DIAS_SENHA_TEMPORARIA)->equalTo($julia->senha_temporaria_expira_em));
         Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('julia.ramos@cesmac.edu.br') && Hash::check($email->senha, $julia->password));
     }
 
-    public function test_passar_para_a_citec_sem_conseguir_mandar_o_email_nao_muda_nada(): void
+    public function test_passar_para_externa_sem_conseguir_mandar_o_email_nao_muda_nada(): void
     {
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('servidor de email fora'));
         $julia = Usuario::porEmail('julia.ramos@cesmac.edu.br');
 
         try {
-            $julia->atualizar(['perfil' => 'citec', 'nome' => 'Júlia R.']);
+            $julia->atualizar(['login_cesmac' => null, 'nome' => 'Júlia R.']);
             $this->fail('a falha do email devia subir');
         } catch (\RuntimeException) {
         }
 
-        $this->assertSame(['design', 'Júlia Ramos'], [$julia->fresh()->perfil, $julia->fresh()->nome]);
+        $this->assertSame(['julia.ramos', 'Júlia Ramos'], [$julia->fresh()->login_cesmac, $julia->fresh()->nome]);
     }
 
-    public function test_sair_da_citec_apaga_a_senha(): void
+    public function test_passar_de_externa_para_academica_apaga_a_senha(): void
     {
         Mail::fake();
-        $outra = Usuario::criar(['nome' => 'Outra CITEC', 'email' => 'outra.citec@cesmac.edu.br', 'perfil' => 'citec']);
+        $outra = Usuario::criar(['nome' => 'Outra', 'email' => 'outra@parceiro.com.br', 'perfil' => 'design']);
         $outra->enviarCodigoRecuperacao();
 
-        $this->assertFalse($outra->atualizar(['perfil' => 'design', 'usuario_cesmac' => 'outra.citec']));
+        $this->assertFalse($outra->atualizar(['login_cesmac' => 'outra.pessoa']));
 
         $outra = $outra->fresh();
-        $this->assertSame(['design', null, false, null, null], [$outra->perfil, $outra->password, $outra->trocar_senha, $outra->senha_temporaria_expira_em, $outra->codigo_hash]);
+        $this->assertSame(['outra.pessoa', null, false, null, null], [$outra->login_cesmac, $outra->password, $outra->trocar_senha, $outra->senha_temporaria_expira_em, $outra->codigo_hash]);
     }
 
     public function test_atualizar_sem_mudar_de_lado_nao_mexe_na_senha(): void

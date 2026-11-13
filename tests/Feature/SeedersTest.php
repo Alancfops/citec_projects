@@ -32,12 +32,12 @@ class SeedersTest extends TestCase
         $this->assertSame('nao_finalizado', Projeto::where('nome', 'Jogo educativo de anatomia')->value('status'));
     }
 
-    // Fora da CITEC a pessoa só entra pelo SSO: as contas de exemplo já têm o usuário CESMAC.
-    public function test_contas_de_exemplo_fora_da_citec_tem_usuario_cesmac(): void
+    // Contas de exemplo: as da CESMAC (fora a CITEC) são acadêmicas; há uma externa, de um parceiro.
+    public function test_contas_de_exemplo_academicas_e_uma_externa(): void
     {
-        $this->assertSame([], Usuario::where('perfil', '<>', 'citec')->whereNull('usuario_cesmac')->whereNull('matricula')->pluck('email')->all());
-        $this->assertSame('ana.souza', Usuario::porEmail('ana.souza@cesmac.edu.br')->usuario_cesmac);
-        $this->assertNull(Usuario::porEmail('citec@cesmac.edu.br')->usuario_cesmac);
+        $externas = Usuario::whereNull('login_cesmac')->orderBy('email')->pluck('email')->all();
+        $this->assertSame(['citec@cesmac.edu.br', 'contato@parceiro.com.br'], $externas);
+        $this->assertSame('ana.souza', Usuario::porEmail('ana.souza@cesmac.edu.br')->login_cesmac);
     }
 
     public function test_seeder_nao_mexe_no_banco_em_producao(): void
