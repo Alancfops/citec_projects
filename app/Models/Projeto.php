@@ -156,6 +156,9 @@ class Projeto extends Model
         $novo->guardarArquivo($arquivo);
         try {
             [$registro, $caminhoAntigo] = DB::transaction(function () use ($lido, $novo) {
+                // Trava o projeto: duas confirmações ao mesmo tempo esbarrariam no unique(projeto_id). A
+                // segunda espera, acha o registro da primeira e o substitui, cruzando com os devs já trocados.
+                $this->devs_responsaveis = static::whereKey($this->id)->lockForUpdate()->firstOrFail()->devs_responsaveis;
                 $cruzamento = (new CruzamentoAutores)->cruzar($this->devs_responsaveis, $lido->autores);
                 $this->devs_responsaveis = array_map(fn ($dev) => $cruzamento['trocas'][$dev] ?? $dev, $this->devs_responsaveis);
                 $this->saveQuietly();
