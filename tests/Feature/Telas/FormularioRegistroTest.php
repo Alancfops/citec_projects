@@ -6,6 +6,8 @@ use App\Livewire\AnexosProjeto;
 use App\Livewire\FormularioRegistro;
 use App\Models\Projeto;
 use App\Models\RegistroSoftware;
+use App\Registro\FormularioLido;
+use App\Registro\LeitorFormulario;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -134,6 +136,30 @@ class FormularioRegistroTest extends TestCase
         $this->assertSame(0, RegistroSoftware::count());
         $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
         $this->assertSeletor($tela->html(), '#registro-software input[type=file]', 0);
+    }
+
+    // Excluído no meio da confirmação (depois da checagem da tela, antes da gravação): avisa, sem dizer
+    // que enviou. O leitor falso exclui o projeto enquanto lê o arquivo de novo.
+    public function test_projeto_excluido_durante_a_confirmacao_avisa_sem_erro(): void
+    {
+        $tela = $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES));
+        $projeto = $this->projeto;
+        $this->app->bind(LeitorFormulario::class, fn () => new class($projeto) extends LeitorFormulario
+        {
+            public function __construct(private Projeto $projeto) {}
+
+            public function ler(string $caminho): FormularioLido
+            {
+                $this->projeto->delete();
+
+                return parent::ler($caminho);
+            }
+        });
+
+        $tela->call('confirmar')->assertSet('etapa', 'ver')->assertNotDispatched('formulario-registro-enviado');
+
+        $this->assertSame(0, RegistroSoftware::count());
+        $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
     }
 
     public function test_projeto_excluido_antes_de_escolher_o_arquivo_avisa_sem_previa(): void

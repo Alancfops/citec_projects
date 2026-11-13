@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Models;
 
+use App\Models\RegistroSoftware;
 use App\Registro\LeitorFormulario;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +94,25 @@ class RegistroSoftwareTest extends TestCase
         $busca = array_key_first(array_filter($consultas, fn ($sql) => preg_match('/from "registros_software"/i', $sql)));
         $this->assertNotNull($trava, 'o projeto não foi travado');
         $this->assertLessThan($busca, $trava);
+    }
+
+    // Conferido de novo com o projeto travado: excluído ou desconcluído depois da checagem da tela, nada
+    // é gravado e o arquivo novo não fica no disco.
+    public function test_aplicar_em_projeto_excluido_ou_desconcluido_nao_grava(): void
+    {
+        $arquivo = $this->formularioPreenchido([]);
+        $lido = (new LeitorFormulario)->ler($arquivo->getRealPath());
+
+        $desconcluido = $this->projetoChamado('Identifica foto');
+        DB::table('projetos')->where('id', $desconcluido->id)->update(['status' => 'em_andamento']);
+        $this->assertNull($desconcluido->aplicarFormularioRegistro($lido, $arquivo));
+
+        $excluido = $this->projetoChamado('Identifica foto');
+        DB::table('projetos')->where('id', $excluido->id)->delete();
+        $this->assertNull($excluido->aplicarFormularioRegistro($lido, $arquivo));
+
+        $this->assertSame(0, RegistroSoftware::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_textos_longos_cabem(): void

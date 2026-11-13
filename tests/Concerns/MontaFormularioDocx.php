@@ -17,10 +17,12 @@ trait MontaFormularioDocx
         $tabela = '<w:tbl>'.implode('', array_map(fn (array $linha) => '<w:tr>'.implode('', array_map($celula, $linha)).'</w:tr>',
             [$cabecalhoAutores, ...$linhasAutores])).'</w:tbl>';
 
-        // Item que começa com "<" entra como XML cru (para testar estruturas do Word).
+        // Item que começa com "<" entra como XML cru (para testar estruturas do Word). A tabela só entra
+        // quando há linhas de autores, depois do parágrafo que começa com "Autores" (qualquer caixa).
         $corpo = '';
         foreach ($paragrafos as $texto) {
-            $corpo .= (str_starts_with($texto, '<') ? $texto : $p($texto)).(str_starts_with($texto, 'Autores') ? $tabela : '');
+            $comTabela = $linhasAutores !== [] && str_starts_with(mb_strtolower($texto), 'autores');
+            $corpo .= (str_starts_with($texto, '<') ? $texto : $p($texto)).($comTabela ? $tabela : '');
         }
 
         $caminho = tempnam(sys_get_temp_dir(), 'docx');

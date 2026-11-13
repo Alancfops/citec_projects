@@ -60,6 +60,44 @@ class LeitorFormularioTest extends TestCase
         $this->assertSame('PHP', $lido->dados['linguagem']);
     }
 
+    // Linha do resumo com o rótulo inteiro e dois-pontos mais adiante: continua no resumo.
+    public function test_linha_do_resumo_com_rotulo_inteiro_e_dois_pontos_depois_fica_no_resumo(): void
+    {
+        $lido = $this->ler($this->formularioDocx([
+            'Resumo do que o software faz:',
+            'Linguagem de programação utilizada é a mesma do curso: Java.',
+        ]));
+
+        $this->assertSame('Linguagem de programação utilizada é a mesma do curso: Java.', $lido->dados['resumo']);
+        $this->assertNull($lido->dados['linguagem']);
+    }
+
+    // Dois-pontos dentro dos parênteses do rótulo (um endereço) não contam.
+    public function test_dois_pontos_dentro_dos_parenteses_do_rotulo(): void
+    {
+        $lido = $this->ler($this->formularioDocx(['Tipo de Programa (ver https://www.gov.br/inpi/tipos.pdf): AP-01']));
+
+        $this->assertSame('AP-01', $lido->dados['tipo_programa']);
+    }
+
+    // Cabeçalho dos autores escrito de outro jeito: vale porque a tabela vem logo depois.
+    public function test_cabecalho_dos_autores_escrito_de_outro_jeito(): void
+    {
+        foreach (['Autores (preencher a tabela abaixo)', 'AUTORES DO SOFTWARE:', 'Autores.'] as $cabecalho) {
+            $lido = $this->ler($this->formularioDocx(['Versão do código hash: SHA-512', $cabecalho], [['Ana Lima', '', 'Estudante', '', '']]));
+
+            $this->assertSame([['nome' => 'Ana Lima', 'qualificacao' => 'Estudante']], $lido->autores, $cabecalho);
+            $this->assertSame('SHA-512', $lido->dados['versao_hash'], $cabecalho);
+        }
+    }
+
+    public function test_links_de_apoio_escrito_de_outro_jeito_encerra_o_campo(): void
+    {
+        $lido = $this->ler($this->formularioDocx(['Versão do código hash: SHA-512', 'Links de apoio e referências:', 'https://www.gov.br/inpi']));
+
+        $this->assertSame('SHA-512', $lido->dados['versao_hash']);
+    }
+
     // Rótulo encurtado ainda vale quando tem dois-pontos.
     public function test_rotulo_encurtado_com_dois_pontos(): void
     {
@@ -172,6 +210,17 @@ class LeitorFormularioTest extends TestCase
             ['nome' => 'Ana Lima', 'qualificacao' => 'Estudante'],
             ['nome' => 'Bia Rocha', 'qualificacao' => 'Estudante'],
         ], $lido->autores);
+    }
+
+    // Nome mesclado na vertical: a linha de baixo é o mesmo autor, não um autor repetido.
+    public function test_nome_mesclado_na_vertical_nao_repete_o_autor(): void
+    {
+        $inicio = '<w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>Ana Lima</w:t></w:r></w:p></w:tc>';
+        $continua = '<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>';
+        $lido = $this->ler($this->formularioDocx(['Nome do Software: X', 'Autores:'],
+            [[$inicio, 'Estudante'], [$continua, '(82) 9999-0000']], cabecalhoAutores: ['Nome', 'Qualificação']));
+
+        $this->assertSame([['nome' => 'Ana Lima', 'qualificacao' => 'Estudante']], $lido->autores);
     }
 
     public function test_tabela_de_autores_sem_coluna_nome_vira_aviso(): void

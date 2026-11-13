@@ -147,7 +147,8 @@ class Projeto extends Model
 
     // Confirma o formulário de registro lido: guarda os dados e os autores, troca o nome curto dos devs
     // que casaram pelo nome completo do formulário e guarda o .docx como anexo (no lugar do anterior).
-    public function aplicarFormularioRegistro(FormularioLido $lido, UploadedFile $arquivo): RegistroSoftware
+    // null, sem gravar nada, se o projeto foi excluído ou deixou de estar concluído.
+    public function aplicarFormularioRegistro(FormularioLido $lido, UploadedFile $arquivo): ?RegistroSoftware
     {
         // O arquivo novo vai para o disco antes; o antigo só sai depois do commit. Se a gravação falhar,
         // o novo é apagado e o anexo anterior continua inteiro.
@@ -158,7 +159,12 @@ class Projeto extends Model
             [$registro, $caminhoAntigo] = DB::transaction(function () use ($lido, $novo) {
                 // Trava o projeto: duas confirmações ao mesmo tempo esbarrariam no unique(projeto_id). A
                 // segunda espera, acha o registro da primeira e o substitui, cruzando com os devs já trocados.
-                $this->devs_responsaveis = static::whereKey($this->id)->lockForUpdate()->firstOrFail()->devs_responsaveis;
+                // Com a trava, confere de novo se ele existe e está concluído (a tela conferiu antes).
+                $travado = static::whereKey($this->id)->lockForUpdate()->first();
+                if ($travado?->status !== 'concluido') {
+                    return [null, null];
+                }
+                $this->devs_responsaveis = $travado->devs_responsaveis;
                 $cruzamento = (new CruzamentoAutores)->cruzar($this->devs_responsaveis, $lido->autores);
                 $this->devs_responsaveis = array_map(fn ($dev) => $cruzamento['trocas'][$dev] ?? $dev, $this->devs_responsaveis);
                 $this->saveQuietly();
@@ -176,6 +182,11 @@ class Projeto extends Model
         } catch (\Throwable $erro) {
             Storage::disk(Anexo::DISCO)->delete($novo->caminho);
             throw $erro;
+        }
+        if ($registro === null) {
+            Storage::disk(Anexo::DISCO)->delete($novo->caminho);
+
+            return null;
         }
         if ($caminhoAntigo) {
             Storage::disk(Anexo::DISCO)->delete($caminhoAntigo);

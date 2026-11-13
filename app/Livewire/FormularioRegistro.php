@@ -65,7 +65,7 @@ class FormularioRegistro extends Component
 
         try {
             $this->validate(
-                ['arquivo' => ['required', 'file', 'max:'.Anexo::MAXIMO_KB, 'extensions:docx', 'mimes:docx']],
+                ['arquivo' => Anexo::regrasArquivo(['docx'])],
                 ['arquivo.max' => 'O arquivo pode ter no máximo '.(Anexo::MAXIMO_KB / 1024).' MB.', 'arquivo.*' => 'Envie o formulário em Word (.docx).'],
             );
         } catch (ValidationException $erro) {
@@ -99,8 +99,11 @@ class FormularioRegistro extends Component
 
         $lido = $leitor->ler($this->arquivo->getRealPath());
         if ($lido->erroGeral === null) {
-            $projeto->aplicarFormularioRegistro($lido, $this->arquivo);
-            $this->dispatch('formulario-registro-enviado');
+            if ($projeto->aplicarFormularioRegistro($lido, $this->arquivo)) {
+                $this->dispatch('formulario-registro-enviado');
+            } else {
+                $this->projetoCarregado = null; // mudou no meio do caminho: a seção lê o projeto de novo
+            }
         }
         $this->cancelar();
     }
