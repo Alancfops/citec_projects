@@ -19,8 +19,12 @@ class FormularioRegistro extends Component
 {
     use WithFileUploads;
 
+    // Só o id, e não o modelo: se o projeto for excluído com a prévia aberta, o modelo travado daria a
+    // janela de erro 404 do Livewire; assim a seção avisa.
     #[Locked]
-    public Projeto $projeto;
+    public int $projetoId;
+
+    private ?Projeto $projetoCarregado = null;
 
     /** @var TemporaryUploadedFile|null Fica guardado entre a prévia e a confirmação. */
     public $arquivo = null;
@@ -32,8 +36,27 @@ class FormularioRegistro extends Component
     #[Locked]
     public array $previa = [];
 
+    public function mount(Projeto $projeto): void
+    {
+        $this->projetoId = $projeto->id;
+        $this->projetoCarregado = $projeto;
+    }
+
+    // O projeto lido do banco nesta requisição; null se foi excluído.
+    private function projeto(): ?Projeto
+    {
+        return $this->projetoCarregado ??= Projeto::find($this->projetoId);
+    }
+
     public function updatedArquivo(LeitorFormulario $leitor): void
     {
+        $projeto = $this->projeto();
+        if ($projeto === null) {
+            $this->cancelar();
+
+            return;
+        }
+
         try {
             $this->validate(
                 ['arquivo' => ['required', 'file', 'max:'.Anexo::MAXIMO_KB, 'extensions:docx']],
@@ -45,9 +68,9 @@ class FormularioRegistro extends Component
         }
 
         $lido = $leitor->ler($this->arquivo->getRealPath());
-        $cruzamento = (new CruzamentoAutores)->cruzar($this->projeto->devs_responsaveis, $lido->autores);
+        $cruzamento = (new CruzamentoAutores)->cruzar($projeto->devs_responsaveis, $lido->autores);
         $antes = array_flip($cruzamento['trocas']); // nome completo => nome no quadro
-        $atual = $this->projeto->registroSoftware()->with('anexo')->first()?->anexo;
+        $atual = $projeto->registroSoftware()->with('anexo')->first()?->anexo;
 
         $this->previa = [
             'erroGeral' => $lido->erroGeral,
@@ -61,7 +84,7 @@ class FormularioRegistro extends Component
 
     public function confirmar(LeitorFormulario $leitor): void
     {
-        $projeto = Projeto::find($this->projeto->id);
+        $projeto = $this->projeto();
         if ($this->etapa !== 'previa' || ! $this->arquivo instanceof TemporaryUploadedFile || $projeto?->status !== 'concluido') {
             $this->cancelar();
 
@@ -71,7 +94,6 @@ class FormularioRegistro extends Component
         $lido = $leitor->ler($this->arquivo->getRealPath());
         if ($lido->erroGeral === null) {
             $projeto->aplicarFormularioRegistro($lido, $this->arquivo);
-            $this->projeto = $projeto;
             $this->dispatch('formulario-registro-enviado');
         }
         $this->cancelar();
@@ -94,6 +116,8 @@ class FormularioRegistro extends Component
 
     public function render(): View
     {
-        return view('livewire.formulario-registro', ['registro' => $this->projeto->registroSoftware()->first()]);
+        $projeto = $this->projeto();
+
+        return view('livewire.formulario-registro', ['projeto' => $projeto, 'registro' => $projeto?->registroSoftware()->first()]);
     }
 }

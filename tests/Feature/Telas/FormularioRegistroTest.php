@@ -113,6 +113,28 @@ class FormularioRegistroTest extends TestCase
         $this->assertSame(0, RegistroSoftware::count());
     }
 
+    // Outra pessoa exclui o projeto enquanto a prévia está aberta: avisa, sem a janela de erro 404.
+    public function test_projeto_excluido_antes_de_confirmar_avisa_sem_erro(): void
+    {
+        $tela = $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES));
+        $this->projeto->delete();
+
+        $tela->call('confirmar')->assertSet('etapa', 'ver')->assertSet('arquivo', null)->assertNotDispatched('formulario-registro-enviado');
+
+        $this->assertSame(0, RegistroSoftware::count());
+        $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
+        $this->assertSeletor($tela->html(), '#registro-software input[type=file]', 0);
+    }
+
+    public function test_projeto_excluido_antes_de_escolher_o_arquivo_avisa_sem_previa(): void
+    {
+        $tela = $this->tela();
+        $this->projeto->delete();
+
+        $tela->set('arquivo', $this->formularioPreenchido(self::AUTORES))->assertSet('etapa', 'ver')->assertSet('arquivo', null);
+        $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
+    }
+
     public function test_cancelar_volta_sem_gravar(): void
     {
         $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES))->call('cancelar')->assertSet('etapa', 'ver');
