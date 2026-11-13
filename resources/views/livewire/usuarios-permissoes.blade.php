@@ -219,7 +219,7 @@
               </div>
               <div class="sm:col-span-2">
                 <label for="usuario-email" class="rotulo-campo mb-1.5">Email acadêmico</label>
-                <input type="email" id="usuario-email" wire:model="formUsuario.email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome@{{ \App\Models\Usuario::DOMINIO }}"
+                <input type="email" id="usuario-email" wire:model="formUsuario.email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="{{ 'nome@'.\App\Models\Usuario::DOMINIO }}"
                        @error('formUsuario.email') aria-invalid="true" aria-describedby="usuario-email-erro" @enderror class="campo @error('formUsuario.email') campo-com-erro @enderror">
                 @error('formUsuario.email')<p id="usuario-email-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
                 <p class="mt-1.5 text-xs text-slate-600">É com ele que a pessoa entra no sistema.</p>

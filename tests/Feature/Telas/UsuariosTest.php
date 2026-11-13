@@ -210,6 +210,14 @@ class UsuariosTest extends TestCase
         }
     }
 
+    // "nome@{{ … }}" no Blade é o escape de "{{": aparecia o código no lugar do domínio.
+    public function test_exemplo_do_email_academico_mostra_o_dominio(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
+
+        $this->assertSeletor($html, 'input#usuario-email[placeholder="nome@cesmac.edu.br"]', 1);
+    }
+
     // Na escolha do perfil da conta, a linha de baixo diz o que o perfil faz de verdade.
     public function test_formulario_da_conta_descreve_cliente_e_desenvolvedor(): void
     {
