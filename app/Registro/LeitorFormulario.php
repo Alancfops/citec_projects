@@ -39,8 +39,25 @@ class LeitorFormulario
         'versao_hash' => 'versao do codigo hash',
     ];
 
+    // O rótulo inteiro, como vem no formulário (normalizado, sem o que fica entre parênteses). Sem
+    // dois-pontos, só ele marca um rótulo; com dois-pontos, o que vem antes deles não pode ser mais longo.
+    private const ROTULOS_COMPLETOS = [
+        'nome_software' => 'nome do software',
+        'resumo' => 'resumo do que o software faz',
+        'campo_atuacao' => 'campo de atuacao do software',
+        'tipo_programa' => 'tipo de programa',
+        'data_criacao' => 'data da criacao',
+        'data_publicacao' => 'data da publicacao',
+        'linguagem' => 'linguagem de programacao utilizada',
+        'hash' => 'codigo hash',
+        'versao_hash' => 'versao do codigo hash',
+    ];
+
     // Encerram o campo atual sem guardar nada.
     private const FIM_DE_CAMPO = ['autores', 'links de apoio'];
+
+    // O que rotulo() devolve como campo para os itens de FIM_DE_CAMPO.
+    private const FIM = '';
 
     private const MAXIMO_CARACTERES = 5000;
 
@@ -78,16 +95,18 @@ class LeitorFormulario
             if ($texto === '') {
                 continue;
             }
-            $normalizado = ColunasProjeto::normalizar($texto);
             $naTabelaDeAutores = false;
-            if (($campo = $this->campoDoRotulo($normalizado)) !== null) {
-                $atual = $campo;
-                $valores[$campo] = [trim(str_contains($texto, ':') ? substr($texto, strpos($texto, ':') + 1) : '')];
-            } elseif ($this->fimDeCampo($normalizado)) {
+            $rotulo = $this->rotulo($texto);
+            if ($rotulo === null) {
+                if ($atual !== null) {
+                    $valores[$atual][] = $texto;
+                }
+            } elseif ($rotulo[0] === self::FIM) {
                 $atual = null;
-                $naTabelaDeAutores = str_starts_with($normalizado, 'autores');
-            } elseif ($atual !== null) {
-                $valores[$atual][] = $texto;
+                $naTabelaDeAutores = $rotulo[1] === 'autores';
+            } else {
+                [$atual, $valor] = $rotulo;
+                $valores[$atual] = [$valor];
             }
         }
 
@@ -166,29 +185,63 @@ class LeitorFormulario
         return $texto;
     }
 
-    private function campoDoRotulo(string $normalizado): ?string
+    // [campo, valor] se o parágrafo é um rótulo do formulário ([FIM, rótulo] nos que encerram o campo),
+    // ou null se é texto comum.
+    // - Com dois-pontos: o que vem antes deles (sem parênteses) começa pelo rótulo e não é mais longo
+    //   que o rótulo inteiro. "Linguagem de programação: PHP" é rótulo; "Autores do estudo disseram: …" não.
+    // - Sem dois-pontos: começa pelo rótulo inteiro, e o valor é o que vem depois dele.
+    private function rotulo(string $texto): ?array
     {
-        // O mais longo primeiro: "versao do codigo hash" não pode cair em outro campo.
-        $rotulos = self::ROTULOS;
-        uasort($rotulos, fn ($a, $b) => strlen($b) <=> strlen($a));
-        foreach ($rotulos as $campo => $prefixo) {
-            if (str_starts_with($normalizado, $prefixo)) {
-                return $campo;
+        $doisPontos = mb_strpos($texto, ':');
+        if ($doisPontos !== false) {
+            $antes = ColunasProjeto::normalizar(preg_replace('/\([^)]*\)/u', ' ', mb_substr($texto, 0, $doisPontos)));
+            foreach ($this->rotulos() as [$campo, $prefixo, $completo]) {
+                if ($this->comecaCom($antes, $prefixo) && $this->palavras($antes) <= $this->palavras($completo)) {
+                    return [$campo, $campo === self::FIM ? $completo : trim(mb_substr($texto, $doisPontos + 1))];
+                }
+            }
+        }
+
+        $normalizado = ColunasProjeto::normalizar(str_replace('(', ' (', $texto));
+        foreach ($this->rotulos() as [$campo, , $completo]) {
+            if ($campo === self::FIM ? $normalizado === $completo : $this->comecaCom($normalizado, $completo)) {
+                return [$campo, $campo === self::FIM ? $completo : $this->semRotulo($texto, $this->palavras($completo))];
             }
         }
 
         return null;
     }
 
-    private function fimDeCampo(string $normalizado): bool
+    // [campo, começo do rótulo, rótulo inteiro], o mais longo primeiro: "versão do código hash" não pode
+    // cair em "código hash".
+    private function rotulos(): array
     {
-        foreach (self::FIM_DE_CAMPO as $prefixo) {
-            if (str_starts_with($normalizado, $prefixo)) {
-                return true;
-            }
+        $rotulos = array_map(fn ($fim) => [self::FIM, $fim, $fim], self::FIM_DE_CAMPO);
+        foreach (self::ROTULOS as $campo => $prefixo) {
+            $rotulos[] = [$campo, $prefixo, self::ROTULOS_COMPLETOS[$campo]];
         }
+        usort($rotulos, fn ($a, $b) => strlen($b[2]) <=> strlen($a[2]));
 
-        return false;
+        return $rotulos;
+    }
+
+    private function comecaCom(string $normalizado, string $rotulo): bool
+    {
+        return $normalizado === $rotulo || str_starts_with($normalizado, $rotulo.' ');
+    }
+
+    private function palavras(string $normalizado): int
+    {
+        return count(explode(' ', $normalizado));
+    }
+
+    // O texto sem as primeiras palavras (o rótulo) e sem os parênteses logo depois delas. As palavras são
+    // separadas como em ColunasProjeto::normalizar (espaço, "-" e "_").
+    private function semRotulo(string $texto, int $palavras): string
+    {
+        $resto = preg_replace('/^\s*(?:[^\s\-_(]+[\s\-_]*){'.$palavras.'}/u', '', $texto);
+
+        return trim(preg_replace('/^\s*(?:\([^)]*\)\s*)*/u', '', $resto));
     }
 
     // [autores, avisos] da tabela: colunas Nome e Qualificação achadas pelo começo do cabeçalho ("Nome

@@ -45,6 +45,45 @@ class LeitorFormularioTest extends TestCase
         }
     }
 
+    // Linha do resumo que começa com um rótulo, mas não tem cara de rótulo: continua no resumo.
+    public function test_linha_do_resumo_que_comeca_com_rotulo_fica_no_resumo(): void
+    {
+        $lido = $this->ler($this->formularioDocx([
+            'Nome do Software: X',
+            'Resumo do que o software faz:',
+            'Linguagem de programação é o foco do curso.',
+            'Autores do estudo original publicaram: em 2020.',
+            'Linguagem de programação utilizada: PHP',
+        ]));
+
+        $this->assertSame("Linguagem de programação é o foco do curso.\nAutores do estudo original publicaram: em 2020.", $lido->dados['resumo']);
+        $this->assertSame('PHP', $lido->dados['linguagem']);
+    }
+
+    // Rótulo encurtado ainda vale quando tem dois-pontos.
+    public function test_rotulo_encurtado_com_dois_pontos(): void
+    {
+        $lido = $this->ler($this->formularioDocx(['Linguagem de programação: PHP', 'Campo de Atuação: IF-01']));
+
+        $this->assertSame(['PHP', 'IF-01'], [$lido->dados['linguagem'], $lido->dados['campo_atuacao']]);
+    }
+
+    // Valor escrito logo depois do rótulo completo, sem os dois-pontos.
+    public function test_valor_sem_dois_pontos_depois_do_rotulo(): void
+    {
+        $lido = $this->ler($this->formularioDocx([
+            'Nome do Software Identifica Foto',
+            'Campo de Atuação do software (ver arquivo campo_de_aplicacao.pdf) IF-01',
+            'Linguagem de programação utilizada PHP',
+            'Código Hash abc123',
+        ]));
+
+        $this->assertSame('Identifica Foto', $lido->dados['nome_software']);
+        $this->assertSame('IF-01', $lido->dados['campo_atuacao']);
+        $this->assertSame('PHP', $lido->dados['linguagem']);
+        $this->assertSame('abc123', $lido->dados['hash']);
+    }
+
     public function test_formulario_em_branco_e_valido_e_vazio(): void
     {
         $lido = $this->ler($this->formularioDocx([
