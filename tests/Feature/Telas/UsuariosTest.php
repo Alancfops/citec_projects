@@ -200,12 +200,13 @@ class UsuariosTest extends TestCase
     public function test_conta_com_perfil_desenvolvedor_ou_cliente(): void
     {
         Mail::fake();
-        foreach (['desenvolvedor' => 'Desenvolvedor', 'cliente' => 'Cliente'] as $perfil => $nome) {
+        // Entram pelo SSO: o aluno pela matrícula, a professora pelo usuário CESMAC; email fica de fora.
+        foreach (['desenvolvedor' => ['Desenvolvedor', 'matricula', '20261234'], 'cliente' => ['Cliente', 'usuario_cesmac', 'maria.lima']] as $perfil => [$nome, $campo, $valor]) {
             Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-                ->set('formUsuario.nome', "Conta {$nome}")->set('formUsuario.email', "{$perfil}@cesmac.edu.br")->set('formUsuario.perfil', $perfil)
+                ->set('formUsuario.nome', "Conta {$nome}")->set("formUsuario.{$campo}", $valor)->set('formUsuario.perfil', $perfil)
                 ->call('salvarUsuario')->assertHasNoErrors();
 
-            $conta = Usuario::porEmail("{$perfil}@cesmac.edu.br");
+            $conta = Usuario::where($campo, $valor)->first();
             $this->assertSame([$perfil, $nome], [$conta->perfil, $conta->nomeDoPerfil()]);
         }
     }
