@@ -116,6 +116,14 @@ class LoginTest extends TestCase
         $this->assertSeletor($html, '#cartao-login input#email[placeholder="nome@exemplo.com"]', 1);
     }
 
+    public function test_esqueci_a_senha_nao_fala_em_email_academico(): void
+    {
+        $html = Livewire::test(Entrar::class)->call('esqueciSenha')->html();
+
+        $this->assertSeletor($html, '#cartao-esqueci p', null, '/Digite o email com que você entra\./');
+        $this->assertStringNotContainsString('email acadêmico', $html);
+    }
+
     public function test_parceiro_entra_com_email_e_senha(): void
     {
         Livewire::test(Entrar::class)->set('email', 'Contato@Parceiro.com.br')->set('senha', Usuario::SENHA_EXEMPLO)->call('entrar')

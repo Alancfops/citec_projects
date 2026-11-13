@@ -10,8 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-// "Entrar com a conta CESMAC" (10/11/2026): a entrada de todos, menos das contas da CITEC (email e senha). Só entra quem já tem conta
-// cadastrada pela CITEC (achada pelo usuário CESMAC ou pela matrícula). Os avisos vão para a tela de login
+// Login acadêmico (SSO da CESMAC, 10/11/2026): a entrada das contas acadêmicas; as externas (parcerias e a
+// CITEC) entram com email e senha. Só entra quem já tem conta cadastrada pela CITEC (achada pelo login_cesmac). Os avisos vão para a tela de login
 // na chave "aviso" da sessão; o detalhe técnico de cada falha fica no log.
 class LoginCesmacController extends Controller
 {

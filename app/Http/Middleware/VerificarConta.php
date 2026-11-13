@@ -25,7 +25,7 @@ class VerificarConta
             return redirect()->route('login')->with('aviso', 'Sua conta está desativada. Fale com a equipe CITEC.');
         }
 
-        // Só a CITEC usa senha aqui; quem entrou pela conta CESMAC (ou pelo "Entrar como" local) não precisa criá-la.
+        // Só as contas externas usam senha aqui; quem entrou pelo login acadêmico (ou pelo "Entrar como" local) não precisa criá-la.
         if ($usuario?->precisaTrocarSenha() && ! $request->session()->get(SsoCesmac::SESSAO_LOGIN)) {
             return redirect()->route('senha.trocar');
         }

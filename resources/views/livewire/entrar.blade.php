@@ -48,7 +48,7 @@
     <form id="cartao-esqueci" wire:submit="enviarCodigo" novalidate>
       <span class="sobretitulo">Esqueceu a senha?</span>
       <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Criar nova senha</h2>
-      <p class="mt-2 text-[0.8125rem] text-slate-600">Digite o seu email acadêmico. Vamos mandar um código de 6 números para você criar uma senha nova.</p>
+      <p class="mt-2 text-[0.8125rem] text-slate-600">Digite o email com que você entra. Vamos mandar um código de 6 números para você criar uma senha nova.</p>
 
       <label for="email" class="rotulo-campo mt-5 mb-1.5">Email</label>
       <input type="email" id="email" wire:model="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email"
