@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AnexoController;
+use App\Http\Controllers\EntrarComoController;
 use App\Http\Controllers\ExportacaoController;
+use App\Http\Controllers\LoginCesmacController;
 use App\Http\Controllers\QuadroController;
 use App\Http\Controllers\SairController;
 use App\Livewire\ApresentacaoQuadro;
@@ -16,6 +18,16 @@ use Illuminate\Support\Facades\Route;
 
 // Login (03/11/2026): entra pelo email acadêmico; "Esqueceu a senha?" fica na mesma tela (código por email).
 Route::get('/login', Entrar::class)->middleware('guest')->name('login');
+// "Entrar com a conta CESMAC" (SSO da instituição), a entrada de todos menos da CITEC: ida ao SSO e volta
+// com o código de autorização.
+Route::middleware('guest')->group(function () {
+    Route::get('/login/cesmac', [LoginCesmacController::class, 'redirecionar'])->name('login.cesmac');
+    // O campus todo sai por um IP só, e aqui o SSO já autenticou a pessoa: o limite é folgado.
+    Route::get('/login/cesmac/retorno', [LoginCesmacController::class, 'retorno'])->middleware('throttle:60,1')->name('login.cesmac.retorno');
+});
+// Só no ambiente local: entra como qualquer conta ativa, sem o SSO. Fora dele responde 404 para todo mundo
+// (por isso fica fora do "guest", que redirecionaria antes; o controller faz o papel dele).
+Route::post('/login/entrar-como', EntrarComoController::class)->name('login.entrar-como');
 Route::post('/sair', SairController::class)->middleware('auth')->name('sair');
 // Primeiro acesso: com a senha temporária, só esta tela abre até a pessoa criar a própria senha.
 Route::get('/trocar-senha', TrocarSenha::class)->middleware('auth')->name('senha.trocar');

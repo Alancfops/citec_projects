@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 // Primeiro acesso (03/11/2026): quem entrou com a senha temporária cria a própria antes de usar o sistema
-// (o middleware "conta" manda para cá). Quem já trocou volta para o quadro.
+// (o middleware "conta" manda para cá). Quem já trocou, ou não usa senha (fora da CITEC), volta para o quadro.
 class TrocarSenha extends Component
 {
     public string $senha = '';
@@ -32,7 +32,7 @@ class TrocarSenha extends Component
 
     public function mount(): void
     {
-        if (! Auth::user()->trocar_senha) {
+        if (! Auth::user()->precisaTrocarSenha()) {
             $this->redirectRoute('raiz');
         }
     }

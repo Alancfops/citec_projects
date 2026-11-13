@@ -9,6 +9,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -65,7 +66,7 @@ class UsuariosPermissoes extends Component
 
     public function novoUsuario(): void
     {
-        $this->formUsuario = ['editando' => null, 'nome' => '', 'email' => '', 'perfil' => '', 'permissoes' => []];
+        $this->formUsuario = ['editando' => null, 'nome' => '', 'email' => '', 'usuario_cesmac' => '', 'matricula' => '', 'perfil' => '', 'permissoes' => []];
         $this->abrir('usuario');
     }
 
@@ -74,6 +75,7 @@ class UsuariosPermissoes extends Component
         $usuario = Usuario::find($id);
         if ($usuario && $this->podeEditar($usuario)) {
             $this->formUsuario = ['editando' => $usuario->id, 'nome' => $usuario->nome, 'email' => $usuario->email,
+                'usuario_cesmac' => (string) $usuario->usuario_cesmac, 'matricula' => (string) $usuario->matricula,
                 'perfil' => $usuario->perfil, 'permissoes' => $usuario->permissoes ?? []];
             $this->abrir('usuario');
         }
@@ -95,6 +97,9 @@ class UsuariosPermissoes extends Component
         }
     }
 
+    // Só a CITEC entra com email e senha (o email é obrigatório e recebe a senha temporária); as outras contas
+    // entram pelo SSO e precisam do usuário CESMAC ou da matrícula (o email vira contato opcional). Passar uma
+    // conta para a CITEC manda a senha temporária; tirar da CITEC apaga a senha.
     public function salvarUsuario(): void
     {
         $editando = $this->formUsuario['editando'] ?? null;
@@ -104,35 +109,54 @@ class UsuariosPermissoes extends Component
         $perfisPermitidos = collect(PreviaAcessos::perfis())->pluck('id')
             ->reject(fn ($perfil) => $perfil === 'citec' && ! Auth::user()->ehCitec() && $atual?->perfil !== 'citec')
             ->push(PreviaAcessos::PERSONALIZADO)->all();
+        // A própria conta da CITEC continua CITEC: quem administra não pode se trancar do lado de fora.
+        $mantemCitec = $atual?->ehCitec() && $atual->is(Auth::user());
+        $citec = $mantemCitec || ($this->formUsuario['perfil'] ?? '') === 'citec';
         $this->formUsuario['email'] = Usuario::normalizarEmail($this->formUsuario['email'] ?? '');
         $emailRepetido = Usuario::whereRaw('lower(email) = ?', [$this->formUsuario['email']])->when($editando, fn ($consulta) => $consulta->whereKeyNot($editando))->exists();
+        // O SSO manda um texto só (usuário ou matrícula), então ele não pode estar em nenhuma das duas colunas de outra conta.
+        $loginCesmacRepetido = function ($atributo, $login, $falhar) use ($editando) {
+            $emOutraConta = Usuario::where(fn ($consulta) => $consulta->where('usuario_cesmac', $login)->orWhere('matricula', $login))
+                ->when($editando, fn ($consulta) => $consulta->whereKeyNot($editando))->exists();
+            if ($emOutraConta) {
+                $falhar('Esse login CESMAC já está em outra conta.');
+            }
+        };
         $this->validate([
             'formUsuario.nome' => ['required', 'string', 'max:120'],
-            'formUsuario.email' => ['required', 'email', 'max:160', function ($atributo, $email, $falhar) use ($emailRepetido) {
+            'formUsuario.email' => [Rule::requiredIf($citec), 'nullable', 'email', 'max:160', function ($atributo, $email, $falhar) use ($emailRepetido) {
                 if (! Usuario::emailAcademico($email)) {
                     $falhar('Use o email acadêmico (@'.Usuario::DOMINIO.').');
                 } elseif ($emailRepetido) {
                     $falhar('Já existe uma conta com esse email.');
                 }
             }],
+            'formUsuario.usuario_cesmac' => [Rule::requiredIf(! $citec && blank($this->formUsuario['matricula'] ?? null)),
+                'nullable', 'string', 'max:60', 'regex:/^[a-z0-9._-]+$/', $loginCesmacRepetido],
+            'formUsuario.matricula' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9._-]+$/', $loginCesmacRepetido],
             // Só os perfis prontos: os montados aqui ainda são prévia e somem ao recarregar.
             'formUsuario.perfil' => ['required', 'in:'.implode(',', $perfisPermitidos)],
             'formUsuario.permissoes' => ['array', 'required_if:formUsuario.perfil,'.PreviaAcessos::PERSONALIZADO],
             'formUsuario.permissoes.*' => ['in:'.implode(',', array_keys(PreviaAcessos::PERMISSOES))],
         ], [
             'formUsuario.nome.required' => 'Informe o nome.',
-            'formUsuario.email.required' => 'Informe o email acadêmico.',
+            'formUsuario.email.required' => 'Informe o email acadêmico. A conta da CITEC entra com ele.',
             'formUsuario.email.email' => 'Confira o email: falta algo, como o @.',
+            'formUsuario.usuario_cesmac.required' => 'Preencha o usuário CESMAC ou a matrícula. É com um deles que a pessoa entra.',
+            'formUsuario.usuario_cesmac.regex' => 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.',
+            'formUsuario.usuario_cesmac.max' => 'Use até 60 caracteres.',
+            'formUsuario.matricula.regex' => 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.',
+            'formUsuario.matricula.max' => 'Use até 60 caracteres.',
             'formUsuario.perfil.required' => 'Escolha o perfil.',
             'formUsuario.perfil.in' => 'Escolha um dos perfis prontos ou o Personalizado.',
             'formUsuario.permissoes.required_if' => 'Ligue pelo menos uma permissão.',
             'formUsuario.permissoes.*.in' => 'Essa permissão não existe.',
         ]);
 
-        $dados = array_intersect_key($this->formUsuario, array_flip(['nome', 'email', 'perfil']));
+        // O modelo grava email, usuário CESMAC e matrícula normalizados (minúsculas, sem espaços nas pontas).
+        $dados = array_intersect_key($this->formUsuario, array_flip(['nome', 'email', 'usuario_cesmac', 'matricula', 'perfil']));
         $dados['nome'] = trim($dados['nome']);
-        // A conta da CITEC continua CITEC: é ela quem administra, não pode se trancar do lado de fora.
-        if ($atual?->perfil === 'citec') {
+        if ($mantemCitec) {
             $dados['perfil'] = 'citec';
         }
         // As chaves só valem no Personalizado; num perfil, as permissões são as dele.
@@ -140,21 +164,41 @@ class UsuariosPermissoes extends Component
             ? PreviaAcessos::ajustarDependencias([], $this->formUsuario['permissoes'])
             : null;
 
-        if ($atual) {
-            $atual->update($dados);
-            $this->avisoUsuarios = "Dados de {$atual->nome} salvos.";
-        } else {
-            try {
-                $novo = Usuario::criarComSenhaTemporaria($dados);
-            } catch (\Throwable $erro) {
-                report($erro);
-                $this->addError('formUsuario.email', 'Não conseguimos mandar o email com a senha agora, então a conta não foi criada. Tente de novo em alguns minutos.');
-
-                return;
+        try {
+            if ($atual) {
+                $conta = $atual;
+                $senhaEnviada = $atual->atualizar($dados);
+            } else {
+                $conta = Usuario::criar($dados);
+                $senhaEnviada = $conta->usaSenha();
             }
-            $this->avisoUsuarios = "Pronto! {$novo->nome} recebeu a senha temporária em {$novo->email}.";
+        } catch (\Throwable $erro) {
+            report($erro);
+            $this->addError('formUsuario.email', $atual
+                ? 'Não conseguimos mandar o email com a senha agora, então nada foi alterado. Tente de novo em alguns minutos.'
+                : 'Não conseguimos mandar o email com a senha agora, então a conta não foi criada. Tente de novo em alguns minutos.');
+
+            return;
         }
+        $this->avisoUsuarios = match (true) {
+            ! $atual && $senhaEnviada => "Pronto! {$conta->nome} recebeu a senha temporária em {$conta->email}.",
+            ! $atual => "Pronto! {$conta->nome} já pode entrar com a conta CESMAC.",
+            $senhaEnviada => "{$conta->nome} agora é da CITEC e recebeu a senha temporária em {$conta->email}.",
+            default => "Dados de {$conta->nome} salvos.",
+        };
         $this->fecharPainel();
+    }
+
+    // Valida o usuário CESMAC e a matrícula como vão ser gravados, sem mexer no que está digitado no formulário.
+    protected function prepareForValidation($atributos): array
+    {
+        foreach (['usuario_cesmac', 'matricula'] as $campo) {
+            if (isset($atributos['formUsuario'][$campo])) {
+                $atributos['formUsuario'][$campo] = (string) Usuario::normalizarLoginCesmac($atributos['formUsuario'][$campo]);
+            }
+        }
+
+        return $atributos;
     }
 
     // A conta da CITEC não se desativa (é quem administra), e ninguém desativa a si mesmo.

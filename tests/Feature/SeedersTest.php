@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Tests\TestCase;
 
@@ -29,6 +30,14 @@ class SeedersTest extends TestCase
         $mapa = Projeto::where('nome', 'Mapa de acessibilidade do campus')->sole();
         $this->assertSame(['2026.2', '2026.1'], [$mapa->quadro->semestre, $mapa->quadroOrigem->semestre]);
         $this->assertSame('nao_finalizado', Projeto::where('nome', 'Jogo educativo de anatomia')->value('status'));
+    }
+
+    // Fora da CITEC a pessoa só entra pelo SSO: as contas de exemplo já têm o usuário CESMAC.
+    public function test_contas_de_exemplo_fora_da_citec_tem_usuario_cesmac(): void
+    {
+        $this->assertSame([], Usuario::where('perfil', '<>', 'citec')->whereNull('usuario_cesmac')->whereNull('matricula')->pluck('email')->all());
+        $this->assertSame('ana.souza', Usuario::porEmail('ana.souza@cesmac.edu.br')->usuario_cesmac);
+        $this->assertNull(Usuario::porEmail('citec@cesmac.edu.br')->usuario_cesmac);
     }
 
     public function test_seeder_nao_mexe_no_banco_em_producao(): void

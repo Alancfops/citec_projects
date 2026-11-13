@@ -221,6 +221,23 @@
               </div>
             </div>
 
+            {{-- Para o "Entrar com a conta CESMAC": o SSO devolve um texto só (usuário ou matrícula). --}}
+            <fieldset id="conta-cesmac" class="mt-5" aria-describedby="conta-cesmac-dica">
+              <legend class="rotulo-campo">Conta CESMAC <span class="font-normal text-slate-600">(opcional)</span></legend>
+              <p id="conta-cesmac-dica" class="mt-1 text-xs text-slate-600">Preencha um dos dois para a pessoa entrar com a conta CESMAC (professores costumam usar o usuário; alunos, a matrícula).</p>
+              <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                @foreach (['usuario_cesmac' => ['usuario-cesmac', 'Usuário CESMAC', 'nome.sobrenome'], 'matricula' => ['usuario-matricula', 'Matrícula', '']] as $campo => [$id, $rotulo, $exemplo])
+                  <div wire:key="campo-{{ $id }}">
+                    <label for="{{ $id }}" class="rotulo-campo mb-1.5">{{ $rotulo }}</label>
+                    <input type="text" id="{{ $id }}" wire:model="formUsuario.{{ $campo }}" autocomplete="off" autocapitalize="none" spellcheck="false"
+                           @if ($exemplo !== '') placeholder="{{ $exemplo }}" @endif
+                           @error("formUsuario.{$campo}") aria-invalid="true" aria-describedby="{{ $id }}-erro" @enderror class="campo @error("formUsuario.{$campo}") campo-com-erro @enderror">
+                    @error("formUsuario.{$campo}")<p id="{{ $id }}-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+                  </div>
+                @endforeach
+              </div>
+            </fieldset>
+
             @php $contaCitec = ($formUsuario['editando'] ?? null) !== null && (collect($usuarios)->firstWhere('id', $formUsuario['editando'])['perfil'] ?? null) === 'citec'; @endphp
             @if ($contaCitec)
               <p class="mt-5 text-[0.8125rem] text-slate-600">Perfil: <strong class="text-slate-900">CITEC</strong>. A conta da CITEC sempre tem acesso total, para ninguém ficar sem quem administre.</p>

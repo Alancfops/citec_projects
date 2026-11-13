@@ -12,9 +12,11 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
-// Conta de acesso (03/11/2026). Só a CITEC cadastra, pelo email acadêmico (que é o login). A senha
-// temporária vai por email e vence; no primeiro acesso a pessoa cria a própria (trocar_senha). Quem
-// esquece a senha recebe um código de 6 números por email, que vale pouco tempo e poucas tentativas.
+// Conta de acesso (03/11/2026). Só a CITEC cadastra. Desde 10/11/2026 só as contas da CITEC (que não existem
+// no SSO) entram com email acadêmico e senha: a senha temporária vai por email e vence; no primeiro acesso a
+// pessoa cria a própria (trocar_senha); quem esquece recebe um código de 6 números por email, que vale pouco
+// tempo e poucas tentativas. As outras contas entram só pelo SSO da CESMAC (usuário CESMAC ou matrícula),
+// não têm senha e o email delas é só contato (opcional).
 // Os perfis ainda são os da prévia (App\Support\PreviaAcessos); por enquanto só "gerenciar usuários"
 // é conferido, o resto das permissões vem depois.
 class Usuario extends Autenticavel
@@ -34,7 +36,7 @@ class Usuario extends Autenticavel
 
     protected $table = 'usuarios';
 
-    protected $fillable = ['nome', 'email', 'perfil', 'permissoes', 'ativo'];
+    protected $fillable = ['nome', 'email', 'perfil', 'permissoes', 'ativo', 'usuario_cesmac', 'matricula'];
 
     protected $hidden = ['password', 'remember_token', 'codigo_hash'];
 
@@ -69,27 +71,110 @@ class Usuario extends Autenticavel
         return self::whereRaw('lower(email) = ?', [self::normalizarEmail($email)])->first();
     }
 
+    // Email vazio vira nulo (o índice único aceita vários nulos).
     public function setEmailAttribute(?string $email): void
     {
-        $this->attributes['email'] = self::normalizarEmail($email);
+        $this->attributes['email'] = self::normalizarEmail($email) ?: null;
+    }
+
+    // --- Senha: só a CITEC ---
+
+    public function usaSenha(): bool
+    {
+        return $this->ehCitec();
+    }
+
+    // Conta que pode entrar com email e senha (ou pedir o código de "esqueci a senha").
+    public static function contaComSenhaPorEmail(?string $email): ?self
+    {
+        $usuario = self::porEmail($email);
+
+        return $usuario?->usaSenha() ? $usuario : null;
+    }
+
+    public function precisaTrocarSenha(): bool
+    {
+        return $this->usaSenha() && $this->trocar_senha;
+    }
+
+    // --- Login com a conta CESMAC (SSO) ---
+
+    // Usuário CESMAC e matrícula: minúsculas e sem espaços nas pontas; vazio vira nulo (a coluna é única).
+    public static function normalizarLoginCesmac(?string $login): ?string
+    {
+        $login = Str::lower(trim((string) $login));
+
+        return $login === '' ? null : $login;
+    }
+
+    // O SSO manda um texto só (usuário ou matrícula). Se ele casar com duas contas, não escolhe nenhuma.
+    public static function porLoginCesmac(?string $login): ?self
+    {
+        $login = self::normalizarLoginCesmac($login);
+        if ($login === null) {
+            return null;
+        }
+        $encontrados = self::where('usuario_cesmac', $login)->orWhere('matricula', $login)->limit(2)->get();
+
+        return $encontrados->count() === 1 ? $encontrados->first() : null;
+    }
+
+    public function setUsuarioCesmacAttribute(?string $login): void
+    {
+        $this->attributes['usuario_cesmac'] = self::normalizarLoginCesmac($login);
+    }
+
+    public function setMatriculaAttribute(?string $login): void
+    {
+        $this->attributes['matricula'] = self::normalizarLoginCesmac($login);
+    }
+
+    // A conta da CITEC nasce com a senha temporária enviada por email; as outras, sem senha (entram pelo SSO).
+    public static function criar(array $dados): self
+    {
+        if (($dados['perfil'] ?? null) === 'citec') {
+            return self::criarComSenhaTemporaria($dados);
+        }
+
+        $usuario = new self($dados);
+        $usuario->forceFill(['password' => null, 'trocar_senha' => false])->save();
+
+        return $usuario;
     }
 
     // Cria a conta e manda a senha temporária para o email. Se o email não sai, a conta não fica gravada
     // (senão ela existiria sem ninguém saber a senha): a exceção sobe para quem chamou.
     public static function criarComSenhaTemporaria(array $dados): self
     {
-        $senha = self::gerarSenhaTemporaria();
-
-        return DB::transaction(function () use ($dados, $senha) {
+        return DB::transaction(function () use ($dados) {
             $usuario = new self($dados);
-            $usuario->forceFill([
-                'password' => $senha,
-                'trocar_senha' => true,
-                'senha_temporaria_expira_em' => Carbon::now()->addDays(self::DIAS_SENHA_TEMPORARIA),
-            ])->save();
+            $senha = $usuario->prepararSenhaTemporaria();
+            $usuario->save();
             Mail::to($usuario->email)->send(new SenhaTemporaria($usuario, $senha));
 
             return $usuario;
+        });
+    }
+
+    // Grava a edição. Quem passa para a CITEC ganha senha temporária por email (se o email não sai, nada é
+    // gravado e a exceção sobe); quem sai da CITEC perde a senha. Devolve se mandou a senha temporária.
+    public function atualizar(array $dados): bool
+    {
+        $eraCitec = $this->ehCitec();
+        $this->fill($dados);
+        $entraNaCitec = ! $eraCitec && $this->ehCitec();
+        if ($eraCitec && ! $this->ehCitec()) {
+            $this->removerSenha();
+        }
+
+        return DB::transaction(function () use ($entraNaCitec) {
+            $senha = $entraNaCitec ? $this->prepararSenhaTemporaria() : null;
+            $this->save();
+            if ($senha !== null) {
+                Mail::to($this->email)->send(new SenhaTemporaria($this, $senha));
+            }
+
+            return $entraNaCitec;
         });
     }
 
@@ -178,6 +263,32 @@ class Usuario extends Autenticavel
         }
 
         return collect(PreviaAcessos::perfis())->firstWhere('id', $this->perfil)['nome'] ?? $this->perfil;
+    }
+
+    // Põe uma senha temporária nova (sem gravar) e devolve o texto dela, para ir por email.
+    private function prepararSenhaTemporaria(): string
+    {
+        $senha = self::gerarSenhaTemporaria();
+        $this->forceFill([
+            'password' => $senha,
+            'trocar_senha' => true,
+            'senha_temporaria_expira_em' => Carbon::now()->addDays(self::DIAS_SENHA_TEMPORARIA),
+        ]);
+
+        return $senha;
+    }
+
+    private function removerSenha(): void
+    {
+        $this->forceFill([
+            'password' => null,
+            'trocar_senha' => false,
+            'senha_temporaria_expira_em' => null,
+            'codigo_hash' => null,
+            'codigo_expira_em' => null,
+            'codigo_tentativas' => 0,
+            'remember_token' => null,
+        ]);
     }
 
     // Sem letras que se confundem (l, 1, O, 0), para a pessoa digitar sem erro.

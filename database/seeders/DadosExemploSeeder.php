@@ -35,15 +35,16 @@ class DadosExemploSeeder extends Seeder
         ],
     ];
 
-    // Contas de exemplo, todas com a senha Usuario::SENHA_EXEMPLO e já trocada (entram direto). A da
-    // CITEC (citec@cesmac.edu.br) é a que os testes usam por padrão (tests/TestCase.php).
+    // Contas de exemplo, todas com a senha Usuario::SENHA_EXEMPLO e já trocada. Só a da CITEC
+    // (citec@cesmac.edu.br, a que os testes usam por padrão em tests/TestCase.php) entra com ela; as outras
+    // entram pelo SSO (usuário CESMAC) ou, no ambiente local, pelo "Entrar como" da tela de login.
     public const USUARIOS = [
         ['nome' => 'Equipe CITEC', 'email' => 'citec@cesmac.edu.br', 'perfil' => 'citec'],
-        ['nome' => 'Ana Souza', 'email' => 'ana.souza@cesmac.edu.br', 'perfil' => 'professora'],
-        ['nome' => 'Lucas Pereira', 'email' => 'lucas.pereira@cesmac.edu.br', 'perfil' => 'design'],
-        ['nome' => 'Júlia Ramos', 'email' => 'julia.ramos@cesmac.edu.br', 'perfil' => 'design'],
-        ['nome' => 'Marina Costa', 'email' => 'marina.costa@cesmac.edu.br', 'perfil' => 'registro'],
-        ['nome' => 'Pedro Nunes', 'email' => 'pedro.nunes@cesmac.edu.br', 'perfil' => 'design', 'ativo' => false],
+        ['nome' => 'Ana Souza', 'email' => 'ana.souza@cesmac.edu.br', 'usuario_cesmac' => 'ana.souza', 'perfil' => 'professora'],
+        ['nome' => 'Lucas Pereira', 'email' => 'lucas.pereira@cesmac.edu.br', 'usuario_cesmac' => 'lucas.pereira', 'perfil' => 'design'],
+        ['nome' => 'Júlia Ramos', 'email' => 'julia.ramos@cesmac.edu.br', 'usuario_cesmac' => 'julia.ramos', 'perfil' => 'design'],
+        ['nome' => 'Marina Costa', 'email' => 'marina.costa@cesmac.edu.br', 'usuario_cesmac' => 'marina.costa', 'perfil' => 'registro'],
+        ['nome' => 'Pedro Nunes', 'email' => 'pedro.nunes@cesmac.edu.br', 'usuario_cesmac' => 'pedro.nunes', 'perfil' => 'design', 'ativo' => false],
     ];
 
     public function run(): void

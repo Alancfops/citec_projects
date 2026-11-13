@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Usuario;
+use Firebase\JWT\JWK;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use stdClass;
+
+// "Entrar com a conta CESMAC": cliente do SSO da instituição (OAuth2 com código de autorização, cliente
+// público, sem segredo). O SSO devolve um access token JWT assinado em RS256; o login da pessoa (usuário ou
+// matrícula) sai do "sub" desse token, depois de conferir a assinatura pelas chaves públicas (JWKS), o
+// "aud" (este sistema) e a validade. Nenhum token é guardado: depois do login vale a sessão do Laravel.
+class SsoCesmac
+{
+    // Na sessão: o "state" da ida ao SSO (proteção contra login forjado) e a marca de quem entrou pelo SSO.
+    public const SESSAO_ESTADO = 'sso_cesmac_estado';
+
+    public const SESSAO_LOGIN = 'login_cesmac';
+
+    private const CACHE_JWKS = 'sso_cesmac_jwks';
+
+    private const SEGUNDOS_JWKS = 3600;
+
+    private const SEGUNDOS_ESPERA = 10;
+
+    private const FOLGA_RELOGIO = 60; // segundos de diferença aceitos entre o relógio daqui e o do SSO
+
+    // Sem client_id (ainda não emitido) o botão não aparece e as rotas voltam para o login.
+    public static function configurado(): bool
+    {
+        return filled(config('services.sso_cesmac.client_id'));
+    }
+
+    // Abre a sessão de quem entrou pelo SSO (ou pelo "Entrar como" local). A marca na sessão dispensa a
+    // troca da senha temporária: essa pessoa não entra com senha daqui.
+    public static function abrirSessao(Usuario $usuario, Request $request): void
+    {
+        Auth::login($usuario);
+        $request->session()->regenerate();
+        $request->session()->put(self::SESSAO_LOGIN, true);
+        $usuario->registrarAcesso();
+    }
+
+    // Atenção (10/11/2026): o SSO ainda não devolve o "state", então o retorno é recusado até ele passar a devolver.
+    // Mandar o state dentro do redirect_uri não serve: o SSO exige o endereço idêntico ao cadastrado.
+    public function urlDeAutorizacao(string $estado): string
+    {
+        return $this->base().'/?'.http_build_query([
+            'client_id' => $this->clientId(), 'redirect_uri' => $this->redirectUri(), 'state' => $estado,
+        ]);
+    }
+
+    // Troca o código pelo token, confere o token e devolve o "sub" (usuário ou matrícula, como veio).
+    public function loginDoCodigo(string $codigo): string
+    {
+        try {
+            $claims = $this->verificar($this->trocarCodigo($codigo));
+        } catch (ConnectionException|RequestException|\UnexpectedValueException|\DomainException|\InvalidArgumentException $erro) {
+            throw new SsoCesmacFalhou($erro::class.': '.$erro->getMessage(), previous: $erro);
+        }
+
+        $sub = $claims->sub ?? null;
+        if (! is_string($sub) || trim($sub) === '') {
+            throw new SsoCesmacFalhou('token sem "sub"');
+        }
+
+        return $sub;
+    }
+
+    private function trocarCodigo(string $codigo): string
+    {
+        $token = Http::acceptJson()->asJson()->timeout(self::SEGUNDOS_ESPERA)
+            ->post($this->base().'/api/oauth/token', [
+                'grant_type' => 'authorization_code', 'code' => $codigo,
+                'client_id' => $this->clientId(), 'redirect_uri' => $this->redirectUri(),
+            ])->throw()->json('access_token');
+
+        if (! is_string($token) || $token === '') {
+            throw new SsoCesmacFalhou('resposta do token sem "access_token"');
+        }
+
+        return $token;
+    }
+
+    // Só RS256. O "user" que vem junto na resposta não é assinado, por isso é ignorado.
+    private function verificar(string $token): stdClass
+    {
+        $chaves = $this->chaves();
+        $kid = $this->kid($token);
+        if ($kid !== null && ! isset($chaves[$kid])) { // o SSO trocou de chave: busca de novo, uma vez
+            Cache::forget(self::CACHE_JWKS);
+            $chaves = $this->chaves();
+        }
+
+        JWT::$timestamp = Carbon::now()->getTimestamp();
+        JWT::$leeway = self::FOLGA_RELOGIO;
+        try {
+            $claims = JWT::decode($token, $chaves);
+        } finally {
+            JWT::$timestamp = null;
+            JWT::$leeway = 0;
+        }
+
+        if (! isset($claims->exp)) {
+            throw new SsoCesmacFalhou('token sem "exp"');
+        }
+        if (! in_array($this->clientId(), (array) ($claims->aud ?? []), true)) {
+            throw new SsoCesmacFalhou('token para outro "aud"');
+        }
+
+        return $claims;
+    }
+
+    /** @return array<string, Key> */
+    private function chaves(): array
+    {
+        // Só guarda um JWKS que deu chaves (uma resposta estranha não trava o login até o cache vencer).
+        $jwks = Cache::get(self::CACHE_JWKS);
+        if ($jwks === null) {
+            $jwks = (array) Http::acceptJson()->timeout(self::SEGUNDOS_ESPERA)->get($this->base().'/.well-known/jwks.json')->throw()->json();
+            $chaves = $this->chavesRs256($jwks);
+            Cache::put(self::CACHE_JWKS, $jwks, self::SEGUNDOS_JWKS);
+
+            return $chaves;
+        }
+
+        return $this->chavesRs256($jwks);
+    }
+
+    /** @return array<string, Key> */
+    private function chavesRs256(array $jwks): array
+    {
+        $chaves = array_filter(JWK::parseKeySet($jwks, 'RS256'), fn (Key $chave) => $chave->getAlgorithm() === 'RS256');
+        if ($chaves === []) {
+            throw new SsoCesmacFalhou('JWKS sem chave RS256');
+        }
+
+        return $chaves;
+    }
+
+    private function kid(string $token): ?string
+    {
+        $cabecalho = JWT::jsonDecode(JWT::urlsafeB64Decode(explode('.', $token)[0]));
+
+        return is_object($cabecalho) && is_string($cabecalho->kid ?? null) ? $cabecalho->kid : null;
+    }
+
+    private function base(): string
+    {
+        return rtrim((string) config('services.sso_cesmac.base_url'), '/');
+    }
+
+    private function clientId(): string
+    {
+        return (string) config('services.sso_cesmac.client_id');
+    }
+
+    // Sem endereço configurado, usa o desta rota (o SSO precisa ter o mesmo endereço cadastrado).
+    private function redirectUri(): string
+    {
+        return (string) (config('services.sso_cesmac.redirect_uri') ?: route('login.cesmac.retorno'));
+    }
+}
