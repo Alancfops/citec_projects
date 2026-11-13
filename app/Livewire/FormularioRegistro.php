@@ -65,7 +65,7 @@ class FormularioRegistro extends Component
 
         try {
             $this->validate(
-                ['arquivo' => ['required', 'file', 'max:'.Anexo::MAXIMO_KB, 'extensions:docx']],
+                ['arquivo' => ['required', 'file', 'max:'.Anexo::MAXIMO_KB, 'extensions:docx', 'mimes:docx']],
                 ['arquivo.max' => 'O arquivo pode ter no máximo '.(Anexo::MAXIMO_KB / 1024).' MB.', 'arquivo.*' => 'Envie o formulário em Word (.docx).'],
             );
         } catch (ValidationException $erro) {

@@ -71,6 +71,16 @@ class FormularioRegistroTest extends TestCase
             ->assertSet('etapa', 'ver');
     }
 
+    // O conteúdo também é conferido, como nos outros anexos: não basta o nome terminar em .docx. (Nos
+    // testes o Livewire informa o tipo declarado no arquivo falso; fora deles, o tipo vem do conteúdo.)
+    public function test_arquivo_com_nome_docx_que_nao_e_word(): void
+    {
+        $this->tela()->set('arquivo', UploadedFile::fake()->createWithContent('f.docx', 'só texto, não é Word')->mimeType('text/plain'))
+            ->assertHasErrors(['arquivo'])
+            ->assertSee('Envie o formulário em Word (.docx).')
+            ->assertSet('etapa', 'ver');
+    }
+
     public function test_erro_geral_nao_deixa_confirmar(): void
     {
         $tela = $this->tela()->set('arquivo', $this->formularioDocx(['Ata da reunião']));
