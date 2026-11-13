@@ -210,6 +210,16 @@ class UsuariosTest extends TestCase
         }
     }
 
+    // Na escolha do perfil da conta, a linha de baixo diz o que o perfil faz de verdade.
+    public function test_formulario_da_conta_descreve_cliente_e_desenvolvedor(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
+
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 1, '/Escrever observações\s*·\s*vê só os projetos ligados a ele \(em breve\)/');
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-desenvolvedor]', 1, '/Escrever observações e anexar arquivos/');
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 0, '/anexos|permissões/');
+    }
+
     public function test_perfis_ligados_a_projetos_nao_se_editam_nem_duplicam(): void
     {
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();

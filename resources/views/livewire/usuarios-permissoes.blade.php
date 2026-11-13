@@ -262,9 +262,13 @@
                       <span class="mt-0.5 block text-xs text-slate-600">
                         @if ($perfil['travado'])
                           Acesso total
+                        @elseif (isset($perfil['escopo']))
+                          {{-- Poucas permissões: lista cada uma, e lembra que vai ficar só nos projetos da pessoa. --}}
+                          {{ ucfirst(collect(PreviaAcessos::resumo($perfil['permissoes']))->flatten()->map(fn ($rotulo) => lcfirst($rotulo))->implode(' e ')) }}
+                          · {{ lcfirst($perfil['escopo']) }}
                         @else
                           {{ collect(PreviaAcessos::resumo($perfil['permissoes']))->keys()->reject(fn ($area) => $area === PreviaAcessos::AREAS['gerais'])->implode(' e ') ?: 'Só observações e anexos' }}:
-                          {{ count($perfil['permissoes']) }} permissões
+                          {{ count($perfil['permissoes']) }} {{ count($perfil['permissoes']) === 1 ? 'permissão' : 'permissões' }}
                         @endif
                       </span>
                     </span>
