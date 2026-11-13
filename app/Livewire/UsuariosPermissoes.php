@@ -222,16 +222,17 @@ class UsuariosPermissoes extends Component
     public function editarPerfil(string $id): void
     {
         $perfil = $this->perfil($id);
-        if ($perfil && ! $perfil['travado']) {
+        if ($perfil && ! $perfil['travado'] && ! isset($perfil['escopo'])) {
             $this->formPerfil = ['editando' => $id, 'nome' => $perfil['nome'], 'cor' => $perfil['cor'], 'base' => '', 'permissoes' => $perfil['permissoes']];
             $this->abrir('perfil');
         }
     }
 
+    // Perfil ligado a projetos não se duplica: a cópia viraria um perfil comum, sem o escopo.
     public function duplicarPerfil(string $id): void
     {
         $perfil = $this->perfil($id);
-        if ($perfil) {
+        if ($perfil && ! isset($perfil['escopo'])) {
             $this->formPerfil = ['editando' => null, 'nome' => "{$perfil['nome']} (cópia)", 'cor' => $perfil['cor'], 'base' => '', 'permissoes' => $perfil['permissoes']];
             $this->abrir('perfil');
         }

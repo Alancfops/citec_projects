@@ -125,7 +125,7 @@
     @else
       <section id="painel-perfis" role="tabpanel" aria-labelledby="aba-perfis" class="mt-5">
         <p class="mb-4 max-w-2xl text-[0.8125rem] text-slate-600">
-          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os quatro primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo.
+          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os seis primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo. Desenvolvedor e Cliente ficam como estão: eles vão ver só os projetos ligados a cada pessoa.
         </p>
         <ul id="lista-perfis" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           @foreach ($perfis as $perfil)
@@ -168,10 +168,12 @@
               @endif
 
               <div class="mt-auto flex flex-wrap gap-2 pt-5">
-                @unless ($perfil['travado'])
+                @unless ($perfil['travado'] || isset($perfil['escopo']))
                   <button type="button" wire:click="editarPerfil('{{ $perfil['id'] }}')" class="botao-secundario h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">Editar<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
                 @endunless
-                <button type="button" wire:click="duplicarPerfil('{{ $perfil['id'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">Duplicar<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
+                @unless (isset($perfil['escopo']))
+                  <button type="button" wire:click="duplicarPerfil('{{ $perfil['id'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">Duplicar<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
+                @endunless
                 @if ($this->podeExcluir($perfil['id']))
                   <button type="button" wire:click="excluirPerfil('{{ $perfil['id'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem] text-red-700 hover:bg-red-50">Excluir<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
                 @endif

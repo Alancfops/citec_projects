@@ -210,6 +210,19 @@ class UsuariosTest extends TestCase
         }
     }
 
+    public function test_perfis_ligados_a_projetos_nao_se_editam_nem_duplicam(): void
+    {
+        $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
+        $this->assertStringContainsString('Os seis primeiros vêm prontos', $html);
+        foreach (['desenvolvedor', 'cliente'] as $perfil) {
+            $cartao = $this->assertSeletor($html, "#lista-perfis [data-perfil={$perfil}]", 1);
+            $this->assertSame(0, $cartao->filter('[wire\:click^=editarPerfil], [wire\:click^=duplicarPerfil]')->count(), $perfil);
+        }
+
+        Livewire::test(UsuariosPermissoes::class)->call('editarPerfil', 'cliente')->assertSet('painel', '')
+            ->call('duplicarPerfil', 'desenvolvedor')->assertSet('painel', '');
+    }
+
     public function test_aba_perfis_mostra_os_seis_perfis_prontos(): void
     {
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
