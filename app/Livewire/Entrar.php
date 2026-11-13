@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
-// Tela de login (03/11/2026). Desde 10/11/2026 a entrada de todos é o SSO da CESMAC (LoginCesmacController);
-// email e senha ficam só para as contas da CITEC, que não existem no SSO. Para as outras contas, senha e
-// "esqueci a senha" respondem como se a conta não existisse. Não há "Criar conta" (quem cadastra é a CITEC).
+// Tela de login (03/11/2026). Desde 13/11/2026 há duas entradas: o login acadêmico (SSO da CESMAC,
+// LoginCesmacController) para as contas acadêmicas, e email e senha para as externas (parcerias e a CITEC,
+// que não existe no SSO). Para as contas acadêmicas, senha e "esqueci a senha" respondem como se a conta não
+// existisse. Não há "Criar conta" (quem cadastra é a CITEC).
 // "Esqueceu a senha?" troca o conteúdo do cartão: email → código de 6 números → senha nova (e já entra).
 // As mensagens são para quem não é da área de tecnologia: dizem o que aconteceu e o que fazer.
 class Entrar extends Component

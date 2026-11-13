@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 // na chave "aviso" da sessão; o detalhe técnico de cada falha fica no log.
 class LoginCesmacController extends Controller
 {
-    private const INDISPONIVEL = 'O login com a conta CESMAC ainda não está disponível. Entre com o seu email e senha.';
+    private const INDISPONIVEL = 'O login acadêmico ainda não está disponível. Tente de novo mais tarde.';
 
     private const FALHOU = 'Não conseguimos entrar com a conta CESMAC agora. Tente de novo em alguns minutos.';
 

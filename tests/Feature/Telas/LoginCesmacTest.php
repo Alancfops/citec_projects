@@ -123,7 +123,7 @@ class LoginCesmacTest extends TestCase
         config(['services.sso_cesmac.client_id' => '']);
 
         $this->assertFalse(SsoCesmac::configurado());
-        $indisponivel = 'O login com a conta CESMAC ainda não está disponível. Entre com o seu email e senha.';
+        $indisponivel = 'O login acadêmico ainda não está disponível. Tente de novo mais tarde.';
         $this->assertRecusado($this->get(route('login.cesmac')), $indisponivel);
         $this->assertRecusado($this->voltarDoSso(['code' => 'xyz', 'state' => 'abc']), $indisponivel);
         Http::assertNothingSent();
@@ -380,7 +380,7 @@ class LoginCesmacTest extends TestCase
     {
         $html = $this->get(route('login'))->assertOk()->getContent();
 
-        $botao = $this->assertSeletor($html, 'a#entrar-cesmac', 1, '/Entrar com a conta CESMAC/');
+        $botao = $this->assertSeletor($html, 'a#entrar-cesmac', 1, '/^\s*Login acadêmico\s*$/');
         $this->assertSame(route('login.cesmac'), $botao->attr('href'));
         $this->assertNull($botao->attr('wire:navigate'), 'ida ao SSO é navegação comum, sai do site');
         // Fica dentro do cartão (o Cesmaquinho reage ao foco nele), mas fora do formulário de email e senha.

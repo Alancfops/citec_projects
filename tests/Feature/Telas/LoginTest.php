@@ -106,6 +106,24 @@ class LoginTest extends TestCase
         $this->assertNotNull(Usuario::porEmail('citec@cesmac.edu.br')->ultimo_acesso_em);
     }
 
+    // Login externo (13/11/2026): parcerias e a CITEC entram com email, de qualquer domínio, e senha.
+    public function test_cartao_de_email_e_para_parceiros_e_equipe_citec(): void
+    {
+        $html = $this->get(route('login'))->getContent();
+
+        $this->assertSeletor($html, '#cartao-login .sobretitulo', 1, 'Parceiros e equipe CITEC');
+        $this->assertSeletor($html, '#cartao-login label[for=email]', 1, '/^\s*Email\s*$/');
+        $this->assertSeletor($html, '#cartao-login input#email[placeholder="nome@exemplo.com"]', 1);
+    }
+
+    public function test_parceiro_entra_com_email_e_senha(): void
+    {
+        Livewire::test(Entrar::class)->set('email', 'Contato@Parceiro.com.br')->set('senha', Usuario::SENHA_EXEMPLO)->call('entrar')
+            ->assertHasNoErrors()->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs(Usuario::porEmail('contato@parceiro.com.br'));
+    }
+
     public function test_conta_desativada_nao_entra(): void
     {
         Usuario::porEmail('pedro.nunes@cesmac.edu.br')->forceFill(['login_cesmac' => null])->save(); // externa: entra com senha
