@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +142,44 @@ class Projeto extends Model
         $recado->usuario_id = $autor?->id;
 
         return $this->recados()->save($recado);
+    }
+
+    public function confirmacoesCliente(): HasMany
+    {
+        return $this->hasMany(ConfirmacaoCliente::class);
+    }
+
+    // A cliente confirma (protótipo validado, liberado para apresentação): selo no projeto e recado dela.
+    // Confirmar de novo não faz nada (o banco guarda uma de cada tipo). As etapas não mudam.
+    public function confirmarPeloCliente(string $tipo, Usuario $cliente): ConfirmacaoCliente
+    {
+        if (! isset(ConfirmacaoCliente::TIPOS[$tipo])) {
+            throw new \InvalidArgumentException("Confirmação desconhecida: {$tipo}");
+        }
+
+        return DB::transaction(function () use ($tipo, $cliente) {
+            $confirmacao = new ConfirmacaoCliente(['tipo' => $tipo, 'autor' => $cliente->nome]);
+            $confirmacao->usuario_id = $cliente->id;
+            $confirmacao->projeto_id = $this->id;
+            try {
+                DB::transaction(fn () => $confirmacao->save()); // savepoint: a repetida não aborta a transação
+            } catch (UniqueConstraintViolationException) {
+                return $this->confirmacoesCliente()->where('tipo', $tipo)->firstOrFail();
+            }
+            $this->adicionarRecado(ConfirmacaoCliente::TIPOS[$tipo]['recado'], $cliente);
+
+            return $confirmacao;
+        });
+    }
+
+    // Só a CITEC desfaz (ex.: a cliente confirmou por engano); fica um recado de quem desfez.
+    public function desfazerConfirmacao(string $tipo, Usuario $quem): void
+    {
+        DB::transaction(function () use ($tipo, $quem) {
+            if ($this->confirmacoesCliente()->where('tipo', $tipo)->delete() > 0) {
+                $this->adicionarRecado('Desfez a confirmação do cliente: '.ConfirmacaoCliente::TIPOS[$tipo]['selo'].'.', $quem);
+            }
+        });
     }
 
     // O formulário de registro de software confirmado (null = nenhum enviado).

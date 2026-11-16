@@ -299,6 +299,12 @@ class Usuario extends Autenticavel
         return in_array($this->perfil, PreviaAcessos::PERFIS_LIGADOS_A_PROJETOS, true);
     }
 
+    // A professora cliente: confirma no projeto dela (protótipo validado, liberado para apresentação).
+    public function ehCliente(): bool
+    {
+        return $this->perfil === 'cliente';
+    }
+
     public function ehCitec(): bool
     {
         return $this->perfil === 'citec';
