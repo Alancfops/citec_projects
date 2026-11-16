@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\Etapa;
+use App\Models\Projeto;
+use App\Models\Quadro;
+use App\Models\Recado;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+// Formulário de novo projeto / editar projeto, dentro do painel do quadro. Status não entra aqui:
+// projeto novo começa "Não iniciado" e depois segue as etapas.
+class FormularioProjeto extends Component
+{
+    // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
+    public function boot(): void
+    {
+        $this->authorize('editar_projetos');
+    }
+
+    private const CAMPOS = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
+        'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
+
+    #[Locked]
+    public Quadro $quadro;
+
+    #[Locked]
+    public ?Projeto $projeto = null;
+
+    public ?string $nome = '';
+
+    public ?string $professor_cliente = '';
+
+    public ?string $aluno_solicitante = '';
+
+    public ?string $devs_texto = '';
+
+    public ?string $curso_setor_solicitante = '';
+
+    public ?string $finalidade = '';
+
+    public ?string $finalidade_outro = '';
+
+    public ?string $orientador = '';
+
+    // Matrículas e usuários CESMAC com acesso ao projeto (Desenvolvedor e Cliente), separados por vírgula.
+    public ?string $logins_texto = '';
+
+    // Só no projeto novo: vira o primeiro recado das observações (depois, recados se escrevem na janela).
+    public ?string $observacao = '';
+
+    // Só no projeto novo: a etapa em que ele entra (as anteriores ficam concluídas). "concluido" = todas.
+    public string $etapa = '';
+
+    public function mount(Quadro $quadro, ?Projeto $projeto = null, string $etapa = ''): void
+    {
+        abort_if($projeto && $projeto->quadro_id !== $quadro->id, 404);
+        $this->etapa = Etapa::destinoValido($etapa) ? $etapa : Etapa::NOMES[0];
+
+        if ($projeto) {
+            foreach (self::CAMPOS as $campo) {
+                $this->{$campo} = $projeto->{$campo};
+            }
+        }
+    }
+
+    public function salvar(): void
+    {
+        foreach (Projeto::normalizarEntrada($this->only(self::CAMPOS)) as $campo => $valor) {
+            $this->{$campo} = $valor;
+        }
+
+        $novo = ! $this->projeto;
+        $this->observacao = $novo ? trim((string) $this->observacao) : '';
+        $regras = Projeto::regras() + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
+
+        try {
+            $dados = $this->validate($regras, Projeto::mensagens());
+        } catch (ValidationException $erro) {
+            $this->dispatch('formulario-com-erro'); // o foco vai para o primeiro campo inválido
+            throw $erro;
+        }
+
+        unset($dados['observacao']);
+        $projeto = $this->projeto ?? new Projeto;
+        $projeto->fill($dados);
+        // Criar e já levar à etapa escolhida: tudo ou nada, para não sobrar projeto na etapa errada.
+        DB::transaction(function () use ($novo, $projeto) {
+            $this->quadro->projetos()->save($projeto);
+            if ($novo && Etapa::destinoValido($this->etapa) && $this->etapa !== Etapa::NOMES[0]) {
+                $projeto->moverPara($this->etapa === 'concluido' ? null : $this->etapa);
+            }
+            if ($novo && $this->observacao !== '') {
+                $projeto->adicionarRecado($this->observacao, auth()->user());
+            }
+        });
+
+        $this->dispatch('projeto-salvo', id: $projeto->id);
+    }
+
+    public function render(): View
+    {
+        return view('livewire.formulario-projeto');
+    }
+}

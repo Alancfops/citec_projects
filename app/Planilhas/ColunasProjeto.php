@@ -1,0 +1,173 @@
+<?php
+
+namespace App\Planilhas;
+
+use App\Models\Etapa;
+use App\Models\Projeto;
+use Normalizer;
+
+// As colunas da planilha de projetos: a mesma ordem na exportação e no modelo de importação; a leitura
+// aceita outras grafias e ordens do cabeçalho (os dois modelos de planilha do setor e as antigas).
+class ColunasProjeto
+{
+    // Campo => rótulo exportado, na ordem da planilha: só o que aparece nos dois modelos do setor
+    // (sem Contato). A última coluna é o Status (quadro) ou a Etapa do registro.
+    public const CAMPOS = [
+        'nome' => 'Projeto',
+        'devs_texto' => 'Dev(s)',
+        'professor_cliente' => 'Professor(a)',
+        'aluno_solicitante' => 'Aluno solicitante',
+        'curso_setor_solicitante' => 'Curso',
+        'orientador' => 'Orientador',
+    ];
+
+    // Matrículas e usuários CESMAC com acesso ao projeto: só na planilha de quem edita projetos (dado pessoal),
+    // antes da última coluna.
+    public const MATRICULAS = 'Matrículas';
+
+    // Rótulos das mensagens de erro da importação (inclui os campos que a planilha ainda pode trazer).
+    public const ROTULOS = [
+        ...self::CAMPOS,
+        'logins_texto' => self::MATRICULAS,
+        'finalidade' => 'Finalidade',
+        'finalidade_outro' => 'Finalidade',
+        'observacao' => 'Observação',
+        'status' => 'Status',
+    ];
+
+    // Guia da tela de importar (o que a planilha pode ter): coluna, outros nomes aceitos no cabeçalho e o
+    // que escrever nela. Só a primeira é obrigatória. Acompanha SINONIMOS e as listas do ImportadorProjetos.
+    public const GUIA = [
+        ['coluna' => 'Projeto', 'obrigatoria' => true, 'tambem' => 'Nome do projeto, Título', 'valores' => 'O nome do projeto. Nome repetido em várias linhas vira um projeto só.'],
+        ['coluna' => 'Dev(s)', 'obrigatoria' => false, 'tambem' => 'Devs, Desenvolvedores', 'valores' => 'Nomes separados por vírgula, ponto e vírgula ou “e”.'],
+        ['coluna' => 'Professor(a)', 'obrigatoria' => false, 'tambem' => 'Professor, Professora responsável, Cliente', 'valores' => '“Isabele (aluno Luiz)” separa professora e aluno solicitante.'],
+        ['coluna' => 'Aluno solicitante', 'obrigatoria' => false, 'tambem' => 'Aluno, Solicitante', 'valores' => 'Na planilha de TCC (com a coluna Tipo), o Aluno entra como dev.'],
+        ['coluna' => 'Curso', 'obrigatoria' => false, 'tambem' => 'Setor, Curso/setor', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Orientador', 'obrigatoria' => false, 'tambem' => 'Orientadora', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'TCC, Mestrado, Pós-graduação ou Uso interno; outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC.'],
+        ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Matrículas', 'obrigatoria' => false, 'tambem' => 'Matrícula, Login CESMAC, Acesso CESMAC', 'valores' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só esse projeto.'],
+        ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
+        ['coluna' => 'Requisitos, Prototipagem, Desenvolvimento, Validação, Publicação', 'obrigatoria' => false, 'tambem' => 'Design (no lugar de Prototipagem)', 'valores' => 'Uma coluna por etapa: Pendente, Em andamento, Em revisão ou Concluída.'],
+        ['coluna' => 'Tipo', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'Planilha de TCC: Projeto ou Artigo; os artigos ficam de fora.'],
+    ];
+
+    // O guia da tela de importar: sem a linha das matrículas para quem não edita projetos (a coluna é ignorada).
+    public static function guia(bool $comMatriculas): array
+    {
+        return array_values(array_filter(self::GUIA, fn (array $coluna) => $comMatriculas || $coluna['coluna'] !== self::MATRICULAS));
+    }
+
+    // Grafias aceitas no cabeçalho (já normalizadas: minúsculas, sem acento, só letras e números).
+    private const SINONIMOS = [
+        'nome' => ['nome', 'nomedoprojeto', 'projeto', 'nomeprojeto', 'titulo'],
+        'professor_cliente' => ['professorcliente', 'professor', 'cliente', 'professoracliente', 'professora', 'professorresponsavel', 'professoraresponsavel', 'responsavel'],
+        'aluno_solicitante' => ['alunosolicitante', 'aluno', 'alunoa', 'solicitante'],
+        'devs_texto' => ['devs', 'dev', 'desenvolvedor', 'desenvolvedores', 'devsresponsaveis', 'devresponsavel'],
+        'curso_setor_solicitante' => ['cursosetor', 'curso', 'setor', 'cursosetorsolicitante', 'setorsolicitante'],
+        'finalidade' => ['finalidade'],
+        'orientador' => ['orientador', 'orientadora', 'orientacao'],
+        'observacao' => ['observacao', 'observacoes', 'obs', 'observacoesgerais', 'comentario', 'comentarios', 'nota', 'notas', 'anotacoes'],
+        'status' => ['status', 'situacao'],
+        'logins_texto' => ['matriculas', 'matricula', 'logincesmac', 'loginscesmac', 'acessocesmac', 'usuariocesmac', 'usuarioscesmac'],
+        'semestre' => ['semestre'],
+        // Modelo "TCC" do setor: Projeto ou Artigo.
+        'tipo' => ['tipo'],
+        'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
+        // Exportação do registro: reconhecida para não virar "coluna ignorada", mas não é importada.
+        'etapa_registro' => ['etapadoregistro', 'etapaderegistro'],
+    ];
+
+    // Sem semestre = modelo de importação (o semestre é o do quadro aberto).
+    public static function cabecalho(bool $comSemestre = true, string $ultima = 'Status', bool $comMatriculas = false): array
+    {
+        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...($comMatriculas ? [self::MATRICULAS] : []), $ultima];
+    }
+
+    // Uma linha da planilha para o projeto; no registro, a última coluna é a etapa do registro.
+    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $registro = false, bool $comMatriculas = false): array
+    {
+        return [
+            ...($comSemestre ? [(string) $projeto->quadro?->semestre] : []),
+            $projeto->nome,
+            $projeto->devs_texto,
+            $projeto->professor_cliente,
+            $projeto->aluno_solicitante,
+            $projeto->curso_setor_solicitante,
+            $projeto->orientador,
+            ...($comMatriculas ? [$projeto->logins_texto] : []),
+            $registro ? $projeto->rotuloEtapaRegistro() : $projeto->rotuloStatus(),
+        ];
+    }
+
+    // Campo (ou "etapa:<nome>") que um título de coluna representa; null se não reconhecido.
+    public static function campoDoTitulo(?string $titulo): ?string
+    {
+        $chave = preg_replace('/[^a-z0-9]/', '', self::normalizar($titulo));
+        foreach (self::SINONIMOS as $campo => $grafias) {
+            if (in_array($chave, $grafias, true)) {
+                return $campo;
+            }
+        }
+        // Pela chave (planilhas antigas: "Design") ou pelo rótulo atual ("Prototipagem").
+        foreach (Etapa::NOMES as $nome) {
+            if ($chave === $nome || $chave === preg_replace('/[^a-z0-9]/', '', self::normalizar(Etapa::ROTULOS_NOME[$nome]))) {
+                return "etapa:{$nome}";
+            }
+        }
+
+        return null;
+    }
+
+    // O que o sistema faz com a coluna, para a prévia ("Título" → "Projeto"); null se ela não é importada
+    // (Semestre e afins vêm do arquivo exportado). Na planilha de TCC o Aluno é dev.
+    public static function rotuloDoCampo(string $campo, bool $modeloTcc = false): ?string
+    {
+        if (str_starts_with($campo, 'etapa:')) {
+            return 'Etapa '.Etapa::ROTULOS_NOME[substr($campo, 6)];
+        }
+
+        return match (true) {
+            $campo === 'tipo' => 'Tipo (artigos ficam de fora)',
+            $modeloTcc && $campo === 'aluno_solicitante' => 'Dev(s)',
+            $campo === 'finalidade_outro' => null,
+            default => self::ROTULOS[$campo] ?? null,
+        };
+    }
+
+    // Minúsculas, sem acento e com espaços simples (para comparar textos digitados à mão).
+    public static function normalizar(?string $texto): string
+    {
+        $semAcento = preg_replace('/\p{Mn}/u', '', Normalizer::normalize(trim((string) $texto), Normalizer::FORM_D));
+
+        return preg_replace('/\s+/', ' ', mb_strtolower(str_replace(['-', '_'], ' ', $semAcento)));
+    }
+
+    // "Busca: “ia”. Status: Concluído" — os filtros da tela, para o aviso antes de exportar, o PDF e
+    // a linha de resumo da planilha (o mesmo texto nos três). Vazio = sem filtro.
+    public static function descreverFiltros(array $filtros): string
+    {
+        $partes = [];
+        if (filled($filtros['q'] ?? null)) {
+            $partes[] = "Busca: “{$filtros['q']}”";
+        }
+        if (in_array($filtros['status'] ?? null, Projeto::STATUS, true)) {
+            $partes[] = 'Status: '.Projeto::rotuloDoStatus($filtros['status']);
+        }
+        $finalidades = array_intersect(explode(',', (string) ($filtros['finalidade'] ?? '')), [...Projeto::FINALIDADES, Projeto::FILTRO_SEM_FINALIDADE]);
+        if ($finalidades !== []) {
+            $partes[] = 'Finalidade: '.implode(', ', array_map(fn ($chave) => Projeto::ROTULOS_FINALIDADE[$chave] ?? 'Não informada', $finalidades));
+        }
+        if (isset(Projeto::ROTULOS_ETAPA_REGISTRO[$filtros['etapa'] ?? ''])) {
+            $partes[] = 'Etapa: '.Projeto::ROTULOS_ETAPA_REGISTRO[$filtros['etapa']];
+        }
+
+        return implode('. ', $partes);
+    }
+
+    // Evita que o Excel trate o texto como fórmula (=, +, -, @ no início).
+    public static function semFormula(?string $valor): ?string
+    {
+        return $valor !== null && $valor !== '' && str_contains('=+-@', $valor[0]) ? "'{$valor}" : $valor;
+    }
+}

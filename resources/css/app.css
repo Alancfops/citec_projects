@@ -1,0 +1,424 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../../app';
+
+/* dark: responde à classe .dark no <html> (escolha salva ou tema do sistema; ver layouts/app). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  /* Paleta das telas de referência do Lovable ("Paleta sugerida", passada pelo usuário em 08/10/2026):
+     azul #1D4ED8 para seleção, links e etapa atual; amarelo #FACC15 só na ação principal; neutros
+     slate (#F8FAFC fundo, #F1F5F9 colunas, #E2E8F0 bordas, #0F172A texto, #475569 texto secundário);
+     verde (emerald) para o concluído. Escalas = as do Tailwind v3, que batem com esses hexadecimais. */
+  --color-primary: #1d4ed8;
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #1d4ed8;
+  --color-primary-700: #1e40af;
+  --color-primary-800: #1e3a8a;
+  --color-primary-900: #172554;
+
+  /* Amarelo da ação principal: decorativo, nunca como cor de texto; texto escuro por cima. */
+  --color-accent: #facc15;
+  --color-accent-50: #fefce8;
+  --color-accent-100: #fef9c3;
+  --color-accent-200: #fef08a;
+  --color-accent-300: #fde047;
+  --color-accent-400: #facc15;
+  --color-accent-500: #eab308;
+  --color-accent-600: #ca8a04;
+  --color-accent-700: #a16207;
+  --color-accent-800: #854d0e;
+  --color-accent-900: #713f12;
+
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+
+  --shadow-cartao: 0 2px 3px rgb(15 23 43 / 0.025), 0 5px 15px rgb(15 23 43 / 0.025);
+
+  /* Pontos de troca do layout acompanhando a escala (abaixo). Media query em rem não segue o font-size
+     do html, por isso os valores já vêm multiplicados. Celular (sm, md): padrão × 1,1, como a base de
+     110%. Computador (lg em diante): × 0,99, como o zoom de 90% sobre os 110% que o usuário achou mais
+     confortável no computador (26/10/2026). */
+  --breakpoint-sm: 44rem;
+  --breakpoint-md: 52.8rem;
+  --breakpoint-lg: 63.36rem;
+  --breakpoint-xl: 79.2rem;
+  --breakpoint-2xl: 95.04rem;
+}
+
+/* Celular: base 10% maior que a do navegador (23/10/2026; respeita quem já aumentou a fonte padrão).
+   Computador (a partir do md): 90% disso, 99% (26/10/2026: o zoom de 90% ficou mais confortável no
+   monitor). Tudo em rem acompanha: textos, espaçamentos, ícones. Medidas novas: rem, não px. */
+html {
+  font-size: 110%;
+}
+
+@media (width >= 52.8rem) {
+  html {
+    font-size: 99%;
+  }
+}
+
+/* Janela ou painel aberto (painel do projeto, busca geral, novo semestre, filtros do celular): a página
+   de trás não rola. Quem trava marca data-trava-rolagem (nos x-show, ligado ao estado: o Alpine tira o
+   atributo quando fecha). */
+html:has([data-trava-rolagem]) {
+  overflow: hidden;
+}
+
+/* Tela de login (prévia): a estampa de Cesmaquinhos no lado azul e o Cesmaquinho que espia por cima
+   do cartão. As poses ficam empilhadas e só a .ativa aparece; o estado (Alpine) inclina, levanta ou
+   mostra o "zzz". Sem animação para quem pede menos movimento. */
+.estampa-login {
+  position: absolute;
+  inset: -4rem;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 1.1rem 0.6rem;
+  align-items: end;
+  opacity: 0.15;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+
+.estampa-login img {
+  width: 100%;
+  height: 4rem;
+  object-fit: contain;
+}
+
+.estampa-login img:nth-child(2n) {
+  translate: 0 1.6rem;
+}
+
+.cesmaquinho {
+  position: absolute;
+  z-index: 0;
+  left: calc(var(--recuo) - 0.6rem); /* a imagem tem uma sobra transparente à esquerda */
+  bottom: calc(100% - 5.25rem);
+  width: 14rem;
+  height: 13.5rem;
+  transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.cesmaquinho img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 13.5rem;
+  scale: 0.92;
+  opacity: 0;
+  transition: opacity 0.18s, scale 0.3s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.cesmaquinho img.ativa,
+.cesmaquinho[data-estado='inicio'] img[data-pose='olhos-abertos'] {
+  opacity: 1;
+  scale: 1;
+}
+
+.cesmaquinho img[data-pose='sono'] {
+  height: 12.5rem;
+}
+
+.cesmaquinho[data-estado='usuario'] {
+  transform: translateY(-0.9rem) rotate(-5deg);
+}
+
+.cesmaquinho[data-estado='erro'] {
+  transform: translateY(-0.5rem);
+}
+
+.fala-cesmaquinho {
+  position: absolute;
+  z-index: 20;
+  /* --cabeca: onde termina a cabeça de cada pose (a acenando é mais larga por causa do braço). O balão
+     nunca passa da borda do cartão, então não encosta na lateral do celular. */
+  --cabeca: 7.2rem;
+  left: calc(var(--recuo) + var(--cabeca));
+  bottom: calc(100% + 4.75rem);
+  width: max-content;
+  max-width: min(11rem, calc(100% - var(--recuo) - var(--cabeca) - 0.5rem));
+  transition: left 0.3s, max-width 0.3s;
+  border-radius: 0.75rem;
+  background: #fff; /* balão sempre branco com texto escuro, também no tema escuro */
+  padding: 0.45rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0f172a;
+  box-shadow: 0 8px 20px rgba(15, 23, 43, 0.15);
+}
+
+.fala-cesmaquinho[data-pose='acenando'] { --cabeca: 9rem; }
+.fala-cesmaquinho[data-pose='espiando'] { --cabeca: 8.4rem; }
+.fala-cesmaquinho[data-pose='tapando-olhos'] { --cabeca: 7.5rem; }
+.fala-cesmaquinho[data-pose='piscando'] { --cabeca: 6.6rem; }
+
+/* Computador: o Cesmaquinho fica centralizado sobre o cartão (cada pose centrada pela própria largura).
+   --meia = metade da largura da pose; balão e "zzz" seguem a cabeça a partir do centro. */
+@media (width >= 52.8rem) { /* = md */
+  .cesmaquinho { left: calc(50% - 7rem); }
+  .cesmaquinho img { left: 50%; translate: -50% 0; }
+  .fala-cesmaquinho {
+    --meia: 3.9rem;
+    left: calc(50% - var(--meia) + var(--cabeca));
+    max-width: min(11rem, calc(50% + var(--meia) - var(--cabeca) - 0.5rem));
+  }
+  .fala-cesmaquinho[data-pose='acenando'] { --meia: 4.75rem; }
+  .fala-cesmaquinho[data-pose='espiando'] { --meia: 4.3rem; }
+  .fala-cesmaquinho[data-pose='tapando-olhos'] { --meia: 4.35rem; }
+  .fala-cesmaquinho[data-pose='piscando'] { --meia: 3.6rem; }
+  .fala-cesmaquinho[data-pose='maos-na-cintura'] { --meia: 4.15rem; }
+  .zzz-cesmaquinho { left: calc(50% + 2.3rem); }
+}
+
+.fala-cesmaquinho::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  bottom: -0.3rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  background: inherit;
+  rotate: 45deg;
+}
+
+.zzz-cesmaquinho {
+  position: absolute;
+  z-index: 20;
+  left: calc(var(--recuo) + 6.4rem);
+  bottom: calc(100% + 3.5rem);
+  font-weight: 800;
+  color: var(--color-slate-600);
+}
+
+.zzz-cesmaquinho span {
+  display: inline-block;
+  animation: zzz 1.8s ease-in-out infinite;
+}
+
+.zzz-cesmaquinho span:nth-child(2) {
+  font-size: 0.95rem;
+  animation-delay: 0.3s;
+}
+
+.zzz-cesmaquinho span:nth-child(3) {
+  font-size: 1.2rem;
+  animation-delay: 0.6s;
+}
+
+@keyframes zzz {
+  0%, 100% { translate: 0 0; opacity: 0.35; }
+  50% { translate: 0 -0.4rem; opacity: 1; }
+}
+
+.treme {
+  animation: treme 0.4s;
+}
+
+@keyframes treme {
+  20%, 60% { translate: -0.4rem 0; }
+  40%, 80% { translate: 0.4rem 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cesmaquinho, .cesmaquinho img, .fala-cesmaquinho { transition: none; }
+  .zzz-cesmaquinho span, .treme { animation: none; }
+  .botao-cesmac, .botao-cesmac:active { transition: none; transform: none; }
+}
+
+/* Alpine: esconde o que tem x-cloak até o Alpine iniciar (evita a telinha piscar ao carregar). */
+[x-cloak] {
+  display: none !important;
+}
+
+@layer components {
+  /* Ação principal: amarela, texto escuro (slate-800 sobre yellow-400: 9:1). */
+  .botao-acao {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-bold text-slate-800 hover:bg-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  .botao-primario {
+    @apply inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  .botao-secundario {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  /* "Entrar com CESMAC": secundário que parece botão de verdade. Sombra leve parado; ao passar o mouse,
+     contorno e fundo azuis e a sombra cresce; ao clicar, afunda (desce 1px, sem sombra, azul mais forte).
+     As cores vêm das variáveis, então o modo escuro acompanha (a regra .dark está lá embaixo). */
+  .botao-cesmac {
+    @apply cursor-pointer shadow-sm transition-[background-color,border-color,color,box-shadow,transform] duration-150;
+  }
+  .botao-cesmac:hover {
+    border-color: var(--color-primary-300);
+    background-color: var(--color-primary-50);
+    color: var(--color-primary-700);
+    box-shadow: 0 4px 10px -2px rgb(29 78 216 / 0.18);
+  }
+  .botao-cesmac:active {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-100);
+    box-shadow: none;
+    transform: translateY(1px);
+  }
+
+  .botao-texto {
+    @apply inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  /* Ação destrutiva (excluir semestre, excluir projeto): contorno vermelho; preenche de vermelho ao passar o mouse
+     ou ao tocar/clicar (no celular não há hover, só o :active). */
+  .botao-perigo {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-red-600 px-3 text-[0.8125rem] font-semibold text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600;
+  }
+
+  .botao-perigo:active {
+    @apply border-red-700 bg-red-700 text-white;
+  }
+
+  @media (hover: hover) {
+    .botao-perigo:hover {
+      @apply border-red-600 bg-red-600 text-white;
+    }
+  }
+
+  /* Botão de ícone transparente (tema, fechar, menu). */
+  .botao-icone {
+    @apply inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  /* Sobretítulo azul pequeno em caixa alta (janelas, painel de busca). */
+  .sobretitulo {
+    @apply block text-[0.6875rem] font-extrabold tracking-wide text-primary uppercase;
+  }
+
+  .campo {
+    @apply block w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-primary focus:bg-white focus:outline-2 focus:outline-primary;
+  }
+
+  .campo-com-erro {
+    @apply border-red-600 bg-red-50 focus:border-red-600 focus:outline-red-600;
+  }
+
+  .rotulo-campo {
+    @apply block text-xs font-semibold text-slate-700;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------
+   Modo escuro (como nas telas do Lovable: fundo azul-acinzentado escuro, cartões um tom acima).
+   - neutros (slate) invertidos: fundo escuro, texto claro;
+   - tons claros das cores (50–200), usados como fundo de selo/pílula/seleção, viram versões escuras
+     do mesmo tom;
+   - textos coloridos sobem para um tom mais claro da mesma família (contraste WCAG AA).
+   O amarelo da ação principal não muda. Como o Tailwind gera as classes a partir dessas variáveis, as
+   views não precisam de dark: em tudo.
+   ------------------------------------------------------------------------------------------------ */
+.dark {
+  color-scheme: dark;
+
+  /* Modo escuro da "Paleta sugerida": página #111827, cartões #1F2937, colunas #182230, bordas
+     #374151, texto #F1F5F9, texto secundário #CBD5E1, azul #60A5FA, amarelo igual. */
+  --color-slate-50: #111827;
+  --color-slate-100: #182230;
+  --color-slate-200: #374151;
+  --color-slate-300: #4b5563;
+  --color-slate-400: #6b7280;
+  --color-slate-500: #9ca3af;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #e5e7eb;
+  --color-slate-900: #f1f5f9;
+
+  /* Azul: o principal vira o claro #60A5FA (texto e preenchimentos levam texto escuro, abaixo); os
+     tons de seleção viram azul-escuro; o "texto sobre seleção" (700) vira #93C5FD. */
+  --color-primary: #60a5fa;
+  --color-primary-600: #60a5fa;
+  --color-primary-50: #172a46;
+  --color-primary-100: #1e3a5f;
+  --color-primary-200: #25497a;
+  --color-primary-300: #2f5d9c;
+  --color-primary-700: #93c5fd;
+  --color-primary-800: #bfdbfe;
+
+  --color-accent-50: #2a2208;
+  --color-accent-100: #382d0a;
+  --color-accent-200: #574612;
+  --color-accent-800: #fde047;
+  --color-accent-900: #fef08a;
+  --color-emerald-50: #0f2e24;
+  --color-emerald-200: #14533f;
+  --color-emerald-600: #22c55e;
+  --color-emerald-700: #4ade80;
+  --color-orange-50: #2c1a0c;
+  --color-orange-100: #4a2c14;
+  --color-orange-700: #fdba74;
+  --color-red-50: #331517;
+  --color-red-100: #4d1d20;
+  --color-red-200: #6b2529;
+
+  --shadow-cartao: 0 2px 6px rgb(0 0 0 / 0.12);
+}
+
+/* Cartões, menus e campos: #1F2937 (bg-white) sobre a página #111827. */
+.dark .bg-white,
+.dark .botao-secundario {
+  background-color: #1f2937;
+}
+/* Campos de formulário: o tom da página, como no Lovable. */
+.dark .campo {
+  background-color: #111827;
+}
+.dark .ring-white {
+  --tw-ring-color: #1f2937;
+}
+
+/* Sobre o azul claro e o amarelo, texto escuro (o azul claro com branco não tem contraste). */
+.dark .bg-primary,
+.dark .botao-primario,
+.dark .bg-accent,
+.dark .botao-acao,
+.dark .bg-emerald-600.text-white {
+  color: #111827;
+}
+
+.dark .text-red-600,
+.dark .text-red-700 { color: #fca5a5; }
+.dark .border-red-600 { border-color: #f87171; }
+.dark .botao-perigo { border-color: #f87171; color: #fca5a5; }
+.dark .botao-perigo:active { border-color: #b91c1c; background-color: #b91c1c; color: #fff; }
+@media (hover: hover) {
+  .dark .botao-perigo:hover { border-color: #dc2626; background-color: #dc2626; color: #fff; }
+  /* O fundo fixo do .dark .botao-secundario ganharia do :hover do .botao-cesmac. */
+  .dark .botao-cesmac:hover { background-color: var(--color-primary-50); }
+}
+.dark .botao-cesmac:active { background-color: var(--color-primary-100); }
+
+/* Ícones SVG cinza (lupa, setas): clareados para aparecer no fundo escuro. */
+.dark img[src*='/icones/'] { filter: brightness(1.7); }
