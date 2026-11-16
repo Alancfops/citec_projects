@@ -185,17 +185,17 @@ class LoginTest extends TestCase
         $this->actingAs($conta);
 
         Livewire::test(TrocarSenha::class)->set('senha', 'curta')->set('senha_confirmation', 'curta')->call('salvar')
-            ->assertHasErrors(['senha' => 'min']);
-        Livewire::test(TrocarSenha::class)->set('senha', 'senha-boa-1')->set('senha_confirmation', 'outra-coisa')->call('salvar')
+            ->assertHasErrors('senha')->assertSee('A senha precisa ter pelo menos 8 caracteres');
+        Livewire::test(TrocarSenha::class)->set('senha', 'Senha2026')->set('senha_confirmation', 'outra-coisa')->call('salvar')
             ->assertHasErrors(['senha' => 'confirmed']);
 
-        Livewire::test(TrocarSenha::class)->set('senha', 'senha-boa-1')->set('senha_confirmation', 'senha-boa-1')->call('salvar')
+        Livewire::test(TrocarSenha::class)->set('senha', 'Senha2026')->set('senha_confirmation', 'Senha2026')->call('salvar')
             ->assertHasNoErrors()
             ->assertRedirect(route('raiz'));
 
         $conta->refresh();
         $this->assertFalse($conta->trocar_senha);
-        $this->assertTrue(Hash::check('senha-boa-1', $conta->password));
+        $this->assertTrue(Hash::check('Senha2026', $conta->password));
         $this->get('/')->assertOk();
     }
 
@@ -222,12 +222,12 @@ class LoginTest extends TestCase
             ->assertHasErrors('codigo')->assertSet('etapa', 'codigo');
 
         $tela->set('codigo', $codigo)->call('conferirCodigo')->assertHasNoErrors()->assertSet('etapa', 'nova-senha')
-            ->set('novaSenha', 'nova-senha-citec')->set('novaSenha_confirmation', 'nova-senha-citec')->call('salvarNovaSenha')
+            ->set('novaSenha', 'NovaSenha2026')->set('novaSenha_confirmation', 'NovaSenha2026')->call('salvarNovaSenha')
             ->assertHasNoErrors()
             ->assertRedirect(route('raiz'));
 
         $this->assertAuthenticatedAs($citec = Usuario::porEmail('citec@cesmac.edu.br'));
-        $this->assertTrue(Hash::check('nova-senha-citec', $citec->password));
+        $this->assertTrue(Hash::check('NovaSenha2026', $citec->password));
     }
 
     public function test_esqueci_a_senha_nao_revela_quem_tem_conta(): void
@@ -250,7 +250,7 @@ class LoginTest extends TestCase
         $codigo = Mail::sent(CodigoRecuperacao::class)->last()->codigo;
 
         Livewire::test(Entrar::class)->set('email', $conta->email)->set('etapa', 'codigo')->set('codigo', $codigo)->call('conferirCodigo')
-            ->set('novaSenha', 'senha-do-bruno')->set('novaSenha_confirmation', 'senha-do-bruno')->call('salvarNovaSenha')
+            ->set('novaSenha', 'Bruno2026')->set('novaSenha_confirmation', 'Bruno2026')->call('salvarNovaSenha')
             ->assertRedirect(route('raiz'));
 
         $this->assertFalse($conta->fresh()->trocar_senha);
@@ -271,7 +271,7 @@ class LoginTest extends TestCase
         $this->actingAs($conta);
         Usuario::whereKey($conta->id)->update(['ativo' => false]);
 
-        Livewire::test(TrocarSenha::class)->set('senha', 'senha-boa-1')->set('senha_confirmation', 'senha-boa-1')->call('salvar')
+        Livewire::test(TrocarSenha::class)->set('senha', 'Senha2026')->set('senha_confirmation', 'Senha2026')->call('salvar')
             ->assertRedirect(route('login'));
 
         $this->assertTrue($conta->fresh()->trocar_senha);
@@ -281,12 +281,73 @@ class LoginTest extends TestCase
     public function test_pular_a_etapa_do_codigo_nao_troca_a_senha(): void
     {
         Livewire::test(Entrar::class)->set('email', 'ana.souza@cesmac.edu.br')->set('etapa', 'nova-senha')->set('codigo', '123456')
-            ->set('novaSenha', 'invasor-123')->set('novaSenha_confirmation', 'invasor-123')->call('salvarNovaSenha')
+            ->set('novaSenha', 'Invasor2026')->set('novaSenha_confirmation', 'Invasor2026')->call('salvarNovaSenha')
             ->assertHasErrors('codigo')
             ->assertNoRedirect();
 
         $this->assertGuest();
         $this->assertTrue(Hash::check(Usuario::SENHA_EXEMPLO, Usuario::porEmail('ana.souza@cesmac.edu.br')->password));
+    }
+
+    // --- Senha nova igual à atual (16/11/2026) ---
+
+    public function test_esqueci_a_senha_recusa_a_mesma_senha_e_o_codigo_continua_valendo(): void
+    {
+        Usuario::porEmail('citec@cesmac.edu.br')->definirSenha('Citec2026');
+        Mail::fake();
+        $tela = Livewire::test(Entrar::class)->set('email', 'citec@cesmac.edu.br')->call('esqueciSenha')->call('enviarCodigo');
+        $codigo = Mail::sent(CodigoRecuperacao::class)->first()->codigo;
+        $tela->set('codigo', $codigo)->call('conferirCodigo');
+
+        $tela->set('novaSenha', 'Citec2026')->set('novaSenha_confirmation', 'Citec2026')->call('salvarNovaSenha')
+            ->assertHasErrors('novaSenha')->assertSee('A senha nova precisa ser diferente da atual.')
+            ->assertSet('etapa', 'nova-senha')->assertNoRedirect();
+        $this->assertGuest();
+
+        // Com outra senha, o mesmo código ainda serve.
+        $tela->set('novaSenha', 'Outra2027')->set('novaSenha_confirmation', 'Outra2027')->call('salvarNovaSenha')
+            ->assertHasNoErrors()->assertRedirect(route('raiz'));
+        $this->assertTrue(Hash::check('Outra2027', Usuario::porEmail('citec@cesmac.edu.br')->password));
+    }
+
+    public function test_sem_o_codigo_certo_nao_revela_se_a_senha_e_a_atual(): void
+    {
+        // Quem chuta a senha atual sem o código recebe o erro do código, não o de "senha igual".
+        Usuario::porEmail('citec@cesmac.edu.br')->definirSenha('Citec2026');
+        Livewire::test(Entrar::class)->set('email', 'citec@cesmac.edu.br')->set('etapa', 'nova-senha')->set('codigo', '123456')
+            ->set('novaSenha', 'Citec2026')->set('novaSenha_confirmation', 'Citec2026')->call('salvarNovaSenha')
+            ->assertHasErrors('codigo')->assertHasNoErrors('novaSenha')->assertDontSee('diferente da atual');
+    }
+
+    public function test_primeiro_acesso_nao_aceita_a_senha_temporaria_como_nova(): void
+    {
+        $conta = $this->contaNova();
+        $temporaria = $this->senhaEnviada();
+        $this->actingAs($conta);
+
+        Livewire::test(TrocarSenha::class)->set('senha', $temporaria)->set('senha_confirmation', $temporaria)->call('salvar')
+            ->assertHasErrors('senha')->assertSee('A senha nova precisa ser diferente da atual.')->assertNoRedirect();
+        $this->assertTrue($conta->fresh()->trocar_senha);
+    }
+
+    public function test_senha_nova_fora_do_formato_diz_o_que_falta(): void
+    {
+        $conta = $this->contaNova();
+        $this->actingAs($conta);
+
+        Livewire::test(TrocarSenha::class)->set('senha', 'abcdefgh1')->set('senha_confirmation', 'abcdefgh1')->call('salvar')
+            ->assertHasErrors('senha')->assertSee('A senha precisa ter pelo menos 1 letra maiúscula e 4 números.');
+        $this->assertTrue($conta->fresh()->trocar_senha);
+    }
+
+    public function test_telas_de_senha_nova_mostram_o_formato(): void
+    {
+        $conta = $this->contaNova();
+        $this->actingAs($conta);
+
+        $html = $this->get(route('senha.trocar'))->getContent();
+        $this->assertSeletor($html, '#senha-requisitos li', 4);
+        $this->assertSeletor($html, '#senha-requisitos', 1, '/4 números/');
     }
 
     // --- Sair ---
@@ -352,7 +413,7 @@ class LoginTest extends TestCase
         Livewire::test(Entrar::class)->set('email', $ana->email)->set('etapa', 'codigo')->set('codigo', $codigo)->call('conferirCodigo')
             ->assertHasErrors('codigo')->assertSet('etapa', 'codigo');
         Livewire::test(Entrar::class)->set('email', $ana->email)->set('etapa', 'nova-senha')->set('codigo', $codigo)
-            ->set('novaSenha', 'senha-da-ana')->set('novaSenha_confirmation', 'senha-da-ana')->call('salvarNovaSenha')
+            ->set('novaSenha', 'AnaSouza2026')->set('novaSenha_confirmation', 'AnaSouza2026')->call('salvarNovaSenha')
             ->assertHasErrors('codigo')->assertNoRedirect();
 
         $this->assertSame($senhaAntes, $ana->fresh()->password);
@@ -370,7 +431,7 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($conta);
         $this->get(route('raiz'))->assertRedirect(route('senha.trocar'));
 
-        Livewire::test(TrocarSenha::class)->set('senha', 'senha-nova-1')->set('senha_confirmation', 'senha-nova-1')->call('salvar')
+        Livewire::test(TrocarSenha::class)->set('senha', 'SenhaNova2026')->set('senha_confirmation', 'SenhaNova2026')->call('salvar')
             ->assertHasNoErrors()->assertRedirect(route('raiz'));
         auth()->user()->refresh(); // numa requisição de verdade a conta é lida de novo do banco
         $this->get(route('raiz'))->assertOk();

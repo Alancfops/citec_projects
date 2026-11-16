@@ -3,6 +3,7 @@
   <p class="text-sm font-semibold text-slate-900">Status do projeto</p>
   <div class="flex flex-wrap items-center justify-between gap-3">
     @include('projetos.pilula-status', ['projeto' => $projeto])
+    @can('editar_projetos')
     <button type="button" wire:click="alternarNaoFinalizado" class="botao-secundario cursor-pointer px-3 py-1.5 text-xs"
             @unless ($projeto->naoFinalizado())
               data-confirmar-titulo="Marcar como não finalizado?" data-confirmar-botao="Marcar como não finalizado"
@@ -10,6 +11,7 @@
             @endunless>
       {{ $projeto->naoFinalizado() ? 'Retomar projeto' : 'Marcar como não finalizado' }}
     </button>
+    @endcan
   </div>
   @error('status')
     <p class="text-xs font-medium text-red-600">{{ $message }}</p>

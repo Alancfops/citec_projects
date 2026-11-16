@@ -4,6 +4,7 @@ namespace Tests\Feature\Telas;
 
 use App\Livewire\AnexosProjeto;
 use App\Livewire\FormularioRegistro;
+use App\Models\Anexo;
 use App\Models\Projeto;
 use App\Models\RegistroSoftware;
 use Illuminate\Http\UploadedFile;
@@ -118,5 +119,52 @@ class FormularioRegistroTest extends TestCase
         $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES))->call('cancelar')->assertSet('etapa', 'ver');
         $this->assertSame(0, RegistroSoftware::count());
         $this->assertSame([], $this->projeto->anexos()->get()->all());
+    }
+
+    // --- Dados sensíveis (16/11/2026): o .docx tem CPF, endereço e telefone dos autores ---
+
+    private function formularioGuardado(): Anexo
+    {
+        $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES))->call('confirmar');
+
+        return $this->projeto->registroSoftware()->firstOrFail()->anexo;
+    }
+
+    public function test_formulario_guardado_so_abre_para_quem_muda_o_registro(): void
+    {
+        $anexo = $this->formularioGuardado();
+        $this->get(route('anexos.show', $anexo))->assertOk(); // CITEC
+
+        $this->entrarComo('marina.costa@cesmac.edu.br'); // Equipe de registro
+        $this->get(route('anexos.show', $anexo))->assertOk();
+
+        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: vê o quadro, não muda o registro
+        $this->get(route('anexos.show', $anexo))->assertForbidden();
+    }
+
+    public function test_formulario_some_dos_anexos_de_quem_nao_muda_o_registro(): void
+    {
+        $anexo = $this->formularioGuardado();
+        $outro = $this->projeto->anexarArquivo(UploadedFile::fake()->create('ata.pdf', 10, 'application/pdf'));
+
+        $this->entrarComo('ana.souza@cesmac.edu.br');
+        Livewire::test(AnexosProjeto::class, ['projeto' => $this->projeto])
+            ->assertDontSeeHtml(route('anexos.show', $anexo))->assertSeeHtml(route('anexos.show', $outro))
+            ->assertDontSee('Formulário de registro')
+            // Nem pelas ações: o anexo "não existe" para ela.
+            ->call('remover', $anexo->id)->call('apelidar', $anexo->id)->assertSet('apelidando', null);
+        $this->assertNotNull($anexo->fresh());
+
+        // Os dados lidos (sem CPF, e-mail e telefone) continuam à vista na janela.
+        Livewire::test(FormularioRegistro::class, ['projeto' => $this->projeto])->assertSee('Bia Rocha Lima')->assertDontSee('000.000.000-00');
+    }
+
+    public function test_equipe_de_registro_ve_o_formulario_nos_anexos(): void
+    {
+        $anexo = $this->formularioGuardado();
+
+        $this->entrarComo('marina.costa@cesmac.edu.br');
+        Livewire::test(AnexosProjeto::class, ['projeto' => $this->projeto])
+            ->assertSeeHtml(route('anexos.show', $anexo))->assertSee('Formulário de registro');
     }
 }

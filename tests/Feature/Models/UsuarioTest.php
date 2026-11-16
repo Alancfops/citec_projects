@@ -297,4 +297,27 @@ class UsuarioTest extends TestCase
         $this->assertSame($senhaAntes, $citec->fresh()->password);
         Mail::assertNothingSent();
     }
+
+    // --- Formato da senha (16/11/2026): 8 caracteres, 4 letras (1 maiúscula e 1 minúscula) e 4 números ---
+
+    public function test_formato_da_senha_aponta_o_que_falta(): void
+    {
+        $this->assertSame([], Usuario::faltasNaSenha('Abcd1234'));
+        $this->assertSame([], Usuario::faltasNaSenha('Ção9876x')); // letra com acento conta
+        $this->assertSame(['4 números'], Usuario::faltasNaSenha('Abcdefgh1'));
+        $this->assertSame(['4 letras'], Usuario::faltasNaSenha('Ab123456'));
+        $this->assertSame(['1 letra maiúscula'], Usuario::faltasNaSenha('abcd1234'));
+        $this->assertSame(['1 letra minúscula'], Usuario::faltasNaSenha('ABCD1234'));
+        $this->assertSame(['8 caracteres', '4 letras', '1 letra maiúscula', '4 números'], Usuario::faltasNaSenha('ab1'));
+    }
+
+    public function test_senha_temporaria_ja_segue_o_formato(): void
+    {
+        Mail::fake();
+        foreach (range(1, 30) as $i) {
+            Usuario::criarComSenhaTemporaria(['nome' => "Pessoa {$i}", 'email' => "pessoa{$i}@parceiro.com.br", 'perfil' => 'professora']);
+            $senha = Mail::sent(SenhaTemporaria::class)->last()->senha;
+            $this->assertSame([], Usuario::faltasNaSenha($senha), $senha);
+        }
+    }
 }

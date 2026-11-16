@@ -12,10 +12,12 @@
 <div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false, filtros: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false; filtros = false">
   @include('partials.menu-lateral', ['area' => 'registro'])
   @php $filtrosExportacao = collect($filtros)->only(['q', 'etapa'])->all(); @endphp
+  @can('exportar_registro')
   @include('partials.janela-exportar', [
     'rota' => 'quadros.registro.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
     'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
   ])
+  @endcan
 
   <div class="flex min-w-0 flex-1 flex-col md:min-h-0">
   <header class="border-b border-slate-200 bg-white">
@@ -28,14 +30,16 @@
       </div>
       {{-- Computador: as ações à vista. Celular: no menu ⋯. --}}
       <div class="hidden items-center gap-2 md:flex">
+@can('exportar_registro')
         <button type="button" aria-haspopup="dialog" aria-controls="janela-exportar" x-on:click="exportar = true" class="botao-secundario h-9 cursor-pointer px-3 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 12v1.5h10V12"/></svg>
           Exportar
         </button>
+@endcan
         <span class="mx-1.5 h-6 w-px bg-slate-200" aria-hidden="true"></span>
         @include('partials.alternar-tema')
       </div>
-      @include('partials.menu-acoes')
+      @include('partials.menu-acoes', ['exportar' => Gate::allows('exportar_registro')])
     </div>
   </header>
 

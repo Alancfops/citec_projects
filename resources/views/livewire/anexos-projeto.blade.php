@@ -10,6 +10,7 @@
 <section id="anexos-projeto-{{ $projeto->id }}" aria-labelledby="anexos-titulo-{{ $projeto->id }}" class="rounded-lg border border-slate-200 bg-white p-4">
   <div class="relative flex flex-wrap items-center justify-between gap-2">
     <h3 id="anexos-titulo-{{ $projeto->id }}" class="text-sm font-semibold text-slate-900">Anexos</h3>
+    @can('anexos')
     <div class="flex gap-1.5">
       <label for="anexo-arquivo-{{ $projeto->id }}"
              class="relative cursor-pointer rounded-md border border-dashed border-primary-300 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
@@ -21,6 +22,7 @@
               aria-expanded="{{ $formularioLink && ! $substituindo ? 'true' : 'false' }}" aria-controls="anexo-link-{{ $projeto->id }}"
               class="cursor-pointer rounded-md border border-dashed border-primary-300 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">+ Link</button>
     </div>
+    @endcan
 
     @if ($formularioLink && ! $substituindo)
       @include('anexos.formulario-link')
@@ -49,6 +51,9 @@
             @else
               <a href="{{ route('anexos.show', $anexo) }}" target="_blank"
                  class="block truncate rounded text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $anexo->rotulo() }}</a>
+              @if ($anexo->apelido)
+                <p class="truncate text-xs text-slate-500">{{ $anexo->nome }}</p>
+              @endif
               <p class="text-xs text-slate-500">
                 @if ($anexo->id === $formularioRegistro)
                   <span data-formulario-registro class="mb-0.5 block w-fit rounded bg-primary-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-primary-700">Formulário de registro</span>
@@ -57,8 +62,12 @@
               </p>
             @endif
           </div>
+          @can('anexos')
           <div class="flex shrink-0 gap-0.5">
             @if ($anexo->ehArquivo())
+              <button type="button" wire:click="apelidar({{ $anexo->id }})" aria-controls="anexo-apelido-{{ $anexo->id }}"
+                      aria-expanded="{{ $apelidando === $anexo->id ? 'true' : 'false' }}"
+                      class="text-primary hover:bg-primary-50 {{ $acaoPequena }}">Apelidar<span class="sr-only"> {{ $anexo->rotulo() }}</span></button>
               {{-- Escolher o arquivo novo já troca: marca este anexo no servidor e então envia. --}}
               <label for="anexo-substituto-{{ $anexo->id }}" class="relative text-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-primary {{ $acaoPequena }}">
                 Substituir<span class="sr-only"> {{ $anexo->rotulo() }}</span>
@@ -74,9 +83,13 @@
                     data-confirmar="“{{ $anexo->rotulo() }}” sai dos anexos do projeto{{ $anexo->ehArquivo() ? ' e o arquivo é apagado' : '' }}. Não dá para desfazer."
                     class="text-slate-600 hover:bg-red-50 hover:text-red-700 {{ $acaoPequena }}">Remover<span class="sr-only"> {{ $anexo->rotulo() }}</span></button>
           </div>
+          @endcan
 
           @if ($formularioLink && $substituindo === $anexo->id)
             @include('anexos.formulario-link')
+          @endif
+          @if ($apelidando === $anexo->id)
+            @include('anexos.formulario-apelido')
           @endif
         </li>
       @endforeach

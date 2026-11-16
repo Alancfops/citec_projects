@@ -87,7 +87,7 @@
       <p class="mt-2 text-[0.8125rem] text-slate-600">Use pelo menos {{ \App\Models\Usuario::TAMANHO_MINIMO_SENHA }} caracteres. Depois de salvar, você já entra no sistema.</p>
       @error('codigo')<p id="codigo-erro" role="alert" class="mt-3 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
 
-      @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova'])
+      @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova', 'requisitos' => true])
       @include('partials.campo-senha', ['id' => 'confirmar-senha', 'modelo' => 'novaSenha_confirmation', 'autocomplete' => 'new-password', 'rotulo' => 'Digite a senha de novo'])
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Salvar e entrar</button>

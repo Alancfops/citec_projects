@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Support\PreviaAcessos;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// Recado nas observações do projeto. Sem login, todo recado é da "Equipe CITEC"; quando houver usuários,
-// equipe e autor vêm da conta. Recado não é editado; quem escreveu remove o seu, e a CITEC remove qualquer um.
+// Recado nas observações do projeto. Equipe (o perfil) e autor (o nome) vêm da conta que escreveu e ficam
+// gravados como texto; o recado sem conta (os antigos e os da planilha) é da "Equipe CITEC". Recado não é
+// editado; quem escreveu remove o seu, e a CITEC remove qualquer um.
 class Recado extends Model
 {
     public const MAXIMO = 2000;
@@ -33,10 +35,21 @@ class Recado extends Model
         ];
     }
 
-    // Pelo nome do autor enquanto não há contas; com login, comparar o usuário dono do recado.
-    public function podeSerRemovidoPor(string $equipe, string $autor): bool
+    public function podeSerRemovidoPor(Usuario $usuario): bool
     {
-        return $equipe === self::EQUIPE_PADRAO || $autor === $this->autor;
+        return $usuario->ehCitec() || ($this->usuario_id !== null && $this->usuario_id === $usuario->id);
+    }
+
+    // Cor da etiqueta: a do perfil com esse nome (a equipe fica gravada como o nome do perfil). Visitante,
+    // Personalizado e perfil que não existe mais ficam em cinza.
+    public function cor(): string
+    {
+        return collect(PreviaAcessos::perfis())->firstWhere('nome', $this->equipe)['cor'] ?? 'cinza';
+    }
+
+    public function usuario(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class);
     }
 
     public function projeto(): BelongsTo

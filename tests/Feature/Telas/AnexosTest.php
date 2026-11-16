@@ -4,6 +4,7 @@ namespace Tests\Feature\Telas;
 
 use App\Livewire\AnexosProjeto;
 use App\Models\Projeto;
+use App\Models\Usuario;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -145,5 +146,78 @@ class AnexosTest extends TestCase
 
         $this->get(route('anexos.show', $link))->assertNotFound();
         $this->get('/anexos/999999')->assertNotFound();
+    }
+
+    // --- Apelido do arquivo (16/11/2026) ---
+
+    public function test_arquivo_ganha_apelido_e_mostra_o_nome_original_embaixo(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf('2026-11-16_contrato_assinado_versao_final_revisada.pdf'));
+
+        $this->tela()->call('apelidar', $anexo->id)->assertSet('apelidando', $anexo->id)
+            ->set('apelido', '  Contrato  ')->call('salvarApelido')
+            ->assertSet('apelidando', null)
+            ->assertSee('Contrato')->assertSee('2026-11-16_contrato_assinado_versao_final_revisada.pdf');
+
+        $anexo->refresh();
+        $this->assertSame('Contrato', $anexo->apelido);
+        $this->assertSame('Contrato', $anexo->rotulo());
+        $this->assertSame('PDF', $anexo->rotuloTipo());
+        // O download continua com o nome original (com a extensão).
+        $this->get(route('anexos.show', $anexo))->assertHeader('content-disposition', 'inline; filename=2026-11-16_contrato_assinado_versao_final_revisada.pdf');
+    }
+
+    public function test_apelido_vazio_volta_ao_nome_do_arquivo(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf('ata.pdf'));
+        $anexo->apelidar('Ata da reunião');
+
+        $this->tela()->call('apelidar', $anexo->id)->assertSet('apelido', 'Ata da reunião')
+            ->set('apelido', '   ')->call('salvarApelido');
+
+        $this->assertNull($anexo->fresh()->apelido);
+        $this->assertSame('ata.pdf', $anexo->fresh()->rotulo());
+    }
+
+    public function test_apelido_muito_longo_e_recusado(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf());
+
+        $this->tela()->call('apelidar', $anexo->id)->set('apelido', str_repeat('a', 256))->call('salvarApelido')
+            ->assertHasErrors('apelido');
+        $this->assertNull($anexo->fresh()->apelido);
+    }
+
+    public function test_substituir_o_arquivo_mantem_o_apelido(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf('v1.pdf'));
+        $anexo->apelidar('Manual');
+
+        $anexo->substituirArquivo($this->pdf('v2.pdf'));
+
+        $this->assertSame('Manual', $anexo->fresh()->rotulo());
+        $this->assertSame('v2.pdf', $anexo->fresh()->nome);
+    }
+
+    public function test_link_nao_tem_apelido_de_arquivo_e_anexo_de_outro_projeto_e_ignorado(): void
+    {
+        $link = $this->projeto->anexarLink('https://exemplo.com', 'Site');
+        $deOutro = $this->projetoChamado('S/N')->anexarArquivo($this->pdf());
+
+        $this->tela()->call('apelidar', $link->id)->assertSet('apelidando', null)
+            ->call('apelidar', $deOutro->id)->assertSet('apelidando', null);
+    }
+
+    public function test_quem_nao_anexa_nao_apelida(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf());
+        $this->entrarComo('ana.souza@cesmac.edu.br'); // tem anexos: apelida
+        $this->tela()->call('apelidar', $anexo->id)->assertSet('apelidando', $anexo->id);
+
+        $visitante = new Usuario(['nome' => 'Visitante', 'email' => 'v@parceiro.com.br', 'perfil' => 'personalizado', 'permissoes' => ['ver_quadro']]);
+        $visitante->forceFill(['password' => 'citec12345', 'trocar_senha' => false])->save();
+        $this->actingAs($visitante);
+        $this->tela()->call('apelidar', $anexo->id)->assertForbidden();
+        $this->tela()->assertDontSeeHtml("apelidar({$anexo->id})");
     }
 }

@@ -128,15 +128,19 @@ class Projeto extends Model
         return $this->hasMany(Recado::class)->orderByDesc('recados.created_at')->orderByDesc('recados.id');
     }
 
-    // Recado da "Equipe CITEC" (sem login ainda). O texto é aparado; vazio não vira recado.
-    public function adicionarRecado(string $texto): Recado
+    // Recado da conta que escreveu (perfil e nome) ou, sem conta (planilha, dados de exemplo), da
+    // "Equipe CITEC". O texto é aparado; vazio não vira recado.
+    public function adicionarRecado(string $texto, ?Usuario $autor = null): Recado
     {
         $texto = trim($texto);
         if ($texto === '') {
             throw new \InvalidArgumentException('Recado vazio.');
         }
 
-        return $this->recados()->create(['texto' => $texto, 'equipe' => Recado::EQUIPE_PADRAO, 'autor' => Recado::AUTOR_PADRAO]);
+        $recado = new Recado(['texto' => $texto, 'equipe' => $autor?->nomeDaEquipe() ?? Recado::EQUIPE_PADRAO, 'autor' => $autor?->nome ?? Recado::AUTOR_PADRAO]);
+        $recado->usuario_id = $autor?->id;
+
+        return $this->recados()->save($recado);
     }
 
     // O formulário de registro de software confirmado (null = nenhum enviado).
@@ -435,13 +439,7 @@ class Projeto extends Model
 
         DB::transaction(function () use ($posicao) {
             foreach (Etapa::where('projeto_id', $this->id)->get() as $etapa) {
-                $indice = array_search($etapa->nome, Etapa::NOMES, true);
-                $novo = match (true) {
-                    $indice < $posicao => 'concluida',
-                    $indice > $posicao => 'pendente',
-                    in_array($etapa->estado, ['em_andamento', 'em_revisao'], true) => $etapa->estado,
-                    default => 'em_andamento',
-                };
+                $novo = self::estadoAoMover($etapa, $posicao);
                 if ($novo !== $etapa->estado) {
                     $etapa->estado = $novo;
                     $etapa->saveQuietly(); // sem o recálculo por etapa: um só no fim
@@ -450,6 +448,33 @@ class Projeto extends Model
             $this->recalcularStatus();
         });
         $this->unsetRelation('etapas');
+    }
+
+    // Nomes das etapas que moverPara($destino) mudaria, na ordem do fluxo (para conferir a permissão antes).
+    public function etapasAlteradasAoMover(?string $destino): array
+    {
+        $posicao = $destino === null ? count(Etapa::NOMES) : array_search($destino, Etapa::NOMES, true);
+        if ($posicao === false) {
+            throw new \InvalidArgumentException("Etapa desconhecida: {$destino}");
+        }
+
+        return $this->etapas()->get()
+            ->filter(fn (Etapa $etapa) => self::estadoAoMover($etapa, $posicao) !== $etapa->estado)
+            ->sortBy(fn (Etapa $etapa) => array_search($etapa->nome, Etapa::NOMES, true))
+            ->pluck('nome')->values()->all();
+    }
+
+    // Antes do destino: concluída; depois: pendente; o destino fica em andamento (ou em revisão, se já estava).
+    private static function estadoAoMover(Etapa $etapa, int $posicao): string
+    {
+        $indice = array_search($etapa->nome, Etapa::NOMES, true);
+
+        return match (true) {
+            $indice < $posicao => 'concluida',
+            $indice > $posicao => 'pendente',
+            in_array($etapa->estado, ['em_andamento', 'em_revisao'], true) => $etapa->estado,
+            default => 'em_andamento',
+        };
     }
 
     // Leva o projeto (com etapas, status e observação) para outro semestre, guardando de onde veio.

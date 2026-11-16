@@ -42,6 +42,13 @@ class Anexo extends Model
         ];
     }
 
+    public const MAXIMO_APELIDO = 255;
+
+    public static function regrasApelido(): array
+    {
+        return ['nullable', 'string', 'max:'.self::MAXIMO_APELIDO];
+    }
+
     public static function mensagens(string $campoArquivo): array
     {
         return [
@@ -50,6 +57,7 @@ class Anexo extends Model
             'url.required' => 'Informe o endereço do link.',
             'url.*' => 'Informe um endereço completo, começando com http:// ou https://.',
             'nome.max' => 'O nome pode ter no máximo 255 caracteres.',
+            'apelido.max' => 'O apelido pode ter no máximo '.self::MAXIMO_APELIDO.' caracteres.',
         ];
     }
 
@@ -73,6 +81,17 @@ class Anexo extends Model
         $this->tipo = 'link';
         $this->url = trim($url);
         $this->nome = filled($nome) ? trim($nome) : null;
+    }
+
+    // Nome curto do arquivo na lista; vazio volta a mostrar o nome do arquivo. Substituir o arquivo mantém.
+    public function apelidar(?string $apelido): void
+    {
+        if (! $this->ehArquivo()) {
+            throw new \InvalidArgumentException('Só arquivo tem apelido; o link já tem nome.');
+        }
+
+        $this->apelido = filled($apelido) ? trim($apelido) : null;
+        $this->save();
     }
 
     // O arquivo novo é gravado antes; o antigo só sai depois que o registro foi salvo.
@@ -110,6 +129,22 @@ class Anexo extends Model
         }
     }
 
+    // --- Quem vê ---
+
+    // O formulário de registro confirmado traz CPF, endereço e telefone dos autores (LGPD): só quem muda o
+    // registro (CITEC e Equipe de registro) abre o arquivo. Os outros anexos, quem vê o projeto.
+    public const PERMISSAO_FORMULARIO = 'mudar_etapas_registro';
+
+    public function ehFormularioRegistro(): bool
+    {
+        return RegistroSoftware::where('anexo_id', $this->id)->exists();
+    }
+
+    public function podeSerAbertoPor(Usuario $usuario): bool
+    {
+        return $usuario->pode(self::PERMISSAO_FORMULARIO) || ! $this->ehFormularioRegistro();
+    }
+
     // --- Exibição ---
 
     public function ehArquivo(): bool
@@ -122,9 +157,10 @@ class Anexo extends Model
         return $this->tipo === 'link';
     }
 
+    // Arquivo: o apelido ou o nome do arquivo. Link: o nome ou o endereço.
     public function rotulo(): string
     {
-        return $this->nome ?? (string) $this->url;
+        return $this->apelido ?? $this->nome ?? (string) $this->url;
     }
 
     // Extensão em maiúsculas para o selo do arquivo (PDF, DOCX…); "Link" para links.

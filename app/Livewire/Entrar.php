@@ -140,18 +140,25 @@ class Entrar extends Component
         $this->etapa = 'nova-senha';
     }
 
-    // O código é conferido de novo aqui (a etapa sozinha não vale nada) e deixa de valer.
+    // O código é conferido de novo aqui (a etapa sozinha não vale nada) e deixa de valer. A comparação com a
+    // senha atual vem só depois do código certo: antes, ela diria a quem não tem o código se acertou a senha.
     public function salvarNovaSenha(): void
     {
         $this->validarOuReagir(...TrocarSenha::regras('novaSenha'));
 
         $usuario = Usuario::contaComSenhaPorEmail($this->email);
-        if (! $usuario?->ativo || ! $usuario->redefinirSenhaComCodigo($this->codigo, $this->novaSenha)) {
+        if (! $usuario?->ativo || ! $usuario->conferirCodigo($this->codigo)) {
             $this->etapa = 'codigo';
             $this->recusar('codigo', 'Código errado ou vencido. Peça um novo código.');
 
             return;
         }
+        if ($usuario->ehSenhaAtual($this->novaSenha)) {
+            $this->recusar('novaSenha', Usuario::MENSAGEM_SENHA_IGUAL); // o código continua valendo
+
+            return;
+        }
+        $usuario->redefinirSenhaComCodigo($this->codigo, $this->novaSenha);
 
         $this->abrirSessao($usuario);
         $this->redirectRoute('raiz');

@@ -258,7 +258,8 @@ class UsuariosTest extends TestCase
     {
         $tela = Livewire::test(UsuariosPermissoes::class)->call('novoPerfil')->assertSet('painel', 'perfil')
             ->set('formPerfil.permissoes', ['mudar_etapas']);
-        $this->assertEqualsCanonicalizing(['mudar_etapas', 'ver_quadro'], $tela->get('formPerfil.permissoes'));
+        // "Mudar etapas" é uma lista: marcada sozinha, já vem com todas as etapas.
+        $this->assertEqualsCanonicalizing(['mudar_etapas', 'ver_quadro', ...PreviaAcessos::LISTAS['mudar_etapas']], $tela->get('formPerfil.permissoes'));
 
         $tela->set('formPerfil.permissoes', ['mudar_etapas', 'importar']); // desmarcou "ver o quadro"
         $this->assertSame([], $tela->get('formPerfil.permissoes'));

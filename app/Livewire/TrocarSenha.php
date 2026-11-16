@@ -20,10 +20,14 @@ class TrocarSenha extends Component
     public static function regras(string $campo): array
     {
         return [
-            [$campo => ['required', 'string', 'min:'.Usuario::TAMANHO_MINIMO_SENHA, 'max:200', 'confirmed']],
+            [$campo => ['required', 'string', 'max:200', 'confirmed', function ($atributo, $senha, $falhar) {
+                if ($faltas = Usuario::faltasNaSenha((string) $senha)) {
+                    $ultima = array_pop($faltas);
+                    $falhar('A senha precisa ter pelo menos '.($faltas ? implode(', ', $faltas).' e ' : '').$ultima.'.');
+                }
+            }]],
             [
                 "{$campo}.required" => 'Crie uma senha.',
-                "{$campo}.min" => 'A senha precisa ter pelo menos '.Usuario::TAMANHO_MINIMO_SENHA.' caracteres.',
                 "{$campo}.max" => 'Essa senha é longa demais.',
                 "{$campo}.confirmed" => 'As duas senhas não estão iguais. Digite de novo.',
             ],
@@ -54,6 +58,13 @@ class TrocarSenha extends Component
             session()->invalidate();
             session()->regenerateToken();
             $this->redirectRoute('login');
+
+            return;
+        }
+
+        if ($usuario->ehSenhaAtual($this->senha)) {
+            $this->addError('senha', Usuario::MENSAGEM_SENHA_IGUAL);
+            $this->dispatch('login-erro');
 
             return;
         }

@@ -17,6 +17,7 @@
 <div x-show="menu" x-cloak x-transition.opacity x-on:click="menu = false" aria-hidden="true"
      class="fixed inset-0 z-30 bg-slate-950/20"></div>
 
+@can('semestres')
 {{-- Novo semestre: janela de confirmação. Só existe um próximo semestre possível (a virada segue a
      sequência), então ele vem preenchido; o período sai dele. --}}
 <div x-show="novoSemestre" x-cloak x-bind:data-trava-rolagem="novoSemestre" class="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -52,6 +53,7 @@
     </div>
   </form>
 </div>
+@endcan
 
 {{-- Ocupa a largura da faixa estreita no fluxo, para o conteúdo não ficar por baixo dela. --}}
 <div class="hidden w-[4.25rem] shrink-0 md:block" aria-hidden="true"></div>
@@ -97,12 +99,15 @@
 
   {{-- Áreas: desenvolvimento (o quadro com as etapas do projeto) e registro de software (os concluídos). --}}
   <nav aria-label="Áreas" class="mt-2 flex flex-col gap-1">
+@can('ver_quadro')
     <a href="{{ route('quadros.show', $quadro) }}" @if ($area === 'desenvolvimento') wire:click.prevent="fecharPainel" aria-current="page" @endif data-dica="Desenvolvimento"
        class="{{ $item }} {{ $cores($area === 'desenvolvimento') }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="11" rx="1"/><rect x="11" y="2.5" width="3.5" height="11" rx="1"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Desenvolvimento</span>
     </a>
+@endcan
     {{-- O número: quantos do semestre estão no registro e ainda não foram registrados. --}}
+@can('ver_registro')
     <a href="{{ route('quadros.registro', $quadro) }}" @if ($registro) aria-current="page" @endif data-dica="Registro de software"
        class="relative {{ $item }} {{ $cores($registro) }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><circle cx="8.5" cy="9.5" r="2"/><path d="m7.5 11.3-.7 2.7 1.7-.9 1.7.9-.7-2.7"/></svg>
@@ -112,6 +117,7 @@
         <span class="sr-only">({{ $pendentes }} a registrar)</span>
       @endif
     </a>
+@endcan
   </nav>
 
   <div class="mt-1 flex flex-col gap-1 border-b border-slate-200 pb-4">
@@ -163,11 +169,13 @@
       @endforeach
     </div>
 
+@can('semestres')
     <button type="button" id="abrir-novo-semestre" x-on:click.stop="novoSemestre = true" data-dica="Novo semestre ({{ $proximo }})" aria-haspopup="dialog"
             class="mt-1.5 flex h-10 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-slate-200 bg-white px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap text-slate-700 shadow-[var(--shadow-cartao)] hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start">
       <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Novo semestre</span>
     </button>
+@endcan
   </nav>
 
   {{-- Conta: quem entrou (nome e perfil), "Usuários e permissões" só para quem gerencia usuários e o
