@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Http\Controllers\EntrarComoController;
 use App\Models\Usuario;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -10,7 +11,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
-// Tela de login (03/11/2026). Entra pelo email acadêmico; não há "Criar conta" (quem cadastra é a CITEC).
+// Tela de login (03/11/2026). Desde 13/11/2026 há duas entradas: o login acadêmico (SSO da CESMAC,
+// LoginCesmacController) para as contas acadêmicas, e email e senha para as externas (parcerias e a CITEC,
+// que não existe no SSO). Para as contas acadêmicas, senha e "esqueci a senha" respondem como se a conta não
+// existisse. Não há "Criar conta" (quem cadastra é a CITEC).
 // "Esqueceu a senha?" troca o conteúdo do cartão: email → código de 6 números → senha nova (e já entra).
 // As mensagens são para quem não é da área de tecnologia: dizem o que aconteceu e o que fazer.
 class Entrar extends Component
@@ -57,8 +61,9 @@ class Entrar extends Component
             return;
         }
 
-        // Sem conta, confere contra uma senha qualquer: a resposta leva o mesmo tempo e não revela quem tem acesso.
-        $usuario = Usuario::porEmail($this->email);
+        // Sem conta (ou conta que não usa senha), confere contra uma senha qualquer: a resposta leva o mesmo
+        // tempo e não revela quem tem acesso.
+        $usuario = Usuario::contaComSenhaPorEmail($this->email);
         $senhaCerta = Hash::check($this->senha, $usuario?->password ?? self::HASH_FALSO);
         if (! $usuario || ! $senhaCerta) {
             RateLimiter::hit($chave, 60);
@@ -79,7 +84,7 @@ class Entrar extends Component
 
         RateLimiter::clear($chave);
         $this->abrirSessao($usuario);
-        $usuario->trocar_senha ? $this->redirectRoute('senha.trocar') : $this->redirectIntended(route('raiz'));
+        $usuario->precisaTrocarSenha() ? $this->redirectRoute('senha.trocar') : $this->redirectIntended(route('raiz'));
     }
 
     // --- Esqueci a senha ---
@@ -108,7 +113,7 @@ class Entrar extends Component
         RateLimiter::hit($chave, 600);
 
         // Falha no envio fica no log, mas a tela responde igual (não revela quem tem conta).
-        $usuario = Usuario::porEmail($this->email);
+        $usuario = Usuario::contaComSenhaPorEmail($this->email);
         if ($usuario?->ativo) {
             rescue(fn () => $usuario->enviarCodigoRecuperacao());
         }
@@ -124,7 +129,7 @@ class Entrar extends Component
     {
         $this->validarOuReagir(['codigo' => 'required'], ['codigo.required' => 'Digite o código que chegou no seu email.']);
 
-        if (! Usuario::porEmail($this->email)?->conferirCodigo($this->codigo)) {
+        if (! Usuario::contaComSenhaPorEmail($this->email)?->conferirCodigo($this->codigo)) {
             $this->recusar('codigo', 'Código errado ou vencido. Confira o email ou peça um novo código.');
 
             return;
@@ -135,18 +140,25 @@ class Entrar extends Component
         $this->etapa = 'nova-senha';
     }
 
-    // O código é conferido de novo aqui (a etapa sozinha não vale nada) e deixa de valer.
+    // O código é conferido de novo aqui (a etapa sozinha não vale nada) e deixa de valer. A comparação com a
+    // senha atual vem só depois do código certo: antes, ela diria a quem não tem o código se acertou a senha.
     public function salvarNovaSenha(): void
     {
         $this->validarOuReagir(...TrocarSenha::regras('novaSenha'));
 
-        $usuario = Usuario::porEmail($this->email);
-        if (! $usuario?->ativo || ! $usuario->redefinirSenhaComCodigo($this->codigo, $this->novaSenha)) {
+        $usuario = Usuario::contaComSenhaPorEmail($this->email);
+        if (! $usuario?->ativo || ! $usuario->conferirCodigo($this->codigo)) {
             $this->etapa = 'codigo';
             $this->recusar('codigo', 'Código errado ou vencido. Peça um novo código.');
 
             return;
         }
+        if ($usuario->ehSenhaAtual($this->novaSenha)) {
+            $this->recusar('novaSenha', Usuario::MENSAGEM_SENHA_IGUAL); // o código continua valendo
+
+            return;
+        }
+        $usuario->redefinirSenhaComCodigo($this->codigo, $this->novaSenha);
 
         $this->abrirSessao($usuario);
         $this->redirectRoute('raiz');
@@ -192,6 +204,10 @@ class Entrar extends Component
 
     public function render(): View
     {
-        return view('livewire.entrar')->title('Entrar · Projetos CITEC');
+        return view('livewire.entrar', [
+            'contasEntrarComo' => EntrarComoController::disponivel()
+                ? Usuario::where('ativo', true)->orderBy('nome')->get(['id', 'nome', 'perfil'])
+                : collect(),
+        ])->title('Entrar · Projetos CITEC');
     }
 }

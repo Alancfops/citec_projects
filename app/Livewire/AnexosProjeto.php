@@ -2,21 +2,24 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EnvioComPermissao;
 use App\Models\Anexo;
 use App\Models\Projeto;
+use App\Models\RegistroSoftware;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Livewire\WithFileUploads;
 
 // Anexos na janela do projeto: escolher um arquivo já anexa; link por um formulário curto. Cada anexo
 // pode ser substituído (arquivo por arquivo, link por link) ou removido.
 class AnexosProjeto extends Component
 {
-    use WithFileUploads;
+    use EnvioComPermissao;
 
     #[Locked]
     public Projeto $projeto;
@@ -36,10 +39,22 @@ class AnexosProjeto extends Component
 
     public string $url = '';
 
+    // Arquivo sendo apelidado (só muda pelo servidor, que confere se é deste projeto).
+    #[Locked]
+    public ?int $apelidando = null;
+
+    public string $apelido = '';
+
     public string $nome = '';
+
+    protected function permissaoDoEnvio(): string
+    {
+        return 'anexos';
+    }
 
     public function updatedArquivo(): void
     {
+        $this->authorize('anexos');
         $this->validarEnvio('arquivo');
 
         $this->projeto->anexarArquivo($this->arquivo);
@@ -48,6 +63,7 @@ class AnexosProjeto extends Component
 
     public function abrirLink(): void
     {
+        $this->authorize('anexos');
         $this->cancelar();
         $this->formularioLink = true;
     }
@@ -55,6 +71,7 @@ class AnexosProjeto extends Component
     // Arquivo: mostra o campo para escolher o novo. Link: abre o formulário já preenchido.
     public function substituir(int $id): void
     {
+        $this->authorize('anexos');
         $anexo = $this->anexo($id);
         if (! $anexo) {
             return;
@@ -71,6 +88,7 @@ class AnexosProjeto extends Component
 
     public function updatedSubstituto(): void
     {
+        $this->authorize('anexos');
         $anexo = $this->anexo($this->substituindo);
         if (! $anexo?->ehArquivo()) {
             $this->descartarEnvio('substituto');
@@ -87,6 +105,7 @@ class AnexosProjeto extends Component
 
     public function salvarLink(): void
     {
+        $this->authorize('anexos');
         $this->url = trim($this->url);
         $this->validate(Anexo::regrasLink(), Anexo::mensagens('arquivo'));
 
@@ -99,8 +118,39 @@ class AnexosProjeto extends Component
         $this->cancelar();
     }
 
+    // Abre o balão do apelido já com o atual (só arquivo: o link muda o nome pelo "Substituir").
+    public function apelidar(int $id): void
+    {
+        $this->authorize('anexos');
+        $anexo = $this->anexo($id);
+        if (! $anexo?->ehArquivo()) {
+            return;
+        }
+
+        $this->cancelar();
+        $this->apelidando = $anexo->id;
+        $this->apelido = (string) $anexo->apelido;
+    }
+
+    public function salvarApelido(): void
+    {
+        $this->authorize('anexos');
+        $anexo = $this->anexo($this->apelidando);
+        if (! $anexo?->ehArquivo()) {
+            $this->cancelar();
+
+            return;
+        }
+
+        $this->apelido = trim($this->apelido);
+        $this->validate(['apelido' => Anexo::regrasApelido()], Anexo::mensagens('arquivo'));
+        $anexo->apelidar($this->apelido);
+        $this->cancelar();
+    }
+
     public function remover(int $id): void
     {
+        $this->authorize('anexos');
         $this->anexo($id)?->delete();
         if ($this->substituindo === $id) {
             $this->cancelar();
@@ -109,14 +159,26 @@ class AnexosProjeto extends Component
 
     public function cancelar(): void
     {
-        $this->reset('url', 'nome', 'formularioLink', 'substituindo');
+        $this->reset('url', 'nome', 'formularioLink', 'substituindo', 'apelidando', 'apelido');
         $this->resetValidation();
     }
 
     // Só anexos deste projeto.
     private function anexo(?int $id): ?Anexo
     {
-        return $id ? $this->projeto->anexos()->whereKey($id)->first() : null;
+        return $id ? $this->visiveis()->whereKey($id)->first() : null;
+    }
+
+    // Anexos deste projeto que a conta pode ver: sem a permissão, o formulário de registro (dados
+    // pessoais dos autores) fica de fora da lista e das ações.
+    private function visiveis(): HasMany
+    {
+        $consulta = $this->projeto->anexos();
+        if (Gate::denies(Anexo::PERMISSAO_FORMULARIO)) {
+            $consulta->whereNotIn('id', RegistroSoftware::whereNotNull('anexo_id')->select('anexo_id'));
+        }
+
+        return $consulta;
     }
 
     // Envio recusado (tipo, tamanho) é descartado na hora, para não ficar preso no campo.
@@ -146,7 +208,7 @@ class AnexosProjeto extends Component
     public function render(): View
     {
         return view('livewire.anexos-projeto', [
-            'anexos' => $this->projeto->anexos()->get(),
+            'anexos' => $this->visiveis()->get(),
             'formularioRegistro' => $this->projeto->registroSoftware()->value('anexo_id'),
         ]);
     }

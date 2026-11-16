@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Etapa;
+
 // Perfis e permissões da prévia de 27/10/2026: o catálogo de permissões e os perfis prontos combinados com
 // o usuário. As contas já estão no banco (App\Models\Usuario, desde 03/11/2026) e guardam o id do perfil
 // daqui; quando as permissões passarem a valer de verdade, perfis e permissões vão para o banco também.
@@ -18,6 +20,12 @@ class PreviaAcessos
     public const PERMISSOES = [
         'ver_quadro' => ['Ver o quadro de projetos', 'gerenciador', null],
         'mudar_etapas' => ['Mudar etapas dos projetos', 'gerenciador', 'ver_quadro'],
+        // Quais etapas (16/11/2026): cada equipe mexe só nas suas (ex.: design em Requisitos e Prototipagem).
+        'etapa_requisitos' => ['Etapa '.Etapa::ROTULOS_NOME['requisitos'], 'gerenciador', 'mudar_etapas'],
+        'etapa_design' => ['Etapa '.Etapa::ROTULOS_NOME['design'], 'gerenciador', 'mudar_etapas'],
+        'etapa_desenvolvimento' => ['Etapa '.Etapa::ROTULOS_NOME['desenvolvimento'], 'gerenciador', 'mudar_etapas'],
+        'etapa_validacao' => ['Etapa '.Etapa::ROTULOS_NOME['validacao'], 'gerenciador', 'mudar_etapas'],
+        'etapa_publicacao' => ['Etapa '.Etapa::ROTULOS_NOME['publicacao'], 'gerenciador', 'mudar_etapas'],
         'importar' => ['Importar projetos', 'gerenciador', 'ver_quadro'],
         'exportar' => ['Exportar projetos', 'gerenciador', 'ver_quadro'],
         'editar_projetos' => ['Criar e editar projetos', 'gerenciador', 'ver_quadro'],
@@ -32,23 +40,36 @@ class PreviaAcessos
         'usuarios' => ['Gerenciar usuários e perfis', 'administracao', null],
     ];
 
+    // Permissão que é uma lista de itens: marcá-la sem nenhum item marca todos; desmarcar o último item a tira.
+    public const LISTAS = ['mudar_etapas' => ['etapa_requisitos', 'etapa_design', 'etapa_desenvolvimento', 'etapa_validacao', 'etapa_publicacao']];
+
     // Quem não se encaixa nos perfis: as permissões ficam no próprio usuário, ligadas uma a uma.
     public const PERSONALIZADO = 'personalizado';
 
-    public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'cinza' => 'Cinza'];
+    public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'roxo' => 'Roxo', 'cinza' => 'Cinza'];
+
+    // Perfis ligados a projetos (aluno desenvolvedor e professora cliente): a pessoa vai ver só os
+    // projetos ligados a ela, o que ainda não existe. Não se editam nem se duplicam, para ninguém ganhar
+    // acesso ao quadro antes disso.
+    public const ESCOPO_PROJETOS = 'Vê só os projetos ligados a ele (em breve).';
 
     public static function perfis(): array
     {
         $gerais = ['observacoes', 'anexos'];
+        $etapas = self::LISTAS['mudar_etapas'];
 
         return [
             ['id' => 'citec', 'nome' => 'CITEC', 'cor' => 'azul', 'travado' => true, 'permissoes' => array_keys(self::PERMISSOES)],
             ['id' => 'professora', 'nome' => 'Professora de TCC', 'cor' => 'amarelo', 'travado' => false,
-                'permissoes' => ['ver_quadro', 'mudar_etapas', 'importar', 'exportar', ...$gerais]],
+                'permissoes' => ['ver_quadro', 'mudar_etapas', ...$etapas, 'importar', 'exportar', ...$gerais]],
             ['id' => 'design', 'nome' => 'Equipe de design', 'cor' => 'verde', 'travado' => false,
-                'permissoes' => ['ver_quadro', 'mudar_etapas', ...$gerais]],
+                'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', ...$gerais]],
             ['id' => 'registro', 'nome' => 'Equipe de registro', 'cor' => 'laranja', 'travado' => false,
                 'permissoes' => ['ver_registro', 'mudar_etapas_registro', ...$gerais]],
+            ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'roxo', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
+                'permissoes' => $gerais],
+            ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
+                'permissoes' => ['observacoes']],
         ];
     }
 
@@ -58,6 +79,12 @@ class PreviaAcessos
         $agora = array_values(array_intersect(array_keys(self::PERMISSOES), $agora));
         foreach (array_diff($antes, $agora) as $removida) {
             $agora = array_diff($agora, self::dependentes($removida));
+        }
+        foreach (self::LISTAS as $pai => $itens) {
+            if (! in_array($pai, $agora, true) || array_intersect($itens, $agora) !== []) {
+                continue;
+            }
+            $agora = in_array($pai, $antes, true) ? array_diff($agora, [$pai]) : [...$agora, ...$itens];
         }
         foreach ($agora as $permissao) {
             for ($base = self::PERMISSOES[$permissao][2]; $base !== null; $base = self::PERMISSOES[$base][2]) {

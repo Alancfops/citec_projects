@@ -26,7 +26,7 @@ class UsuariosTest extends TestCase
         $html = $this->get(route('usuarios'))->assertOk()->getContent();
 
         $this->assertSeletor($html, 'h1', 1, 'Usuários e permissões');
-        $this->assertSeletor($html, '#lista-usuarios [data-usuario]', 6);
+        $this->assertSeletor($html, '#lista-usuarios [data-usuario]', 7);
         $this->assertSeletor($html, '#lista-usuarios', 1, '/Professora de TCC/');
         $this->assertSeletor($html, '#lista-usuarios [data-usuario='.$this->id('pedro.nunes@cesmac.edu.br').']', 1, '/Desativado/');
 
@@ -54,21 +54,21 @@ class UsuariosTest extends TestCase
     {
         Mail::fake();
         $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->assertSet('painel', 'usuario')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', ' Bruno.Alves@cesmac.edu.br ')->set('formUsuario.perfil', 'design')
+            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', ' Bruno.Alves@cesmac.edu.br ')->set('formUsuario.perfil', 'citec')
             ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
 
         $bruno = Usuario::porEmail('bruno.alves@cesmac.edu.br');
-        $this->assertSame(['Bruno Alves', 'design', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
+        $this->assertSame(['Bruno Alves', 'citec', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
         Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno.alves@cesmac.edu.br'));
 
-        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 7);
-        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/Equipe de design.*Nunca entrou/s');
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 8);
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/CITEC.*Nunca entrou/s');
         $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/bruno.alves@cesmac.edu.br/');
     }
 
     public function test_janela_do_usuario_novo_explica_a_senha_por_email(): void
     {
-        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.acesso', 'externo')->html();
 
         $this->assertSeletor($html, 'input#usuario-email[type=email]', 1);
         $this->assertSeletor($html, 'input#usuario-login', 0, 'o login é o email');
@@ -76,14 +76,13 @@ class UsuariosTest extends TestCase
         $this->assertSeletor($html, '#explica-senha', 1, '/senha temporária/');
     }
 
-    public function test_email_precisa_ser_academico_e_nao_repetido(): void
+    public function test_email_da_conta_externa_e_obrigatorio_e_nao_repete(): void
     {
         Mail::fake();
-        $tela = fn (string $email) => Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Outra')->set('formUsuario.email', $email)->set('formUsuario.perfil', 'design')->call('salvarUsuario');
+        $tela = fn (string $email) => Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.acesso', 'externo')
+            ->set('formUsuario.nome', 'Outra')->set('formUsuario.email', $email)->set('formUsuario.perfil', 'citec')->call('salvarUsuario');
 
         $tela('')->assertHasErrors(['formUsuario.email' => 'required']);
-        $tela('outra@gmail.com')->assertHasErrors('formUsuario.email')->assertSee('Use o email acadêmico (@cesmac.edu.br).');
         $tela('ANA.SOUZA@cesmac.edu.br')->assertHasErrors('formUsuario.email')->assertSee('Já existe uma conta com esse email.')->assertSet('painel', 'usuario');
         Mail::assertNothingSent();
     }
@@ -190,18 +189,67 @@ class UsuariosTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP fora do ar'));
 
         Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Bruno')->set('formUsuario.email', 'bruno@cesmac.edu.br')->set('formUsuario.perfil', 'design')
+            ->set('formUsuario.nome', 'Bruno')->set('formUsuario.email', 'bruno@cesmac.edu.br')->set('formUsuario.perfil', 'citec')
             ->call('salvarUsuario')
             ->assertHasErrors('formUsuario.email')->assertSee('Não conseguimos mandar o email')->assertSet('painel', 'usuario');
 
         $this->assertNull(Usuario::porEmail('bruno@cesmac.edu.br'));
     }
 
-    public function test_aba_perfis_mostra_os_quatro_perfis_prontos(): void
+    public function test_conta_com_perfil_desenvolvedor_ou_cliente(): void
+    {
+        Mail::fake();
+        // Entram pelo SSO: o aluno pela matrícula, a professora pelo usuário CESMAC; email fica de fora.
+        foreach (['desenvolvedor' => ['Desenvolvedor', '20261234'], 'cliente' => ['Cliente', 'maria.lima']] as $perfil => [$nome, $login]) {
+            Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
+                ->set('formUsuario.nome', "Conta {$nome}")->set('formUsuario.login_cesmac', $login)->set('formUsuario.perfil', $perfil)
+                ->call('salvarUsuario')->assertHasNoErrors();
+
+            $conta = Usuario::porLoginCesmac($login);
+            $this->assertSame([$perfil, $nome], [$conta->perfil, $conta->nomeDoPerfil()]);
+        }
+    }
+
+    // "nome@{{ … }}" no Blade é o escape de "{{": o exemplo mostrava código. Agora é um email genérico,
+    // porque a conta externa aceita qualquer domínio.
+    public function test_exemplo_do_email_e_generico_e_sem_codigo(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
+
+        $this->assertSeletor($html, 'input#usuario-email[placeholder="nome@exemplo.com"]', 1);
+        $this->assertStringNotContainsString('{{', $html);
+    }
+
+    // Na escolha do perfil da conta, a linha de baixo diz o que o perfil faz de verdade.
+    public function test_formulario_da_conta_descreve_cliente_e_desenvolvedor(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
+
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 1, '/Escrever observações\s*·\s*vê só os projetos ligados a ele \(em breve\)/');
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-desenvolvedor]', 1, '/Escrever observações e anexar arquivos/');
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 0, '/anexos|permissões/');
+    }
+
+    public function test_perfis_ligados_a_projetos_nao_se_editam_nem_duplicam(): void
+    {
+        $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
+        $this->assertStringContainsString('Os seis primeiros vêm prontos', $html);
+        foreach (['desenvolvedor', 'cliente'] as $perfil) {
+            $cartao = $this->assertSeletor($html, "#lista-perfis [data-perfil={$perfil}]", 1);
+            $this->assertSame(0, $cartao->filter('[wire\:click^=editarPerfil], [wire\:click^=duplicarPerfil]')->count(), $perfil);
+        }
+
+        Livewire::test(UsuariosPermissoes::class)->call('editarPerfil', 'cliente')->assertSet('painel', '')
+            ->call('duplicarPerfil', 'desenvolvedor')->assertSet('painel', '');
+    }
+
+    public function test_aba_perfis_mostra_os_seis_perfis_prontos(): void
     {
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
 
-        $this->assertSeletor($html, '#lista-perfis [data-perfil]', 4);
+        $this->assertSeletor($html, '#lista-perfis [data-perfil]', 6);
+        $this->assertSeletor($html, '#lista-perfis [data-perfil=desenvolvedor]', 1, '/Vê só os projetos ligados a ele \(em breve\)\./');
+        $this->assertSeletor($html, '#lista-perfis [data-perfil=cliente]', 1, '/Vê só os projetos ligados a ele \(em breve\)\./');
         $citec = $this->assertSeletor($html, '#lista-perfis [data-perfil=citec]', 1, '/Acesso total/');
         $this->assertSame(0, $citec->filter('[wire\:click^=editarPerfil]')->count(), 'o perfil CITEC não se edita');
     }
@@ -210,7 +258,8 @@ class UsuariosTest extends TestCase
     {
         $tela = Livewire::test(UsuariosPermissoes::class)->call('novoPerfil')->assertSet('painel', 'perfil')
             ->set('formPerfil.permissoes', ['mudar_etapas']);
-        $this->assertEqualsCanonicalizing(['mudar_etapas', 'ver_quadro'], $tela->get('formPerfil.permissoes'));
+        // "Mudar etapas" é uma lista: marcada sozinha, já vem com todas as etapas.
+        $this->assertEqualsCanonicalizing(['mudar_etapas', 'ver_quadro', ...PreviaAcessos::LISTAS['mudar_etapas']], $tela->get('formPerfil.permissoes'));
 
         $tela->set('formPerfil.permissoes', ['mudar_etapas', 'importar']); // desmarcou "ver o quadro"
         $this->assertSame([], $tela->get('formPerfil.permissoes'));
@@ -225,7 +274,7 @@ class UsuariosTest extends TestCase
         $tela->set('formPerfil.nome', 'Estagiário de design')->set('formPerfil.cor', 'cinza')
             ->call('salvarPerfil')->assertHasNoErrors()->assertSet('painel', '');
 
-        $this->assertSeletor($tela->html(), '#lista-perfis [data-perfil]', 5);
+        $this->assertSeletor($tela->html(), '#lista-perfis [data-perfil]', 7);
         $this->assertSeletor($tela->html(), '#lista-perfis', 1, '/Estagiário de design/');
     }
 
@@ -246,7 +295,8 @@ class UsuariosTest extends TestCase
         Mail::fake();
 
         return Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Rafael Lima')->set('formUsuario.email', 'rafael.lima@cesmac.edu.br')->set('formUsuario.perfil', 'personalizado');
+            ->set('formUsuario.nome', 'Rafael Lima')->set('formUsuario.email', 'rafael.lima@cesmac.edu.br')->set('formUsuario.perfil', 'personalizado')
+            ->set('formUsuario.login_cesmac', 'rafael.lima');
     }
 
     public function test_personalizado_mostra_as_chaves_todas_desligadas(): void
@@ -322,5 +372,127 @@ class UsuariosTest extends TestCase
             $escondidos->each(fn ($input) => $this->assertContains('relative', explode(' ', $input->closest('label')->attr('class')),
                 "o label do input {$input->attr('value')} precisa de \"relative\""));
         }
+    }
+
+    // --- Acadêmico (login CESMAC, entra pelo SSO) ou externo (email e senha) — 13/11/2026 ---
+
+    private function novaConta(array $campos)
+    {
+        Mail::fake();
+        $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.perfil', 'design');
+        foreach ($campos as $campo => $valor) {
+            $tela->set("formUsuario.{$campo}", $valor);
+        }
+
+        return $tela->call('salvarUsuario');
+    }
+
+    public function test_conta_nova_comeca_academica(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->assertSet('formUsuario.acesso', 'academico')->html();
+
+        $this->assertSeletor($html, 'input[type=radio][wire\:model\.live="formUsuario.acesso"]', 2);
+        $this->assertSeletor($html, 'label[for=usuario-login-cesmac]', 1, 'Usuário CESMAC ou matrícula');
+        $this->assertSeletor($html, 'input#usuario-login-cesmac[placeholder="nome.sobrenome ou 20261234"]', 1);
+        $this->assertSeletor($html, 'label[for=usuario-email]', 1, '/Email\s*\(opcional\)/');
+        $this->assertSeletor($html, '#explica-senha', 0, 'conta acadêmica não tem senha');
+    }
+
+    public function test_criar_conta_academica_so_com_o_login_cesmac(): void
+    {
+        $tela = $this->novaConta(['login_cesmac' => ' Bruno.Alves '])->assertHasNoErrors()->assertSet('painel', '');
+
+        $bruno = Usuario::porLoginCesmac('bruno.alves');
+        $this->assertSame([null, null], [$bruno->email, $bruno->password]);
+        Mail::assertNothingSent();
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves já pode entrar pelo login acadêmico/');
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/bruno\.alves/');
+    }
+
+    public function test_conta_academica_precisa_do_login_cesmac(): void
+    {
+        $this->novaConta(['email' => 'bruno@cesmac.edu.br'])
+            ->assertHasErrors(['formUsuario.login_cesmac' => 'Informe o usuário CESMAC ou a matrícula.'])->assertHasNoErrors('formUsuario.email');
+    }
+
+    public function test_criar_conta_externa_de_parceiro_com_qualquer_dominio(): void
+    {
+        $tela = $this->novaConta(['acesso' => 'externo', 'email' => 'Contato@Empresa.com.br', 'login_cesmac' => 'ignorado'])->assertHasNoErrors();
+
+        $conta = Usuario::porEmail('contato@empresa.com.br');
+        $this->assertSame([null, true], [$conta->login_cesmac, $conta->trocar_senha]);
+        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('contato@empresa.com.br'));
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/recebeu a senha temporária em contato@empresa\.com\.br/');
+    }
+
+    public function test_conta_externa_precisa_do_email(): void
+    {
+        $this->novaConta(['acesso' => 'externo'])->assertHasErrors(['formUsuario.email' => 'Informe o email. A pessoa entra com ele.']);
+    }
+
+    public function test_janela_da_conta_externa_mostra_o_email_e_esconde_o_login_cesmac(): void
+    {
+        $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.acesso', 'externo')->html();
+
+        $this->assertSeletor($html, 'input#usuario-login-cesmac', 0);
+        $this->assertSeletor($html, 'input#usuario-email[placeholder="nome@exemplo.com"]', 1);
+        $this->assertSeletor($html, 'label[for=usuario-email]', 1, '/^\s*Email\s*$/');
+    }
+
+    public function test_perfil_citec_e_sempre_externo(): void
+    {
+        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->set('formUsuario.perfil', 'citec')->assertSet('formUsuario.acesso', 'externo');
+
+        $this->novaConta(['perfil' => 'citec', 'acesso' => 'academico', 'login_cesmac' => 'outra.citec', 'email' => 'outra@cesmac.edu.br'])
+            ->assertHasErrors(['formUsuario.acesso' => 'A conta da CITEC entra com email e senha.']);
+        $this->assertNull(Usuario::porEmail('outra@cesmac.edu.br'));
+    }
+
+    public function test_login_cesmac_nao_repete_nem_aceita_formato_estranho(): void
+    {
+        $this->novaConta(['login_cesmac' => 'ANA.SOUZA'])->assertHasErrors(['formUsuario.login_cesmac' => 'Esse login CESMAC já está em outra conta.']);
+        $this->novaConta(['login_cesmac' => 'bruno alves'])->assertHasErrors(['formUsuario.login_cesmac' => 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.']);
+        $this->novaConta(['login_cesmac' => str_repeat('1', 61)])->assertHasErrors(['formUsuario.login_cesmac' => 'Use até 60 caracteres.']);
+    }
+
+    public function test_erro_nao_altera_o_que_foi_digitado(): void
+    {
+        $this->novaConta(['login_cesmac' => ' Bruno.Alves ', 'nome' => ''])->assertHasErrors('formUsuario.nome')
+            ->assertHasNoErrors('formUsuario.login_cesmac')->assertSet('formUsuario.login_cesmac', ' Bruno.Alves ');
+    }
+
+    public function test_editar_abre_com_o_tipo_certo(): void
+    {
+        $julia = Usuario::porEmail('julia.ramos@cesmac.edu.br')->id;
+        $parceiro = Usuario::porEmail('contato@parceiro.com.br')->id;
+
+        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $julia)
+            ->assertSet('formUsuario.acesso', 'academico')->assertSet('formUsuario.login_cesmac', 'julia.ramos')
+            ->call('editarUsuario', $parceiro)->assertSet('formUsuario.acesso', 'externo')->assertSet('formUsuario.login_cesmac', '');
+    }
+
+    public function test_passar_de_academica_para_externa_pede_email_e_manda_senha(): void
+    {
+        Mail::fake();
+        $bruno = Usuario::criar(['nome' => 'Bruno Alves', 'perfil' => 'design', 'login_cesmac' => 'bruno.alves']);
+
+        $tela = Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $bruno->id)->set('formUsuario.acesso', 'externo')->call('salvarUsuario')
+            ->assertHasErrors(['formUsuario.email' => 'Informe o email. A pessoa entra com ele.']);
+        $this->assertSame('bruno.alves', $bruno->fresh()->login_cesmac);
+
+        $tela->set('formUsuario.email', 'bruno@parceiro.com.br')->call('salvarUsuario')->assertHasNoErrors();
+        $this->assertSame([null, true], [$bruno->fresh()->login_cesmac, $bruno->fresh()->trocar_senha]);
+        Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno@parceiro.com.br'));
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves agora entra com email e senha e recebeu a senha temporária em bruno@parceiro\.com\.br/');
+    }
+
+    public function test_passar_de_externa_para_academica_apaga_a_senha(): void
+    {
+        $parceiro = Usuario::porEmail('contato@parceiro.com.br');
+
+        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $parceiro->id)
+            ->set('formUsuario.acesso', 'academico')->set('formUsuario.login_cesmac', 'parceiro.cesmac')->call('salvarUsuario')->assertHasNoErrors();
+
+        $this->assertSame(['parceiro.cesmac', null], [$parceiro->fresh()->login_cesmac, $parceiro->fresh()->password]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\VerificarConta;
 use App\Models\Usuario;
+use App\Support\PreviaAcessos;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -23,8 +24,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Permissões conferidas de verdade por enquanto (as outras vêm depois).
+        // Cada permissão do catálogo é um Gate com o mesmo nome (ex.: @can('editar_projetos')).
+        foreach (array_keys(PreviaAcessos::PERMISSOES) as $permissao) {
+            Gate::define($permissao, fn (Usuario $usuario) => $usuario->pode($permissao));
+        }
+        Gate::define('mudar-etapa', fn (Usuario $usuario, string $etapa) => $usuario->podeMudarEtapa($etapa));
         Gate::define('gerenciar-usuarios', fn (Usuario $usuario) => $usuario->podeGerenciarUsuarios());
+        // Abrir um anexo: quem vê o quadro ou o registro (os dois mostram a janela do projeto).
+        Gate::define('ver_projetos', fn (Usuario $usuario) => $usuario->pode('ver_quadro') || $usuario->pode('ver_registro'));
         // Modo apresentação (TV do setor): só o perfil CITEC.
         Gate::define('apresentar', fn (Usuario $usuario) => $usuario->ehCitec());
 

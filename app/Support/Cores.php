@@ -54,6 +54,7 @@ class Cores
         'verde' => self::STATUS['concluido'],
         'laranja' => self::STATUS['nao_finalizado'],
         'amarelo' => self::ESTADO['em_revisao'],
+        'roxo' => 'bg-violet-50 border-violet-200 text-violet-700',
         'cinza' => self::STATUS['nao_iniciado'],
     ];
 
@@ -63,6 +64,7 @@ class Cores
         'verde' => 'bg-emerald-600',
         'laranja' => 'bg-orange-500',
         'amarelo' => 'bg-accent',
+        'roxo' => 'bg-violet-500',
         'cinza' => 'bg-slate-400',
     ];
 

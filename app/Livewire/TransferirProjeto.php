@@ -12,6 +12,12 @@ use Livewire\Component;
 // "Transferir para outro semestre", na janela do projeto: escolhe o semestre e confirma.
 class TransferirProjeto extends Component
 {
+    // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
+    public function boot(): void
+    {
+        $this->authorize('transferir_projetos');
+    }
+
     #[Locked]
     public Projeto $projeto;
 

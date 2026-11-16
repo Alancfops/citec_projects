@@ -19,6 +19,7 @@
       <div data-lista data-destino="{{ $chave }}" tabindex="-1"
            class="relative gap-2.5 px-2 pb-2 {{ $expandida ? 'grid items-start sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin]' }}"
            x-data
+           @can('mudar_etapas_registro')
            x-init="window.Sortable?.create($el, {
              group: 'registro-{{ $quadro->id }}', sort: false, animation: 150, forceFallback: true, fallbackTolerance: 6,
              draggable: '[data-projeto-id]', ghostClass: 'opacity-40',
@@ -40,7 +41,8 @@
                document.addEventListener('click', engolir, { capture: true, once: true });
                setTimeout(() => document.removeEventListener('click', engolir, { capture: true }), 50);
              },
-           })">
+           })"
+           @endcan>
         @forelse ($coluna['projetos'] as $projeto)
           @include('registro.cartao', ['projeto' => $projeto, 'completo' => (bool) $expandida])
         @empty
@@ -53,6 +55,8 @@
   @endforeach
 
   {{-- Soltar em "Registrado": a janela de confirmação segura o clique do onAdd neste botão e, confirmado, ele move. --}}
+@can('mudar_etapas_registro')
   <button type="button" id="confirmar-registro" hidden data-confirmar="" data-confirmar-titulo="Marcar como registrado?" data-confirmar-botao="Marcar como registrado"
           x-data x-on:click="$wire.moverRegistro(Number($el.dataset.projeto), 'registrado')"></button>
+@endcan
 </div>

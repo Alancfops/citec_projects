@@ -5,18 +5,21 @@
   $erro = fn (string $campo) => $errors->has($campo) ? 'aria-invalid=true aria-describedby='.$campo.'-erro' : '';
 @endphp
 <x-tela-acesso :saudacao="$saudacoes[$etapa] ?? $saudacoes['entrar']" :saudacoes="$saudacoes">
+  {{-- Na etapa "entrar" o aviso só vem da sessão, e todos são de algo que deu errado (conta desativada,
+       login CESMAC recusado ou fora do ar): parece erro e o Cesmaquinho põe as mãos na cintura. --}}
   @if ($aviso !== '' && $etapa === 'entrar')
-    <p id="aviso-acesso" role="status" class="mb-5 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-[0.8125rem] font-semibold text-accent-800">{{ $aviso }}</p>
+    <p id="aviso-acesso" role="alert" x-init="$dispatch('login-erro')"
+       class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[0.8125rem] font-semibold text-red-700">{{ $aviso }}</p>
   @endif
 
   @if ($etapa === 'entrar')
     <form id="cartao-login" wire:submit="entrar" novalidate>
-      <span class="sobretitulo">Acesso da equipe</span>
+      <span class="sobretitulo">Parceiros e equipe CITEC</span>
       <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Entrar</h2>
 
-      <label for="email" class="rotulo-campo mt-5 mb-1.5">Email acadêmico</label>
+      <label for="email" class="rotulo-campo mt-5 mb-1.5">Email</label>
       <input type="email" id="email" wire:model="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email"
-             placeholder="nome@cesmac.edu.br" data-fala="Oi! Qual é o seu email?" {!! $erro('email') !!} class="campo">
+             placeholder="nome@exemplo.com" data-fala="Oi! Qual é o seu email?" {!! $erro('email') !!} class="campo">
       @error('email')<p id="email-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
 
       @include('partials.campo-senha', ['id' => 'senha', 'modelo' => 'senha', 'autocomplete' => 'current-password', 'rotulo' => 'Senha'])
@@ -27,15 +30,29 @@
       </p>
     </form>
 
+    {{-- Login acadêmico: o SSO da instituição, para quem é da CESMAC. Navegação comum (sai do site), sem wire:navigate. --}}
+    @if (\App\Support\SsoCesmac::configurado())
+      <div class="my-5 flex items-center gap-3 text-xs font-semibold text-slate-600" aria-hidden="true">
+        <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
+      </div>
+      <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
+         class="botao-secundario h-11 w-full">
+        <svg aria-hidden="true" class="size-4.5 shrink-0 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2.5 7.5 10 3.5l7.5 4M4.5 8.5v6M8 8.5v6M12 8.5v6M15.5 8.5v6M2.5 16.5h15"/>
+        </svg>
+        Login acadêmico
+      </a>
+    @endif
+
   @elseif ($etapa === 'esqueci')
     <form id="cartao-esqueci" wire:submit="enviarCodigo" novalidate>
       <span class="sobretitulo">Esqueceu a senha?</span>
       <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Criar nova senha</h2>
-      <p class="mt-2 text-[0.8125rem] text-slate-600">Digite o seu email acadêmico. Vamos mandar um código de 6 números para você criar uma senha nova.</p>
+      <p class="mt-2 text-[0.8125rem] text-slate-600">Digite o email com que você entra. Vamos mandar um código de 6 números para você criar uma senha nova.</p>
 
-      <label for="email" class="rotulo-campo mt-5 mb-1.5">Email acadêmico</label>
+      <label for="email" class="rotulo-campo mt-5 mb-1.5">Email</label>
       <input type="email" id="email" wire:model="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email"
-             placeholder="nome@cesmac.edu.br" data-fala="É o mesmo email do login." {!! $erro('email') !!} class="campo">
+             placeholder="nome@exemplo.com" data-fala="É o mesmo email do login." {!! $erro('email') !!} class="campo">
       @error('email')<p id="email-erro" role="alert" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Mandar código</button>
@@ -70,7 +87,7 @@
       <p class="mt-2 text-[0.8125rem] text-slate-600">Use pelo menos {{ \App\Models\Usuario::TAMANHO_MINIMO_SENHA }} caracteres. Depois de salvar, você já entra no sistema.</p>
       @error('codigo')<p id="codigo-erro" role="alert" class="mt-3 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
 
-      @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova'])
+      @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova', 'requisitos' => true])
       @include('partials.campo-senha', ['id' => 'confirmar-senha', 'modelo' => 'novaSenha_confirmation', 'autocomplete' => 'new-password', 'rotulo' => 'Digite a senha de novo'])
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Salvar e entrar</button>

@@ -17,8 +17,10 @@ class EtapasProjeto extends Component
 
     public function mudarEstado(int $etapaId, string $estado): void
     {
+        $this->authorize('mudar_etapas');
         $etapa = $this->projeto->etapas()->whereKey($etapaId)->first(); // etapa de outro projeto: 404
         abort_unless($etapa, 404);
+        $this->authorize('mudar-etapa', $etapa->nome);
 
         if (! in_array($estado, Etapa::ESTADOS, true)) {
             $this->addError("estado.{$etapaId}", 'não é válido');

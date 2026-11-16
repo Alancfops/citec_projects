@@ -1,5 +1,7 @@
 @php
   $porPagina = 8;
+  $porPaginaTelaGrande = 15; // 5×3 em monitor/TV grande
+  $segundosPorPagina = 10;
   $rotulosNumeros = [
     'projetos' => 'projetos',
     'devs' => 'desenvolvedores',
@@ -8,17 +10,21 @@
   ];
 @endphp
 {{-- Mural da TV. Tudo em "em" sobre um tamanho de letra que acompanha a largura da tela, para caber igual
-     num monitor ou numa TV grande. Os cartões são 8 por página; o Alpine troca a página a cada 20 s e,
+     num monitor ou numa TV grande. Os cartões são 8 por página (4×2); em tela grande (a partir de 2200×1100
+     px do navegador) viram 15 (5×3) com letra proporcionalmente menor, para ter menos páginas; o Alpine troca a página a cada 10 s e,
      ao fim de uma volta (passado pelo menos 1 minuto), recarrega a página inteira para pegar as mudanças.
      Recarregar em vez de wire:poll: o morph do Livewire desfaria o que o Alpine esconde/mostra. Mexer o
      mouse mostra os controles (tema, pausar, anterior/próxima, tela cheia, voltar), que somem depois de
      3 s parado; setas, PageUp/PageDown (passador de slides) e espaço também funcionam. Pausado, nem troca
      de página nem recarrega. Sem atalho no Esc: em modo quiosque levaria o sistema inteiro para a TV. --}}
-<div data-recarregar-segundos="60"
-     class="relative grid h-dvh grid-rows-[auto_auto_1fr_auto] gap-[1.1em] overflow-hidden bg-slate-50 px-[2em] py-[1.6em] text-[clamp(0.75rem,1.05vw,2.2rem)] text-slate-900"
+<div data-recarregar-segundos="60" data-total="{{ $projetos->count() }}" data-por-pagina="{{ $porPagina }}"
+     data-por-pagina-tela-grande="{{ $porPaginaTelaGrande }}" data-segundos-por-pagina="{{ $segundosPorPagina }}"
+     x-bind:data-tela-grande="telaGrande"
+     class="group/mural relative grid h-dvh grid-rows-[auto_auto_1fr_auto] gap-[1.1em] overflow-hidden bg-slate-50 px-[2em] py-[1.6em] text-[clamp(0.75rem,1.05vw,2.2rem)] text-slate-900 data-tela-grande:text-[min(0.74vw,1.32vh)]"
      x-data="{
-       pagina: 0, paginas: {{ max(1, (int) ceil($projetos->count() / $porPagina)) }}, porPagina: {{ $porPagina }},
-       segundos: 20, recarregarApos: 60, inicio: Date.now(), mexeu: false, parado: null, relogio: null,
+       pagina: 0, total: {{ $projetos->count() }}, porPagina: {{ $porPagina }}, telaGrande: false,
+       get paginas() { return Math.max(1, Math.ceil(this.total / this.porPagina)); },
+       segundos: {{ $segundosPorPagina }}, recarregarApos: 60, inicio: Date.now(), mexeu: false, parado: null, relogio: null,
        visivel(indice) { return Math.floor(indice / this.porPagina) === this.pagina; },
        pausado: false, escuro: document.documentElement.classList.contains('dark'),
        reiniciarBarra() {
@@ -44,8 +50,20 @@
        },
        mexer() { this.mexeu = true; clearTimeout(this.parado); this.parado = setTimeout(() => this.mexeu = false, 3000); },
        telaCheia() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); },
-       init() { this.reiniciarBarra(); this.iniciarRelogio(); },
-       destroy() { clearInterval(this.relogio); clearTimeout(this.parado); },
+       // Mesma regra do CSS (data-tela-grande): decide quantos cartões cabem por página.
+       ajustarTela() {
+         this.telaGrande = this.telaGrandeMq.matches;
+         this.porPagina = this.telaGrande ? {{ $porPaginaTelaGrande }} : {{ $porPagina }};
+         this.pagina = Math.min(this.pagina, this.paginas - 1);
+       },
+       init() {
+         this.telaGrandeMq = window.matchMedia('(min-width: 2200px) and (min-height: 1100px)');
+         this.ajustarTela();
+         this.ajustarAoMudar = () => { this.ajustarTela(); this.reiniciarBarra(); };
+         this.telaGrandeMq.addEventListener('change', this.ajustarAoMudar);
+         this.reiniciarBarra(); this.iniciarRelogio();
+       },
+       destroy() { clearInterval(this.relogio); clearTimeout(this.parado); this.telaGrandeMq?.removeEventListener('change', this.ajustarAoMudar); },
      }"
      x-on:mousemove="mexer()"
      x-on:keydown.window="
@@ -114,7 +132,7 @@
       <p class="text-[1.4em] text-slate-600">Nenhum projeto neste semestre ainda.</p>
     </div>
   @else
-    <ul class="grid min-h-0 grid-cols-4 grid-rows-2 gap-[1em]">
+    <ul class="grid min-h-0 grid-cols-4 grid-rows-2 gap-[1em] group-data-tela-grande/mural:grid-cols-5 group-data-tela-grande/mural:grid-rows-3">
       @foreach ($projetos as $projeto)
         @php
           $atual = $projeto->etapaAtual();

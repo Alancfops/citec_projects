@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Tests\TestCase;
 
@@ -29,6 +30,14 @@ class SeedersTest extends TestCase
         $mapa = Projeto::where('nome', 'Mapa de acessibilidade do campus')->sole();
         $this->assertSame(['2026.2', '2026.1'], [$mapa->quadro->semestre, $mapa->quadroOrigem->semestre]);
         $this->assertSame('nao_finalizado', Projeto::where('nome', 'Jogo educativo de anatomia')->value('status'));
+    }
+
+    // Contas de exemplo: as da CESMAC (fora a CITEC) são acadêmicas; há uma externa, de um parceiro.
+    public function test_contas_de_exemplo_academicas_e_uma_externa(): void
+    {
+        $externas = Usuario::whereNull('login_cesmac')->orderBy('email')->pluck('email')->all();
+        $this->assertSame(['citec@cesmac.edu.br', 'contato@parceiro.com.br'], $externas);
+        $this->assertSame('ana.souza', Usuario::porEmail('ana.souza@cesmac.edu.br')->login_cesmac);
     }
 
     public function test_seeder_nao_mexe_no_banco_em_producao(): void

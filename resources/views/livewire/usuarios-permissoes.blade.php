@@ -77,7 +77,7 @@
         <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
           {{-- Cabeçalho só no computador; no celular cada usuário é um cartão. --}}
           <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold text-slate-600 md:grid">
-            <span>Nome</span><span>Email</span><span>Perfil</span><span>Situação</span><span>Último acesso</span><span class="w-[9.5rem]"></span>
+            <span>Nome</span><span>Login</span><span>Perfil</span><span>Situação</span><span>Último acesso</span><span class="w-[9.5rem]"></span>
           </div>
           <ul id="lista-usuarios" class="divide-y divide-slate-200">
             @foreach ($usuarios as $usuario)
@@ -92,7 +92,7 @@
                 </div>
                 {{-- Celular: email, perfil, situação e acesso numa linha que quebra; no computador, colunas da grade. --}}
                 <div class="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
-                <p class="order-2 w-full min-w-0 truncate text-[0.8125rem] text-slate-700 md:order-none md:w-auto"><span class="sr-only">Email: </span>{{ $usuario['email'] }}</p>
+                <p class="order-2 w-full min-w-0 truncate text-[0.8125rem] text-slate-700 md:order-none md:w-auto"><span class="sr-only">Login: </span>{{ $usuario['email'] }}</p>
                 <p class="order-1 md:order-none">
                   <span class="sr-only">Perfil: </span>
                   <span class="inline-block rounded border px-1.5 py-0.5 text-xs font-bold {{ Cores::etiqueta($coresPerfis[$usuario['perfil']] ?? null) }}">{{ $nomesPerfis[$usuario['perfil']] ?? 'Sem perfil' }}</span>
@@ -125,7 +125,7 @@
     @else
       <section id="painel-perfis" role="tabpanel" aria-labelledby="aba-perfis" class="mt-5">
         <p class="mb-4 max-w-2xl text-[0.8125rem] text-slate-600">
-          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os quatro primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo.
+          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os seis primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo. Desenvolvedor e Cliente ficam como estão: eles vão ver só os projetos ligados a cada pessoa.
         </p>
         <ul id="lista-perfis" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           @foreach ($perfis as $perfil)
@@ -150,6 +150,9 @@
               @if ($perfil['travado'])
                 <p class="mt-4 text-[0.8125rem] text-slate-700">Pode tudo, nas duas áreas e na administração. Não pode ser alterado, para a CITEC nunca perder o acesso.</p>
               @else
+                @isset($perfil['escopo'])
+                  <p class="mt-4 text-[0.8125rem] text-slate-700">{{ $perfil['escopo'] }}</p>
+                @endisset
                 <dl class="mt-4 flex flex-col gap-3">
                   @foreach (PreviaAcessos::resumo($perfil['permissoes']) as $area => $rotulos)
                     <div>
@@ -165,10 +168,12 @@
               @endif
 
               <div class="mt-auto flex flex-wrap gap-2 pt-5">
-                @unless ($perfil['travado'])
+                @unless ($perfil['travado'] || isset($perfil['escopo']))
                   <button type="button" wire:click="editarPerfil('{{ $perfil['id'] }}')" class="botao-secundario h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">Editar<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
                 @endunless
-                <button type="button" wire:click="duplicarPerfil('{{ $perfil['id'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">Duplicar<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
+                @unless (isset($perfil['escopo']))
+                  <button type="button" wire:click="duplicarPerfil('{{ $perfil['id'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">Duplicar<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
+                @endunless
                 @if ($this->podeExcluir($perfil['id']))
                   <button type="button" wire:click="excluirPerfil('{{ $perfil['id'] }}')" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem] text-red-700 hover:bg-red-50">Excluir<span class="sr-only"> {{ $perfil['nome'] }}</span></button>
                 @endif
@@ -212,12 +217,43 @@
                 <input type="text" id="usuario-nome" wire:model="formUsuario.nome" autocomplete="off" @error('formUsuario.nome') aria-invalid="true" aria-describedby="usuario-nome-erro" @enderror class="campo @error('formUsuario.nome') campo-com-erro @enderror">
                 @error('formUsuario.nome')<p id="usuario-nome-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
               </div>
-              <div class="sm:col-span-2">
-                <label for="usuario-email" class="rotulo-campo mb-1.5">Email acadêmico</label>
-                <input type="email" id="usuario-email" wire:model="formUsuario.email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome@{{ \App\Models\Usuario::DOMINIO }}"
+            </div>
+
+            {{-- Acadêmica: entra pelo login acadêmico (SSO), com o usuário CESMAC ou a matrícula, e o email é só
+                 contato. Externa (parcerias e a CITEC): entra com email e senha. --}}
+            @php $academico = ($formUsuario['acesso'] ?? 'academico') === 'academico'; @endphp
+            <fieldset class="mt-5" @error('formUsuario.acesso') aria-describedby="usuario-acesso-erro" @enderror>
+              <legend class="rotulo-campo mb-1.5">Como a pessoa entra</legend>
+              <div class="grid gap-2 sm:grid-cols-2">
+                @foreach (['academico' => ['Acadêmico', 'Login acadêmico, com a conta CESMAC'], 'externo' => ['Externo', 'Email e senha (parcerias e a CITEC)']] as $valor => [$rotulo, $explica])
+                  <label wire:key="acesso-{{ $valor }}" class="relative flex cursor-pointer gap-3 rounded-md border border-slate-200 px-3 py-2.5 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-focus-visible:outline-2 has-focus-visible:outline-primary">
+                    <input type="radio" name="acesso" value="{{ $valor }}" wire:model.live="formUsuario.acesso" class="mt-1 accent-[var(--color-primary)]">
+                    <span class="min-w-0">
+                      <span class="block text-sm font-bold text-slate-900">{{ $rotulo }}</span>
+                      <span class="mt-0.5 block text-xs text-slate-600">{{ $explica }}</span>
+                    </span>
+                  </label>
+                @endforeach
+              </div>
+              @error('formUsuario.acesso')<p id="usuario-acesso-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+            </fieldset>
+
+            <div class="mt-5 grid gap-4 sm:grid-cols-2">
+              @if ($academico)
+                <div wire:key="campo-login-cesmac">
+                  <label for="usuario-login-cesmac" class="rotulo-campo mb-1.5">Usuário CESMAC ou matrícula</label>
+                  <input type="text" id="usuario-login-cesmac" wire:model="formUsuario.login_cesmac" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome.sobrenome ou 20261234"
+                         @error('formUsuario.login_cesmac') aria-invalid="true" aria-describedby="usuario-login-cesmac-erro" @enderror class="campo @error('formUsuario.login_cesmac') campo-com-erro @enderror">
+                  @error('formUsuario.login_cesmac')<p id="usuario-login-cesmac-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+                  <p class="mt-1.5 text-xs text-slate-600">O mesmo que a pessoa usa no login da CESMAC.</p>
+                </div>
+              @endif
+              <div wire:key="campo-email" class="{{ $academico ? '' : 'sm:col-span-2' }}">
+                <label for="usuario-email" class="rotulo-campo mb-1.5">Email @if ($academico)<span class="font-normal text-slate-600">(opcional)</span>@endif</label>
+                <input type="email" id="usuario-email" wire:model="formUsuario.email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome@exemplo.com"
                        @error('formUsuario.email') aria-invalid="true" aria-describedby="usuario-email-erro" @enderror class="campo @error('formUsuario.email') campo-com-erro @enderror">
                 @error('formUsuario.email')<p id="usuario-email-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
-                <p class="mt-1.5 text-xs text-slate-600">É com ele que a pessoa entra no sistema.</p>
+                <p class="mt-1.5 text-xs text-slate-600">{{ $academico ? 'Só para contato.' : 'É com ele que a pessoa entra. Pode ser de qualquer domínio.' }}</p>
               </div>
             </div>
 
@@ -240,9 +276,13 @@
                       <span class="mt-0.5 block text-xs text-slate-600">
                         @if ($perfil['travado'])
                           Acesso total
+                        @elseif (isset($perfil['escopo']))
+                          {{-- Poucas permissões: lista cada uma, e lembra que vai ficar só nos projetos da pessoa. --}}
+                          {{ ucfirst(collect(PreviaAcessos::resumo($perfil['permissoes']))->flatten()->map(fn ($rotulo) => lcfirst($rotulo))->implode(' e ')) }}
+                          · {{ lcfirst($perfil['escopo']) }}
                         @else
                           {{ collect(PreviaAcessos::resumo($perfil['permissoes']))->keys()->reject(fn ($area) => $area === PreviaAcessos::AREAS['gerais'])->implode(' e ') ?: 'Só observações e anexos' }}:
-                          {{ count($perfil['permissoes']) }} permissões
+                          {{ count($perfil['permissoes']) }} {{ count($perfil['permissoes']) === 1 ? 'permissão' : 'permissões' }}
                         @endif
                       </span>
                     </span>
@@ -298,7 +338,7 @@
             @endif
             @endif
 
-            @if ($usuarioNovo)
+            @if ($usuarioNovo && ! $academico)
               <p id="explica-senha" class="mt-5 rounded-md border border-slate-200 bg-slate-50 p-4 text-[0.8125rem] text-slate-700">
                 Ao salvar, a pessoa recebe no email uma <strong class="text-slate-900">senha temporária</strong>, que vale por {{ \App\Models\Usuario::DIAS_SENHA_TEMPORARIA }} dias.
                 No primeiro acesso, o sistema pede para ela criar a própria senha.

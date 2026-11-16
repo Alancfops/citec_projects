@@ -16,6 +16,12 @@ class ImportarProjetos extends Component
 {
     use WithFileUploads;
 
+    // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
+    public function boot(): void
+    {
+        $this->authorize('importar');
+    }
+
     #[Locked]
     public Quadro $quadro;
 

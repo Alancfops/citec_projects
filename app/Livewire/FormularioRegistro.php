@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EnvioComPermissao;
 use App\Models\Anexo;
 use App\Models\Projeto;
 use App\Registro\CruzamentoAutores;
@@ -11,13 +12,18 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Livewire\WithFileUploads;
 
 // Seção "Registro de software" na janela de um projeto concluído: escolher o .docx do formulário do NIT
 // mostra a prévia (nada gravado); confirmar guarda os dados, completa os devs e anexa o arquivo.
 class FormularioRegistro extends Component
 {
-    use WithFileUploads;
+    use EnvioComPermissao;
+
+    // Ver o formulário guardado: quem abre o projeto. Enviar e confirmar: quem muda o registro.
+    protected function permissaoDoEnvio(): string
+    {
+        return 'mudar_etapas_registro';
+    }
 
     #[Locked]
     public Projeto $projeto;
@@ -34,6 +40,7 @@ class FormularioRegistro extends Component
 
     public function updatedArquivo(LeitorFormulario $leitor): void
     {
+        $this->authorize('mudar_etapas_registro');
         try {
             $this->validate(
                 ['arquivo' => ['required', 'file', 'max:'.Anexo::MAXIMO_KB, 'extensions:docx']],
@@ -61,6 +68,7 @@ class FormularioRegistro extends Component
 
     public function confirmar(LeitorFormulario $leitor): void
     {
+        $this->authorize('mudar_etapas_registro');
         $projeto = Projeto::find($this->projeto->id);
         if ($this->etapa !== 'previa' || ! $this->arquivo instanceof TemporaryUploadedFile || $projeto?->status !== 'concluido') {
             $this->cancelar();

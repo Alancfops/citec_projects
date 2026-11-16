@@ -20,6 +20,7 @@
       <div data-lista data-destino="{{ $chave }}" tabindex="-1"
            class="relative gap-2.5 px-2 pb-2 {{ $expandida ? 'grid items-start sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin]' }}"
            x-data
+           @can('mudar_etapas')
            x-init="window.Sortable?.create($el, {
              group: 'kanban-{{ $quadro->id }}', sort: false, animation: 150, forceFallback: true, fallbackTolerance: 6,
              draggable: '[data-projeto-id]', ghostClass: 'opacity-40',
@@ -41,7 +42,8 @@
                document.addEventListener('click', engolir, { capture: true, once: true });
                setTimeout(() => document.removeEventListener('click', engolir, { capture: true }), 50);
              },
-           })">
+           })"
+           @endcan>
         @forelse ($coluna['projetos'] as $projeto)
           @include('projetos.cartao', ['projeto' => $projeto, 'quadro' => $quadro, 'filtros' => $filtros, 'completo' => (bool) $expandida])
         @empty
@@ -51,21 +53,23 @@
         @endforelse
 
         {{-- Logo abaixo do último cartão (fora do que se arrasta: o Sortable só pega [data-projeto-id]). --}}
-        @unless ($final)
+        @if (! $final && Gate::allows('editar_projetos'))
           <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo', 'etapa' => $chave]) }}" wire:click.prevent="novo('{{ $chave }}')"
              data-novo-na-etapa="{{ $chave }}" title="Novo projeto em {{ $coluna['rotulo'] }}"
              class="mx-auto mt-1 grid size-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-white hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
             <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
             <span class="sr-only">Novo projeto em {{ $coluna['rotulo'] }}</span>
           </a>
-        @endunless
+        @endif
       </div>
 
     </section>
   @endforeach
 
   {{-- Soltar em "Concluídos": a janela de confirmação segura o clique do onAdd neste botão e, confirmado, ele move. --}}
+@can('mudar_etapas')
   <button type="button" id="confirmar-conclusao" hidden data-confirmar="" data-confirmar-titulo="Concluir projeto?" data-confirmar-botao="Concluir projeto"
           x-data x-on:click="$wire.moverProjeto(Number($el.dataset.projeto), 'concluido')"></button>
+@endcan
 </div>
 

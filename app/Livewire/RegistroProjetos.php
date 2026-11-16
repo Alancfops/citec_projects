@@ -92,6 +92,7 @@ class RegistroProjetos extends Component
 
     public function editar(): void
     {
+        $this->authorize('editar_projetos');
         if ($this->projetoAberto()) {
             $this->painel = 'editar';
         }
@@ -106,6 +107,7 @@ class RegistroProjetos extends Component
 
     public function excluir(): void
     {
+        $this->authorize('excluir_projetos');
         if ($projeto = $this->projetoAberto()) {
             DB::transaction(fn () => $projeto->delete());
             $this->fecharPainel();
@@ -132,6 +134,7 @@ class RegistroProjetos extends Component
 
     public function alternarNaoFinalizado(): void
     {
+        $this->authorize('editar_projetos');
         if ($projeto = $this->projetoAberto()) {
             $this->alternarNaoFinalizadoDe($projeto);
         }
@@ -140,6 +143,7 @@ class RegistroProjetos extends Component
     // Etapa escolhida na tabela ou cartão solto em outra coluna. Ignora projeto fora deste registro.
     public function moverRegistro(int $id, string $etapa): void
     {
+        $this->authorize('mudar_etapas_registro');
         $projeto = $this->consulta()->whereKey($id)->first();
         if ($projeto && in_array($etapa, Projeto::ETAPAS_REGISTRO, true)) {
             $projeto->moverRegistroPara($etapa);
@@ -190,6 +194,11 @@ class RegistroProjetos extends Component
         } else {
             $lista = $projetos->naEtapaDoRegistro($this->etapa)->get();
             $colunas = null;
+        }
+
+        // Aqui só há o detalhe, a busca e o editar (este com a permissão); o resto da URL é ignorado.
+        if (! in_array($this->painel, ['', 'busca', 'editar'], true) || ! QuadroProjetos::painelPermitido($this->painel)) {
+            $this->painel = '';
         }
 
         return view('livewire.registro-projetos', [

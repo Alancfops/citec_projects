@@ -10,6 +10,7 @@ use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -70,10 +71,25 @@ class QuadroProjetos extends Component
     // Raiz (sem quadro na rota): o vigente, criado na hora se o banco estiver vazio.
     public function mount(?Quadro $quadro = null): void
     {
+        // Quem só vê o registro cai nele; sem nenhuma das duas áreas, o aviso de sem acesso (errors/403).
         $this->quadro = $quadro?->exists ? $quadro : Quadro::vigenteOuCriar();
+        if (Gate::denies('ver_quadro')) {
+            abort_unless(Gate::allows('ver_registro'), 403);
+            $this->skipRender();
+            $this->redirectRoute('registro');
+
+            return;
+        }
+
         $this->finalidades = $this->finalidadesValidas(explode(',', $this->finalidade));
         $this->finalidade = implode(',', $this->finalidades);
         $this->expandirColuna($this->coluna);
+    }
+
+    // Nas ações seguintes também (a raiz não tem o can:ver_quadro da rota, que o Livewire repetiria).
+    public function hydrate(): void
+    {
+        $this->authorize('ver_quadro');
     }
 
     public function updatedFinalidades(): void
@@ -147,12 +163,33 @@ class QuadroProjetos extends Component
     // Cartão solto em outra coluna do kanban: uma etapa ou "concluido" (mesma regra da trilha do projeto).
     public function moverProjeto(int $id, string $destino): void
     {
+        $this->authorize('mudar_etapas');
         $projeto = $this->quadro->projetos()->whereKey($id)->first();
         if (! $projeto || ! Etapa::destinoValido($destino)) {
             return;
         }
 
-        $projeto->moverPara($destino === 'concluido' ? null : $destino);
+        $destino = $destino === 'concluido' ? null : $destino;
+        // Todos arrastam, mas só mexendo nas etapas da sua equipe: fora delas o cartão volta e a tela explica.
+        $bloqueadas = array_filter($projeto->etapasAlteradasAoMover($destino), fn (string $etapa) => Gate::denies('mudar-etapa', $etapa));
+        if ($bloqueadas !== []) {
+            $this->aviso = self::avisoSemPermissao($bloqueadas);
+
+            return;
+        }
+
+        $projeto->moverPara($destino);
+    }
+
+    private static function avisoSemPermissao(array $etapas): string
+    {
+        $rotulos = array_map(fn (string $etapa) => Etapa::ROTULOS_NOME[$etapa], array_values($etapas));
+        if (count($rotulos) === 1) {
+            return "Você não tem permissão para mexer na etapa {$rotulos[0]}.";
+        }
+        $ultima = array_pop($rotulos);
+
+        return 'Você não tem permissão para mexer nas etapas '.implode(', ', $rotulos)." e {$ultima}.";
     }
 
     // Painel de busca geral (busca-projetos) sobre o quadro, levando o termo já digitado aqui.
@@ -177,6 +214,7 @@ class QuadroProjetos extends Component
     // O "+" de uma coluna do kanban já escolhe a etapa em que o projeto entra.
     public function novo(string $etapa = ''): void
     {
+        $this->authorize('editar_projetos');
         $this->projeto = null;
         $this->etapa = Etapa::destinoValido($etapa) ? $etapa : '';
         $this->painel = 'novo';
@@ -184,6 +222,7 @@ class QuadroProjetos extends Component
 
     public function importar(): void
     {
+        $this->authorize('importar');
         $this->projeto = null;
         $this->etapa = '';
         $this->painel = 'importar';
@@ -195,6 +234,7 @@ class QuadroProjetos extends Component
 
     public function editar(): void
     {
+        $this->authorize('editar_projetos');
         if ($this->projetoAberto()) {
             $this->etapa = '';
             $this->painel = 'editar';
@@ -211,6 +251,7 @@ class QuadroProjetos extends Component
     // Apaga o projeto aberto com as etapas (cascade no banco) e os anexos (com os arquivos, pelo model).
     public function excluir(): void
     {
+        $this->authorize('excluir_projetos');
         if ($projeto = $this->projetoAberto()) {
             DB::transaction(fn () => $projeto->delete());
             $this->fecharPainel();
@@ -221,6 +262,7 @@ class QuadroProjetos extends Component
     // Semestre que não pode sair: o botão continua à vista e o clique explica o motivo.
     public function excluirSemestre(): void
     {
+        $this->authorize('semestres');
         if ($motivo = $this->quadro->motivoParaNaoExcluir()) {
             $this->aviso = $motivo;
 
@@ -254,6 +296,7 @@ class QuadroProjetos extends Component
 
     public function alternarNaoFinalizado(): void
     {
+        $this->authorize('editar_projetos');
         if ($projeto = $this->projetoAberto()) {
             $this->alternarNaoFinalizadoDe($projeto);
         }
@@ -301,6 +344,10 @@ class QuadroProjetos extends Component
         if (! $aberto) {
             $this->projeto = null;
         }
+        // Painel de mudar (pela URL ou pelo navegador) sem a permissão: fica só o detalhe.
+        if (! self::painelPermitido($this->painel)) {
+            $this->painel = '';
+        }
 
         return view('livewire.quadro-projetos', [
             'projetos' => $projetos,
@@ -312,6 +359,16 @@ class QuadroProjetos extends Component
             'aberto' => $aberto,
             'motivoExclusao' => $this->quadro->motivoParaNaoExcluir(),
         ])->title("Projetos {$this->quadro}");
+    }
+
+    // Painéis que mudam dados pedem a permissão de cada um; detalhe e busca, só ver o quadro.
+    public static function painelPermitido(string $painel): bool
+    {
+        return match ($painel) {
+            'novo', 'editar' => Gate::allows('editar_projetos'),
+            'importar' => Gate::allows('importar'),
+            default => true,
+        };
     }
 
     // [chave => ['rotulo', 'numero' (null em Concluídos), 'projetos']], na ordem do fluxo.

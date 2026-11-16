@@ -8,7 +8,7 @@
 <section id="registro-software" aria-labelledby="registro-software-titulo-{{ $projeto->id }}" class="rounded-lg border border-slate-200 bg-white p-4">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h3 id="registro-software-titulo-{{ $projeto->id }}" class="text-sm font-semibold text-slate-900">Registro de software</h3>
-    @if ($etapa === 'ver')
+    @if ($etapa === 'ver' && Gate::allows('mudar_etapas_registro'))
       <label for="registro-arquivo-{{ $projeto->id }}"
              class="relative cursor-pointer rounded-md border border-dashed border-primary-300 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
         {{ $registro ? 'Enviar outro formulário' : 'Enviar formulário (.docx)' }}

@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    // "Entrar com a conta CESMAC" (SSO da instituição, OAuth2 com código de autorização, cliente público).
+    // Sem client_id o botão some e a rota manda de volta para o login por email e senha.
+    'sso_cesmac' => [
+        'base_url' => env('SSO_CESMAC_BASE_URL', 'https://sso.cesmac.edu.br'),
+        'client_id' => env('SSO_CESMAC_CLIENT_ID'),
+        'redirect_uri' => env('SSO_CESMAC_REDIRECT_URI'),
+    ],
+
 ];

@@ -75,12 +75,19 @@
               @if ($aberto->status === 'concluido')
                 <livewire:formulario-registro :projeto="$aberto" :key="'formulario-registro-'.$aberto->id" />
               @endif
-              <div class="mt-auto flex flex-col gap-2 sm:flex-row sm:items-start">
-                <button type="button" wire:click="editar" class="botao-acao cursor-pointer px-6 py-2.5 whitespace-nowrap">Editar projeto</button>
-                <div class="flex-1">
-                  <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
+              @canany(['editar_projetos', 'transferir_projetos'])
+                <div class="mt-auto flex flex-col gap-2 sm:flex-row sm:items-start">
+                  @can('editar_projetos')
+                    <button type="button" wire:click="editar" class="botao-acao cursor-pointer px-6 py-2.5 whitespace-nowrap">Editar projeto</button>
+                  @endcan
+                  @can('transferir_projetos')
+                    <div class="flex-1">
+                      <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
+                    </div>
+                  @endcan
                 </div>
-              </div>
+              @endcanany
+              @can('excluir_projetos')
               {{-- Excluir: separado das ações do dia a dia, com o mesmo contorno vermelho do "Excluir semestre", sempre com confirmação. --}}
               <div class="border-t border-slate-200 pt-4">
                 <button type="button" wire:click="excluir"
@@ -91,6 +98,7 @@
                   Excluir projeto
                 </button>
               </div>
+              @endcan
             </div>
           </div>
         @endif

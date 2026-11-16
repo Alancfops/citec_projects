@@ -12,11 +12,15 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
-// Conta de acesso (03/11/2026). Só a CITEC cadastra, pelo email acadêmico (que é o login). A senha
-// temporária vai por email e vence; no primeiro acesso a pessoa cria a própria (trocar_senha). Quem
-// esquece a senha recebe um código de 6 números por email, que vale pouco tempo e poucas tentativas.
-// Os perfis ainda são os da prévia (App\Support\PreviaAcessos); por enquanto só "gerenciar usuários"
-// é conferido, o resto das permissões vem depois.
+// Conta de acesso (03/11/2026). Só a CITEC cadastra. Desde 13/11/2026 há dois tipos:
+// - Acadêmica (tem login_cesmac, o usuário CESMAC ou a matrícula): entra pelo SSO da CESMAC, não tem senha e
+//   o email é só contato (opcional).
+// - Externa (sem login_cesmac: parcerias e a própria CITEC, que não existe no SSO): entra com email (de
+//   qualquer domínio) e senha. A senha temporária vai por email e vence; no primeiro acesso a pessoa cria a
+//   própria (trocar_senha); quem esquece recebe um código de 6 números por email, que vale pouco tempo e
+//   poucas tentativas.
+// Os perfis ainda são os da prévia (App\Support\PreviaAcessos). Desde 16/11/2026 as permissões valem de
+// verdade (pode()): o que a conta não pode fazer some da tela e é recusado no servidor.
 class Usuario extends Autenticavel
 {
     public const DOMINIO = 'cesmac.edu.br';
@@ -34,7 +38,7 @@ class Usuario extends Autenticavel
 
     protected $table = 'usuarios';
 
-    protected $fillable = ['nome', 'email', 'perfil', 'permissoes', 'ativo'];
+    protected $fillable = ['nome', 'email', 'perfil', 'permissoes', 'ativo', 'login_cesmac'];
 
     protected $hidden = ['password', 'remember_token', 'codigo_hash'];
 
@@ -69,33 +73,134 @@ class Usuario extends Autenticavel
         return self::whereRaw('lower(email) = ?', [self::normalizarEmail($email)])->first();
     }
 
+    // Email vazio vira nulo (o índice único aceita vários nulos).
     public function setEmailAttribute(?string $email): void
     {
-        $this->attributes['email'] = self::normalizarEmail($email);
+        $this->attributes['email'] = self::normalizarEmail($email) ?: null;
+    }
+
+    // --- Senha: só as contas externas ---
+
+    public function usaSenha(): bool
+    {
+        return $this->login_cesmac === null;
+    }
+
+    // Conta que pode entrar com email e senha (ou pedir o código de "esqueci a senha").
+    public static function contaComSenhaPorEmail(?string $email): ?self
+    {
+        $usuario = self::porEmail($email);
+
+        return $usuario?->usaSenha() ? $usuario : null;
+    }
+
+    public function precisaTrocarSenha(): bool
+    {
+        return $this->usaSenha() && $this->trocar_senha;
+    }
+
+    // --- Login com a conta CESMAC (SSO) ---
+
+    // Usuário CESMAC ou matrícula: minúsculas e sem espaços nas pontas; vazio vira nulo (a coluna é única).
+    public static function normalizarLoginCesmac(?string $login): ?string
+    {
+        $login = Str::lower(trim((string) $login));
+
+        return $login === '' ? null : $login;
+    }
+
+    // O SSO manda um texto só (usuário ou matrícula), que é o login_cesmac da conta.
+    public static function porLoginCesmac(?string $login): ?self
+    {
+        $login = self::normalizarLoginCesmac($login);
+
+        return $login === null ? null : self::where('login_cesmac', $login)->first();
+    }
+
+    public function setLoginCesmacAttribute(?string $login): void
+    {
+        $this->attributes['login_cesmac'] = self::normalizarLoginCesmac($login);
+    }
+
+    // A conta externa nasce com a senha temporária enviada por email; a acadêmica, sem senha (entra pelo SSO).
+    public static function criar(array $dados): self
+    {
+        $usuario = new self($dados);
+        if ($usuario->usaSenha()) {
+            return self::criarComSenhaTemporaria($dados);
+        }
+
+        $usuario->forceFill(['password' => null, 'trocar_senha' => false])->save();
+
+        return $usuario;
     }
 
     // Cria a conta e manda a senha temporária para o email. Se o email não sai, a conta não fica gravada
     // (senão ela existiria sem ninguém saber a senha): a exceção sobe para quem chamou.
     public static function criarComSenhaTemporaria(array $dados): self
     {
-        $senha = self::gerarSenhaTemporaria();
-
-        return DB::transaction(function () use ($dados, $senha) {
+        return DB::transaction(function () use ($dados) {
             $usuario = new self($dados);
-            $usuario->forceFill([
-                'password' => $senha,
-                'trocar_senha' => true,
-                'senha_temporaria_expira_em' => Carbon::now()->addDays(self::DIAS_SENHA_TEMPORARIA),
-            ])->save();
+            $senha = $usuario->prepararSenhaTemporaria();
+            $usuario->save();
             Mail::to($usuario->email)->send(new SenhaTemporaria($usuario, $senha));
 
             return $usuario;
         });
     }
 
+    // Grava a edição. A conta que passa a ser externa ganha senha temporária por email (se o email não sai,
+    // nada é gravado e a exceção sobe); a que passa a ser acadêmica perde a senha. Devolve se mandou a senha.
+    public function atualizar(array $dados): bool
+    {
+        $usavaSenha = $this->usaSenha();
+        $this->fill($dados);
+        $passaAUsarSenha = ! $usavaSenha && $this->usaSenha();
+        if ($usavaSenha && ! $this->usaSenha()) {
+            $this->removerSenha();
+        }
+
+        return DB::transaction(function () use ($passaAUsarSenha) {
+            $senha = $passaAUsarSenha ? $this->prepararSenhaTemporaria() : null;
+            $this->save();
+            if ($senha !== null) {
+                Mail::to($this->email)->send(new SenhaTemporaria($this, $senha));
+            }
+
+            return $passaAUsarSenha;
+        });
+    }
+
     public function senhaTemporariaVencida(): bool
     {
         return $this->trocar_senha && $this->senha_temporaria_expira_em?->isPast();
+    }
+
+    // Formato da senha (16/11/2026): pelo menos 8 caracteres, 4 letras (com 1 maiúscula e 1 minúscula) e 4 números.
+    public const LETRAS_SENHA = 4;
+
+    public const NUMEROS_SENHA = 4;
+
+    // O que falta na senha, na ordem em que aparece na tela ([] = está no formato). Letra com acento conta.
+    public static function faltasNaSenha(string $senha): array
+    {
+        $conta = fn (string $padrao) => preg_match_all($padrao, $senha);
+
+        return array_keys(array_filter([
+            self::TAMANHO_MINIMO_SENHA.' caracteres' => mb_strlen($senha) < self::TAMANHO_MINIMO_SENHA,
+            self::LETRAS_SENHA.' letras' => $conta('/\p{L}/u') < self::LETRAS_SENHA,
+            '1 letra maiúscula' => $conta('/\p{Lu}/u') < 1,
+            '1 letra minúscula' => $conta('/\p{Ll}/u') < 1,
+            self::NUMEROS_SENHA.' números' => $conta('/\d/') < self::NUMEROS_SENHA,
+        ]));
+    }
+
+    public const MENSAGEM_SENHA_IGUAL = 'A senha nova precisa ser diferente da atual.';
+
+    // A senha nova não pode repetir a atual (nem a temporária que chegou por email no primeiro acesso).
+    public function ehSenhaAtual(string $senha): bool
+    {
+        return $this->password !== null && Hash::check($senha, $this->password);
     }
 
     public function definirSenha(string $senha): void
@@ -161,14 +266,34 @@ class Usuario extends Autenticavel
         return collect(PreviaAcessos::perfis())->firstWhere('id', $this->perfil)['permissoes'] ?? [];
     }
 
+    // Uma permissão do catálogo (App\Support\PreviaAcessos::PERMISSOES), pelo perfil ou pelo Personalizado.
+    // Cada uma vira um Gate com o mesmo nome (AppServiceProvider), para @can e $this->authorize().
+    public function pode(string $permissao): bool
+    {
+        return in_array($permissao, $this->permissoesEfetivas(), true);
+    }
+
+    // Etapa do desenvolvimento (Etapa::NOMES) que a conta pode mudar: "Mudar etapas" e a etapa marcada.
+    public function podeMudarEtapa(string $etapa): bool
+    {
+        return $this->pode('mudar_etapas') && $this->pode("etapa_{$etapa}");
+    }
+
     public function podeGerenciarUsuarios(): bool
     {
-        return in_array('usuarios', $this->permissoesEfetivas(), true);
+        return $this->pode('usuarios');
     }
 
     public function ehCitec(): bool
     {
         return $this->perfil === 'citec';
+    }
+
+    // Etiqueta da equipe nos recados: o perfil; a conta externa com Personalizado (o visitante, alguém de
+    // fora que a CITEC liberou para acompanhar) aparece como "Visitante".
+    public function nomeDaEquipe(): string
+    {
+        return $this->usaSenha() && $this->perfil === PreviaAcessos::PERSONALIZADO ? 'Visitante' : $this->nomeDoPerfil();
     }
 
     public function nomeDoPerfil(): string
@@ -180,11 +305,44 @@ class Usuario extends Autenticavel
         return collect(PreviaAcessos::perfis())->firstWhere('id', $this->perfil)['nome'] ?? $this->perfil;
     }
 
+    // Põe uma senha temporária nova (sem gravar) e devolve o texto dela, para ir por email.
+    private function prepararSenhaTemporaria(): string
+    {
+        $senha = self::gerarSenhaTemporaria();
+        $this->forceFill([
+            'password' => $senha,
+            'trocar_senha' => true,
+            'senha_temporaria_expira_em' => Carbon::now()->addDays(self::DIAS_SENHA_TEMPORARIA),
+        ]);
+
+        return $senha;
+    }
+
+    private function removerSenha(): void
+    {
+        $this->forceFill([
+            'password' => null,
+            'trocar_senha' => false,
+            'senha_temporaria_expira_em' => null,
+            'codigo_hash' => null,
+            'codigo_expira_em' => null,
+            'codigo_tentativas' => 0,
+            'remember_token' => null,
+        ]);
+    }
+
     // Sem letras que se confundem (l, 1, O, 0), para a pessoa digitar sem erro.
+    // 10 caracteres no formato da senha: 3 maiúsculas, 3 minúsculas e 4 números, embaralhados (sem os que se
+    // confundem, como l, I, O, 0 e 1).
     private static function gerarSenhaTemporaria(): string
     {
-        $letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        $sortear = fn (string $de, int $quantos) => array_map(fn () => $de[random_int(0, strlen($de) - 1)], range(1, $quantos));
+        $caracteres = [...$sortear('ABCDEFGHJKMNPQRSTUVWXYZ', 3), ...$sortear('abcdefghjkmnpqrstuvwxyz', 3), ...$sortear('23456789', 4)];
+        for ($i = count($caracteres) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$caracteres[$i], $caracteres[$j]] = [$caracteres[$j], $caracteres[$i]];
+        }
 
-        return implode('', array_map(fn () => $letras[random_int(0, strlen($letras) - 1)], range(1, 10)));
+        return implode('', $caracteres);
     }
 }

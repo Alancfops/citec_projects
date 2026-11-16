@@ -13,10 +13,12 @@
      por dentro), sem rolagem da página. --}}
 <div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false, filtros: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false; filtros = false">
   @include('partials.menu-lateral')
+  @can('exportar')
   @include('partials.janela-exportar', [
     'rota' => 'quadros.exportar', 'parametros' => ['quadro' => $quadro, ...$filtrosExportacao],
     'exportaveis' => $exportaveis, 'total' => $total, 'descricao' => \App\Planilhas\ColunasProjeto::descreverFiltros($filtrosExportacao),
   ])
+  @endcan
 
   <div class="flex min-w-0 flex-1 flex-col md:min-h-0">
   <header class="border-b border-slate-200 bg-white">
@@ -38,25 +40,31 @@
             Modo apresentação
           </a>
         @endcan
+        @can('exportar')
         <button type="button" aria-haspopup="dialog" aria-controls="janela-exportar" x-on:click="exportar = true" class="botao-secundario h-9 cursor-pointer px-3 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 12v1.5h10V12"/></svg>
           Exportar
         </button>
+        @endcan
 
+        @can('importar')
         <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'importar']) }}" wire:click.prevent="importar" class="botao-secundario h-9 px-3 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12v1.5h10V12"/></svg>
           Importar
         </a>
+        @endcan
 
         <span class="mx-1.5 h-6 w-px bg-slate-200" aria-hidden="true"></span>
         @include('partials.alternar-tema')
 
+        @can('editar_projetos')
         <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo']) }}" wire:click.prevent="novo" class="botao-acao h-9 py-0">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
           Novo projeto
         </a>
+        @endcan
       </div>
-      @include('partials.menu-acoes', ['importar' => route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'importar'])])
+      @include('partials.menu-acoes', ['exportar' => Gate::allows('exportar'), 'importar' => Gate::allows('importar') ? route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'importar']) : null])
     </div>
   </header>
 
@@ -82,6 +90,7 @@
           {{-- Sempre à vista, contornado de vermelho (preenche ao passar o mouse ou clicar). Só o semestre
                vazio que não é o vigente (criado por engano) sai, com confirmação; nos outros o clique abre
                uma janela só de aviso com o motivo. --}}
+          @can('semestres')
           <button type="button" id="excluir-semestre" wire:click="excluirSemestre"
                   @if ($motivoExclusao)
                     data-confirmar-titulo="Não é possível excluir" data-confirmar-aviso data-confirmar="{{ $motivoExclusao }}"
@@ -93,12 +102,15 @@
               <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
               Excluir semestre
             </button>
+          @endcan
         </div>
+        @can('editar_projetos')
         <a id="novo-projeto-movel" href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'painel' => 'novo']) }}" wire:click.prevent="novo"
            class="botao-acao h-9 shrink-0 px-3 py-0 md:hidden">
           <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
           Novo <span class="max-sm:sr-only">projeto</span>
         </a>
+        @endcan
         <p id="periodo-semestre" class="hidden items-center gap-2 text-xs text-slate-600 md:flex">
           <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
           {{ $quadro->periodo() }}

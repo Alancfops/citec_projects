@@ -34,7 +34,7 @@ Não é painel de controle da equipe.
 - Tela sempre escura (independe do tema), com o azul/amarelo da marca.
 - Ordem dos cartões: a padrão do quadro (nome A–Z).
 - Etapa atual = a primeira etapa não concluída; todas concluídas = "Concluído".
-- Troca de página a cada 20 s (Alpine, no navegador). Ao fim de cada volta, passado pelo menos 1
+- Troca de página a cada 10 s (era 20; usuário pediu 10 em 09/11) (Alpine, no navegador). Ao fim de cada volta, passado pelo menos 1
   minuto, a **página inteira recarrega**: pega as mudanças e mantém a sessão viva. Não usa
   `wire:poll` porque o morph do Livewire desfaz o que o Alpine esconde/mostra (achado da revisão).
 - Tela cheia: botão "Tela cheia" na própria tela (o navegador só permite tela cheia após um clique);
@@ -47,6 +47,9 @@ Não é painel de controle da equipe.
   PageUp/PageDown (passador de slides), espaço pausa. O tema da TV fica na chave
   `tema-apresentacao`, separada da do sistema, escuro por padrão; no claro o amarelo dos textos vira
   azul (contraste).
+- **Tela grande** (pedido em 09/11, "pra testar"): com o navegador a partir de 2200×1100 px (monitor
+  2K/4K em escala 100%), a página mostra 15 cartões (5×3) em vez de 8, com a letra proporcionalmente
+  menor, para ter menos páginas. TV 4K com escala 200% conta como 1920 px e fica com 8.
 - Sessão expirada: a recarga cai na tela de login, e alguém da CITEC entra de novo.
 - Contagem de cursos/setores: valores distintos de `curso_setor_solicitante` ignorando caixa,
   acento e espaços; vazio não conta. Registrados no INPI: concluídos com `etapa_registro = registrado`.

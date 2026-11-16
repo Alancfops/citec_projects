@@ -5,14 +5,16 @@ namespace Tests\Feature\Telas;
 use App\Livewire\FormularioProjeto;
 use App\Livewire\ObservacaoProjeto;
 use App\Models\Projeto;
+use App\Models\Usuario;
+use App\Support\Cores;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Symfony\Component\DomCrawler\Crawler;
 use Tests\TestCase;
 
 // Observações do projeto: uma lista de recados (equipe, autor e data), o mais novo no topo. Fica na coluna
-// da esquerda da janela, embaixo das Etapas, com os 3 últimos e "Ver todas". Sem login, a autoria é a
-// "Equipe CITEC"; ninguém edita recado, e quem escreveu (ou a equipe CITEC) remove.
+// da esquerda da janela, embaixo das Etapas, com os 3 últimos e "Ver todas". A autoria vem da conta (perfil
+// e nome); ninguém edita recado, e quem escreveu (ou a equipe CITEC) remove.
 class ObservacaoTest extends TestCase
 {
     private function projeto(): Projeto
@@ -158,5 +160,42 @@ class ObservacaoTest extends TestCase
     private function textos(string $html): array
     {
         return (new Crawler($html))->filter('[data-recado-texto]')->each(fn ($no) => trim($no->text()));
+    }
+
+    // --- Autoria pela conta (16/11/2026) ---
+
+    public function test_recado_escrito_na_tela_leva_a_conta_de_quem_escreveu(): void
+    {
+        $this->entrarComo('lucas.pereira@cesmac.edu.br'); // Equipe de design
+        $this->tela()->call('escrever')->set('texto', 'Teste Design')->call('salvar')
+            ->assertSee('Equipe de design')->assertSee('Lucas Pereira')
+            ->assertSeeHtml(Cores::etiqueta('verde'));
+
+        $recado = $this->projeto()->recados()->latest('id')->first();
+        $this->assertSame(['Equipe de design', 'Lucas Pereira'], [$recado->equipe, $recado->autor]);
+    }
+
+    public function test_autor_remove_o_seu_recado_e_nao_o_dos_outros(): void
+    {
+        $lucas = $this->entrarComo('lucas.pereira@cesmac.edu.br');
+        $meu = $this->projeto()->adicionarRecado('Meu', $lucas);
+        $daCitec = $this->projeto()->adicionarRecado('Da CITEC', Usuario::porEmail('citec@cesmac.edu.br'));
+
+        $this->tela()->assertSeeHtml("remover({$meu->id})")->assertDontSeeHtml("remover({$daCitec->id})")
+            ->call('remover', $daCitec->id)->call('remover', $meu->id);
+
+        $this->assertNull($meu->fresh());
+        $this->assertNotNull($daCitec->fresh());
+    }
+
+    public function test_observacao_do_projeto_novo_leva_a_conta(): void
+    {
+        $this->entrarComo('citec@cesmac.edu.br');
+        Livewire::test(FormularioProjeto::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('nome', 'Projeto com recado')->set('finalidade', 'uso_interno')->set('observacao', 'Primeiro recado')->call('salvar');
+
+        $recado = $this->projetoChamado('Projeto com recado')->recados()->first();
+        $this->assertSame(['CITEC', 'Equipe CITEC'], [$recado->equipe, $recado->autor]);
+        $this->assertSame(Usuario::porEmail('citec@cesmac.edu.br')->id, $recado->usuario_id);
     }
 }

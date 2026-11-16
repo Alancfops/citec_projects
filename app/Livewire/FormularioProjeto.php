@@ -16,6 +16,12 @@ use Livewire\Component;
 // projeto novo começa "Não iniciado" e depois segue as etapas.
 class FormularioProjeto extends Component
 {
+    // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
+    public function boot(): void
+    {
+        $this->authorize('editar_projetos');
+    }
+
     private const CAMPOS = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];
 
@@ -86,7 +92,7 @@ class FormularioProjeto extends Component
                 $projeto->moverPara($this->etapa === 'concluido' ? null : $this->etapa);
             }
             if ($novo && $this->observacao !== '') {
-                $projeto->adicionarRecado($this->observacao);
+                $projeto->adicionarRecado($this->observacao, auth()->user());
             }
         });
 

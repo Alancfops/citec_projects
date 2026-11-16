@@ -25,6 +25,7 @@ class ObservacaoProjeto extends Component
 
     public function escrever(): void
     {
+        $this->authorize('observacoes');
         $this->escrevendo = true;
     }
 
@@ -36,10 +37,11 @@ class ObservacaoProjeto extends Component
 
     public function salvar(): void
     {
+        $this->authorize('observacoes');
         $this->texto = trim((string) $this->texto);
         $this->validate(['texto' => Recado::regras()], Recado::mensagens('texto'));
 
-        $this->projeto->adicionarRecado($this->texto);
+        $this->projeto->adicionarRecado($this->texto, auth()->user());
         $this->reset('escrevendo', 'texto');
         $this->dispatch('observacao-salva');
     }
@@ -53,11 +55,10 @@ class ObservacaoProjeto extends Component
         }
     }
 
-    // O recado ainda não guarda a conta de quem escreveu (vem fixo "Equipe CITEC"), então por enquanto só
-    // quem tem o perfil CITEC remove. Quando o recado ganhar o autor, quem escreveu remove o seu também.
+    // Quem escreveu remove o seu; a CITEC remove qualquer um.
     public function podeRemover(Recado $recado): bool
     {
-        return (bool) auth()->user()?->ehCitec() && $recado->podeSerRemovidoPor(Recado::EQUIPE_PADRAO, Recado::AUTOR_PADRAO);
+        return (bool) auth()->user() && $recado->podeSerRemovidoPor(auth()->user());
     }
 
     public function verTodas(): void
