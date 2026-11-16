@@ -70,7 +70,31 @@ MAIL_USERNAME=citec@cesmac.edu.br
 MAIL_PASSWORD=
 MAIL_FROM_ADDRESS=citec@cesmac.edu.br
 MAIL_FROM_NAME="CITEC · Gerenciador de Projetos"
+
+# Botão "Entrar com CESMAC" (SSO da instituição). Ver "Login com a conta CESMAC" abaixo.
+SSO_CESMAC_BASE_URL=https://sso.cesmac.edu.br
+SSO_CESMAC_CLIENT_ID=
+SSO_CESMAC_REDIRECT_URI=https://projetos.exemplo.edu.br/login/cesmac/retorno
+SSO_CESMAC_ISSUER=https://sso.citeccesmac.com.br
 ```
+
+### Login com a conta CESMAC (SSO)
+
+As contas acadêmicas (professores, equipes, alunos desenvolvedores e professoras clientes) entram pelo botão
+**"Entrar com CESMAC"**, que usa o SSO da instituição (OAuth2 com código de autorização, PKCE S256 e `state`). Para
+funcionar em produção:
+
+- **Client ID:** o SSO emite um `client_id` para este sistema. Coloque-o em `SSO_CESMAC_CLIENT_ID`. Sem ele, o botão
+  não aparece.
+- **Endereço de retorno:** `https://<endereço do sistema>/login/cesmac/retorno` precisa estar **cadastrado no SSO
+  exatamente igual** ao `SSO_CESMAC_REDIRECT_URI`, com o mesmo protocolo, domínio e caminho. Sem o
+  `SSO_CESMAC_REDIRECT_URI`, o sistema usa o endereço dessa rota, montado a partir do `APP_URL`.
+- **Emissor:** `SSO_CESMAC_ISSUER` é o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration`.
+  O token só é aceito se vier dele, para este `client_id` (`aud`) e com assinatura RS256 válida.
+
+Só entra quem já tem conta acadêmica criada pela CITEC na tela de Usuários. O "Entrar como" do ambiente local
+não existe em produção (a rota responde 404). Falhas do SSO ficam em `storage/logs`, com a linha
+`SSO CESMAC: ...`.
 
 ### Envio de email (pendente com a TI da CESMAC)
 

@@ -1,150 +1,185 @@
 # Gerenciador de Projetos — CITEC
 
-Aplicação web interna para o setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**, que substitui o quadro físico (whiteboard) usado hoje para acompanhar os projetos de software desenvolvidos a cada semestre pelos alunos do curso de Sistemas de Informação — em sua maioria, trabalhos de conclusão de curso (TCC).
+Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**. Ela substitui o quadro físico (whiteboard) e a planilha usados para acompanhar os projetos de software feitos a cada semestre pelos alunos, em sua maioria trabalhos de conclusão de curso (TCC).
 
-> Status: MVP em desenvolvimento. Laravel 13 com Livewire/Tailwind (reescrito a partir da versão Rails em 06/10/2026); quadro por semestre (tabela ou kanban de etapas com arrastar e soltar), janela de detalhe do projeto com etapas e observação, filtros por status e finalidade, transferência de projeto entre semestres, busca entre semestres, área de registro de software, anexos e importação/exportação em CSV, Excel e PDF (os dois modelos de planilha do setor, com aviso do que vai ser exportado) já funcionam, persistidos em PostgreSQL próprio (local no desenvolvimento, no servidor da faculdade em produção). O escopo continua em `docs/`, e a configuração de skills/agentes do desenvolvimento assistido em `.claude/`.
+**Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL, sem Docker. Hospedado no servidor da faculdade.
+
+**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Falta a TI da CESMAC liberar o envio de e-mail pela conta da CITEC em produção.
+
+## Sumário
+
+- [O problema](#o-problema)
+- [O que o sistema faz](#o-que-o-sistema-faz)
+- [Contas, login e perfis](#contas-login-e-perfis)
+- [Modelo de dados](#modelo-de-dados)
+- [Stack técnica](#stack-técnica)
+- [Documentação](#documentação)
 
 ## O problema
 
-O controle atual depende de duas fontes soltas: um quadro físico com os dados de cada projeto e uma planilha separada com o orientador de cada um. Isso significa informação espalhada, nenhum histórico estruturado quando o quadro é reaproveitado a cada semestre, e nenhuma visibilidade de status além do que está escrito à mão.
+O controle dependia de duas fontes soltas: um quadro físico com os dados de cada projeto e uma planilha separada com o orientador de cada um. A informação ficava espalhada, não sobrava histórico quando o quadro era apagado no semestre seguinte e o status de cada projeto só existia no que estava escrito à mão.
 
-## Como o sistema vai funcionar
+## O que o sistema faz
 
-- **Quadros por semestre** — os projetos são agrupados visualmente por semestre (ex: "2026.2", "2027.1"). O quadro do semestre vigente é exibido por padrão, com navegação para quadros de semestres anteriores.
-- **Cadastro de projeto** — qualquer funcionário do setor pode cadastrar um novo projeto dentro do quadro do semestre corrente, sem limite de quantidade.
-- **Consulta e edição** — clicar em um projeto abre seus dados completos para visualização e edição de qualquer campo.
-- **Gestão de status** — o status de um projeto pode ser alterado a qualquer momento, sem restrição de transição (qualquer status pode virar qualquer outro).
-- **Importar e exportar** — importa as planilhas do setor (CSV/Excel) com prévia antes de gravar. Exporta em CSV, Excel ou PDF (com as logos do CESMAC e do CITEC) **exatamente o que está na tela**, com a busca e os filtros aplicados. Isso serve de levantamento: filtre por finalidade ou status e exporte para ver quais tipos de projeto mais saem num semestre. O menu avisa quantos projetos vão sair antes de baixar. Detalhes em [`docs/requisitos.md`](docs/requisitos.md).
-- **Virada de semestre** — o semestre vigente vem da data (jan–jun = .1, jul–dez = .2); ao iniciar um novo semestre, um novo quadro é criado; os quadros anteriores permanecem intactos como histórico permanente, nunca apagados.
-- **Acesso** — sem tela de login no MVP. O acesso é controlado apenas por quem recebe o link da aplicação, restrito aos funcionários do setor. Autenticação é uma evolução futura possível, não um requisito do MVP.
+### Quadro do semestre
+- Os projetos são agrupados por semestre (ex.: `2026.2`). O semestre vigente vem da data (jan–jun = `.1`, jul–dez = `.2`) e abre por padrão. Os anteriores ficam como histórico.
+- O quadro tem duas visões:
+  - **Tabela:** busca, filtros por status e finalidade, ordenação e paginação.
+  - **Kanban:** uma coluna por etapa atual, mais a de concluídos. Arrastar o cartão muda as etapas, desde que a conta possa mexer em todas as etapas envolvidas.
+- **Busca em todos os semestres**, pelo nome do projeto, do professor cliente ou dos devs, ignorando maiúsculas e acentos.
+- **Transferência** de um projeto para outro semestre. O projeto guarda de qual semestre veio.
+- **Semestres:** dá para criar o próximo antes da data. Um semestre só pode ser excluído se estiver vazio, se não for o vigente e se nenhum projeto tiver saído dele por transferência.
 
-Requisitos completos e histórico de decisões: [`docs/requisitos.md`](docs/requisitos.md) e [`docs/prd.md`](docs/prd.md).
+### Projeto
+- Clicar num projeto abre uma janela com dados, etapas, recados, anexos e confirmações do cliente.
+- **Etapas:** Requisitos → Prototipagem → Desenvolvimento → Validação → Publicação. Cada uma pode estar Pendente, Em andamento, Em revisão ou Concluída.
+  - O status do projeto é **calculado pelas etapas**: Não iniciado, Em andamento ou Concluído. "Não finalizado" é marcado à mão.
+  - Concluir uma etapa conclui as anteriores. Reabrir uma etapa reabre as seguintes.
+- **Recados (observações):** cada recado mostra o autor, a data e a equipe, com uma etiqueta na cor do perfil. Recado não se edita. Quem escreveu pode remover, e a CITEC remove qualquer um.
+- **Anexos:** arquivos (PDF, DOC, DOCX ou ODT, até 20 MB) e links. O arquivo pode ganhar um apelido, e o link, um nome.
+- **Confirmações do cliente:** a professora cliente confirma que **validou o protótipo** e que **libera o projeto para apresentação**.
+  - Antes de gravar, o sistema pergunta "Você tem certeza?".
+  - A confirmação vira um selo e um recado. Só a CITEC pode desfazer.
 
-## Modelo de dados (UML)
+### Registro de software
+- Os projetos concluídos do semestre aparecem na área **Registro**, com tabela ou colunas pela etapa do INPI: Envio da documentação → Análise da documentação e pagamento → Confirmação INPI → Análise do INPI → Registrado.
+- A equipe de registro envia o **formulário de registro (.docx)**. O sistema lê os dados, mostra uma prévia e cruza os autores com os devs do projeto antes de gravar.
+- O registro tem a própria exportação (CSV, Excel ou PDF), hoje só para a CITEC.
+- O formulário tem dados pessoais (CPF, endereço, celular). Por causa da **LGPD**, só a CITEC e a Equipe de registro conseguem vê-lo e baixá-lo.
 
-O domínio é simples de propósito: um **Quadro** (semestre) agrupa vários **Projetos**. Nenhuma outra entidade é necessária no MVP — professor, aluno solicitante, desenvolvedores e orientador são campos do próprio projeto, não cadastros à parte, já que ninguém além do setor CITEC realmente usa o sistema.
+### Planilhas
+- **Importação** das planilhas do setor (CSV ou Excel), com prévia antes de gravar. Linhas do mesmo projeto viram um projeto só, e um projeto que já existe ganha só os alunos e as matrículas que faltam.
+- **Exportação** em CSV, Excel ou PDF (com as logos do CESMAC e do CITEC) do que está na tela, com a busca e os filtros aplicados. O sistema avisa quantos projetos vão sair antes de baixar.
+- Coluna **"Matrículas":** só aparece para quem pode editar projetos, porque matrícula é dado pessoal.
+
+### Modo apresentação
+- Um mural do semestre para a TV da CITEC: só leitura, com troca automática de páginas e recarga ao fim de cada volta. Só o perfil CITEC abre.
+
+### Interface
+- Feita primeiro para o celular e ajustada para telas maiores.
+- Tema claro e escuro, com botão para alternar.
+- A tela de entrar tem o mascote da CITEC, que reage ao que a pessoa digita.
+
+## Contas, login e perfis
+
+Toda conta é criada **à mão pela CITEC**, na tela **Usuários**. Ninguém se cadastra sozinho, e estar ligado a um projeto não cria conta.
+
+### Dois jeitos de entrar
+
+| Conta | Quem usa | Como entra |
+|---|---|---|
+| **Acadêmica** | Pessoal da CESMAC: professores, equipes, alunos desenvolvedores e professoras clientes | Botão **"Entrar com CESMAC"**. A conta guarda a matrícula ou o usuário CESMAC. O e-mail é opcional e serve só para contato. |
+| **Externa** | A conta da CITEC e parceiros de fora | E-mail (de qualquer domínio) e senha. |
+
+### Login com a conta CESMAC (SSO)
+1. A pessoa clica em **"Entrar com CESMAC"** e vai para o SSO da instituição.
+2. Ela entra lá com a conta CESMAC e volta para o sistema.
+3. O sistema confere o retorno (OAuth2 com código de autorização, PKCE S256 e `state` de uso único) e o token (assinatura RS256, emissor e destinatário).
+4. A matrícula do token (`sub`) precisa ser a de uma conta ativa criada pela CITEC. Se não for, aparece "Sua conta CESMAC ainda não tem acesso ao gerenciador. Peça à equipe CITEC."
+
+### Login com e-mail e senha
+- A CITEC cria a conta e a pessoa recebe por e-mail uma **senha temporária**, que vale 7 dias. No primeiro acesso, o sistema pede para trocar a senha.
+- **"Esqueceu a senha?"** manda um código por e-mail. O código vale 15 minutos e aceita 5 tentativas. Dá para pedir no máximo 3 códigos a cada 10 minutos.
+- Depois de 5 senhas erradas, o login fica bloqueado por 1 minuto.
+- A senha precisa ter pelo menos 8 caracteres: 4 letras (com pelo menos 1 maiúscula e 1 minúscula) e 4 números. A senha nova não pode ser igual à atual.
+
+### Tela de usuários (só CITEC)
+- Criar, editar e **desativar** contas. Uma conta desativada é desconectada na hora e não entra mais, até ser reativada.
+- O nome da conta é livre, para a CITEC dar o apelido que quiser.
+- A lista mostra o último acesso de cada pessoa.
+- A aba **Perfis** mostra o que cada perfil pode fazer. Montar ou editar um perfil ali ainda é uma **prévia**: não fica salvo. Cada conta recebe um dos perfis prontos ou o Personalizado.
+
+### Perfis
+
+O que cada pessoa faz depende do perfil. Cada ação é conferida no servidor, e o que a conta não pode fazer nem aparece na tela.
+
+| Perfil | O que faz |
+|---|---|
+| **CITEC** | Tudo: criar, editar, excluir e transferir projetos, criar semestres, exportar o registro, gerenciar usuários, abrir o modo apresentação e desfazer confirmações do cliente. Não pode ser alterado, para ninguém se trancar do lado de fora. |
+| **Professora de TCC** | Vê o quadro, muda todas as etapas, importa e exporta, escreve recados e anexa. |
+| **Equipe de design** | Vê o quadro e muda só as etapas **Requisitos** e **Prototipagem**. Também escreve recados e anexa. |
+| **Equipe de registro** | Vê só a área de registro, muda as etapas do registro e envia e baixa o formulário (.docx). Também escreve recados e anexa. |
+| **Desenvolvedor** | Vê **só os projetos com a matrícula dele**, no quadro e no registro. Escreve recados e anexa. |
+| **Cliente** | Vê **só os projetos com o login dele**. Escreve recados e faz as confirmações do cliente. |
+| **Personalizado** | A CITEC liga as permissões uma a uma. Uma conta externa com esse perfil aparece nos recados como **"Visitante"**. |
+
+**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, registro, link direto para o projeto, anexos e exportação.
+
+## Modelo de dados
 
 ```mermaid
 classDiagram
+    direction LR
     class Quadro {
-        +id: bigint
-        +semestre: string
-        +created_at: datetime
-        +updated_at: datetime
+        semestre: string
     }
-
     class Projeto {
-        +id: bigint
-        +quadro_id: bigint
-        +nome: string
-        +professor_cliente: string
-        +aluno_solicitante: string
-        +devs_responsaveis: string[]
-        +curso_setor_solicitante: string
-        +finalidade: enum
-        +finalidade_outro: string
-        +orientador: string
-        +status: enum
-        +created_at: datetime
-        +updated_at: datetime
+        nome, professor_cliente, aluno_solicitante
+        devs_responsaveis: string[]
+        logins_cesmac: string[]
+        curso_setor_solicitante, orientador
+        finalidade: enum
+        status: enum
+        etapa_registro: enum
+    }
+    class Etapa {
+        nome: enum
+        estado: enum
+    }
+    class Recado {
+        texto, equipe, autor
+    }
+    class Anexo {
+        nome, caminho, url, apelido
+    }
+    class RegistroSoftware {
+        dados lidos do formulário .docx
+    }
+    class ConfirmacaoCliente {
+        tipo: prototipo | apresentacao
+        autor
+    }
+    class Usuario {
+        nome, email, login_cesmac
+        perfil, permissoes: json
+        password, ativo
     }
 
-    class Status {
-        <<enumeration>>
-        nao_iniciado
-        em_andamento
-        concluido
-        nao_finalizado
-    }
-
-    Quadro "1" --> "0..*" Projeto : possui
-    Projeto --> Status : status
+    Quadro "1" --> "0..*" Projeto
+    Projeto "1" --> "5" Etapa
+    Projeto "1" --> "0..*" Recado
+    Projeto "1" --> "0..*" Anexo
+    Projeto "1" --> "0..1" RegistroSoftware
+    Projeto "1" --> "0..2" ConfirmacaoCliente
+    Usuario "0..1" --> "0..*" Recado : escreve
+    Usuario "0..1" --> "0..*" ConfirmacaoCliente : confirma
 ```
 
-Notas sobre o modelo:
-
-- **`Quadro`** (ex: "2026.2") é a única entidade além de `Projeto` — não tem campos próprios além do identificador de semestre.
-- **`devs_responsaveis`** é modelado como uma lista de nomes (array de string, nativo do Postgres) em vez de uma tabela `Aluno` separada — o projeto não precisa gerenciar perfis de aluno/professor, apenas registrar os nomes envolvidos em cada projeto.
-- **`finalidade`** é opcional e vem de uma lista fixa (`tcc`, `mestrado`, `pos_graduacao`, `uso_interno`, `outro`); com `outro`, `finalidade_outro` guarda o texto digitado.
-- **`status`** é um enum com valor padrão `nao_iniciado` na criação; qualquer transição para qualquer outro status é permitida, sem máquina de estados.
-- Sem autenticação no MVP, portanto não há entidade de usuário/sessão no modelo.
+- **Pessoas do projeto** (professor, aluno solicitante, devs e orientador) são nomes guardados no próprio projeto, não cadastros à parte. `devs_responsaveis` e `logins_cesmac` são listas nativas do Postgres (`varchar[]`).
+- **`logins_cesmac`** diz quais contas Desenvolvedor e Cliente enxergam o projeto. Tem índice GIN.
+- **Recados e confirmações** guardam o autor também como texto, para manter o nome se a conta for apagada.
+- **Regras essenciais** ficam repetidas no banco, como restrições CHECK, chaves únicas e chaves estrangeiras.
 
 ## Stack técnica
 
 | Camada | Escolha | Por quê |
 |---|---|---|
-| Backend | Laravel 13 (PHP 8.4) | Perfil de CRUD interno com poucos usuários simultâneos; Eloquent atende bem o modelo relacional |
-| Banco de dados | PostgreSQL próprio | Instalado direto na máquina e no servidor (sem Docker, sem serviço externo); backup diário com `pg_dump` |
-| Frontend/UI | Blade + Livewire (com Alpine.js) | Telas renderizadas no servidor e interativas, sem frontend separado (React/Vue) |
-| CSS | Tailwind (via Vite) | Padrão do Laravel; Node/npm só como ferramenta de build |
-| Testes | PHPUnit, TDD | Padrão do Laravel, roda em paralelo |
-| Automação de tarefas | Makefiles | Em vez de comandos `artisan`/`composer`/`npm` diretos |
-| Containerização | Nenhuma (sem Docker) | Restrição explícita do projeto, dev e deploy |
-| Hospedagem | Servidor próprio da faculdade | nginx + PHP-FPM ([`docs/deploy.md`](docs/deploy.md)) |
+| Backend | Laravel 13 (PHP 8.4) | Sistema interno de cadastro e acompanhamento, com poucos usuários ao mesmo tempo. O Eloquent atende bem o modelo relacional. |
+| Banco de dados | PostgreSQL próprio | Instalado direto na máquina e no servidor, sem Docker nem serviço externo. Backup diário com `pg_dump`. |
+| Telas | Blade + Livewire 4 (com Alpine.js) | Telas renderizadas no servidor e interativas, sem um frontend separado (React ou Vue). |
+| CSS | Tailwind (via Vite) | Padrão do Laravel. Node e npm entram só para compilar. |
+| Login | SSO CESMAC (OAuth2 + PKCE, JWT RS256) e e-mail/senha | O pessoal da CESMAC usa a conta institucional. Os parceiros e a CITEC usam senha. |
+| Testes | PHPUnit, TDD | Padrão do Laravel. Roda em paralelo. |
+| Hospedagem | Servidor da faculdade | nginx + PHP-FPM, sem Docker. |
 
-Justificativas completas de cada escolha (incluindo alternativas descartadas, como Supabase e Firebase) estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
+As justificativas completas, incluindo as alternativas descartadas, estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
 
-## Como rodar
+## Documentação
 
-Pré-requisitos do sistema (Ubuntu/Debian):
-
-- um PostgreSQL local (16) com um superusuário com o seu nome de usuário do sistema — sem senha, pelo socket;
-- PHP 8.4 com as extensões `pdo_pgsql`, `mbstring`, `intl`, `zip` e `gd`, mais o [Composer](https://getcomposer.org/download/)
-  (a versão exata está em `.tool-versions`; com [asdf](https://asdf-vm.com), `asdf install php` compila essa versão e
-  precisa das bibliotecas de desenvolvimento listadas no plugin asdf-php; também serve o PHP do sistema ou do PPA
-  `ondrej/php`, desde que seja a mesma versão);
-- Node.js (versão em `.tool-versions`), só para compilar o CSS.
-
-```
-sudo apt install postgresql
-sudo -u postgres createuser -s $USER
-```
-
-Depois, na pasta do projeto:
-
-```
-make install   # (ou só `make`) instala TUDO: composer, npm, .env, CSS e o banco com dados de demonstração
-make start     # sobe o servidor em http://localhost:3001 (Laravel + Vite recompilando o CSS ao salvar)
-```
-
-O `make install` já roda o `make db-setup`, que cria o banco se preciso, aplica as migrações e carrega dados
-fictícios para testar: 3 semestres (2025.2, 2026.1, 2026.2) e ~28 projetos em todas as etapas, com
-projetos em revisão, transferidos, não finalizados e com observação. Pode repetir sem duplicar nada:
-
-```
-make db-setup  # só o banco (migrações + dados de exemplo)
-```
-
-Os bancos se chamam `citec_development` e `citec_test` (mais `citec_test_test_N`, um por processo nos
-testes em paralelo) e são criados pelo `make db-setup`/`make test`. A conexão fica no `.env` (gerado pelo
-`make` a partir do `.env.example`); se o Postgres não estiver na porta padrão 5432, ajuste `DB_PORT` nele —
-os testes usam o mesmo `.env`, trocando só o nome do banco (`phpunit.xml`).
-
-Outros comandos:
-
-```
-make migrate   # aplica migrações novas (rode após puxar mudanças que tragam migrações)
-make test      # roda a suíte em paralelo
-make lint      # Laravel Pint (estilo do código PHP)
-```
-
-Produção (no servidor, sem Docker): `make assets`, `make migrate-prod` e `make backup-prod` — passo a passo em
-[`docs/deploy.md`](docs/deploy.md).
-
-## Como contribuir
-
-- **Branches:** a base é `develop`. Crie a sua a partir dela (`git switch develop && git pull && git switch -c feat/<nome>`)
-  e abra o pull request de volta para `develop`. `main` só recebe `develop` em marcos estáveis.
-- **Antes do PR:** `make test` e `make lint` precisam passar.
-- **Backend:** models em `app/Models` (regras de negócio, busca e status calculado), telas como componentes
-  Livewire em `app/Livewire`, rotas em `routes/web.php`, migrações em `database/migrations`.
-- **Frontend:** views Blade em `resources/views` (`livewire/` para as telas, partials em `partials/`, `projetos/`
-  e `etapas/`), interações pequenas com Alpine.js direto no markup, estilos com classes Tailwind nas views
-  (entrada em `resources/css/app.css`).
-  A paleta da marca, as regras mobile-first e os padrões de componente estão em
-  [`.claude/skills/frontend-citec/SKILL.md`](.claude/skills/frontend-citec/SKILL.md) (tradução em
-  [`docs/traducoes/skills/frontend-citec.md`](docs/traducoes/skills/frontend-citec.md)); as telas de
-  referência do Figma estão em [`docs/figma/`](docs/figma/).
-- **Mudou uma view?** Os testes de tela (`tests/Feature/Telas`) conferem o HTML por seletor CSS — rode `make test`;
-  se um teste quebrar só porque o markup mudou de propósito, ajuste o teste junto no mesmo PR.
-- **Claude Code:** o repositório já traz agentes e skills em `.claude/` (ex.: o agente `frontend-dev`).
+| Documento | Conteúdo |
+|---|---|
+| [`docs/requisitos.md`](docs/requisitos.md) | Requisitos e histórico de decisões |
+| [`docs/prd.md`](docs/prd.md) | Documento de produto e justificativas da stack |
+| [`docs/superpowers/specs/`](docs/superpowers/specs/) | Desenho de cada funcionalidade |
+| [`docs/superpowers/plans/`](docs/superpowers/plans/) | Planos de implementação |
+| [`docs/figma/`](docs/figma/) | Telas de referência |
