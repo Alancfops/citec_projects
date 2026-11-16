@@ -64,4 +64,21 @@ class EtapaTest extends TestCase
         $etapa->update(['estado' => 'concluida']);
         $this->assertTrue($etapa->fresh()->alterada());
     }
+
+    // Concluir uma etapa conclui as anteriores (como arrastar o cartão no kanban): o que vem antes de uma
+    // etapa pronta não pode continuar pendente. As seguintes não mudam.
+    public function test_concluir_uma_etapa_conclui_as_anteriores(): void
+    {
+        $projeto = $this->quadroDoSemestre('2026.2')->projetos()->create(['nome' => 'Cascata']);
+        $etapa = fn (string $nome) => $projeto->etapas()->where('nome', $nome)->first();
+        $etapa('design')->mudarPara('em_revisao');
+
+        $etapa('validacao')->mudarPara('concluida');
+
+        $this->assertSame(
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'concluida', 'publicacao' => 'pendente'],
+            $projeto->etapas()->pluck('estado', 'nome')->all(),
+        );
+        $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
 }
