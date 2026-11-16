@@ -4,7 +4,7 @@ Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CES
 
 **Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL, sem Docker. Hospedado no servidor da faculdade.
 
-**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Falta a TI da CESMAC liberar o envio de e-mail pela conta da CITEC em produção (ver [`docs/deploy.md`](docs/deploy.md)).
+**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Falta a TI da CESMAC liberar o envio de e-mail pela conta da CITEC em produção.
 
 ## Sumário
 
@@ -13,11 +13,6 @@ Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CES
 - [Contas, login e perfis](#contas-login-e-perfis)
 - [Modelo de dados](#modelo-de-dados)
 - [Stack técnica](#stack-técnica)
-- [Como rodar](#como-rodar)
-- [Comandos](#comandos)
-- [Estrutura do código](#estrutura-do-código)
-- [Produção](#produção)
-- [Como contribuir](#como-contribuir)
 - [Documentação](#documentação)
 
 ## O problema
@@ -81,8 +76,6 @@ Toda conta é criada **à mão pela CITEC**, na tela **Usuários**. Ninguém se 
 2. Ela entra lá com a conta CESMAC e volta para o sistema.
 3. O sistema confere o retorno (OAuth2 com código de autorização, PKCE S256 e `state` de uso único) e o token (assinatura RS256, emissor e destinatário).
 4. A matrícula do token (`sub`) precisa ser a de uma conta ativa criada pela CITEC. Se não for, aparece "Sua conta CESMAC ainda não tem acesso ao gerenciador. Peça à equipe CITEC."
-
-Sem `SSO_CESMAC_CLIENT_ID` configurado, o botão nem aparece.
 
 ### Login com e-mail e senha
 - A CITEC cria a conta e a pessoa recebe por e-mail uma **senha temporária**, que vale 7 dias. No primeiro acesso, o sistema pede para trocar a senha.
@@ -177,98 +170,9 @@ classDiagram
 | CSS | Tailwind (via Vite) | Padrão do Laravel. Node e npm entram só para compilar. |
 | Login | SSO CESMAC (OAuth2 + PKCE, JWT RS256) e e-mail/senha | O pessoal da CESMAC usa a conta institucional. Os parceiros e a CITEC usam senha. |
 | Testes | PHPUnit, TDD | Padrão do Laravel. Roda em paralelo. |
-| Tarefas | Makefile | Em vez de chamar `artisan`, `composer` e `npm` direto. |
-| Hospedagem | Servidor da faculdade | nginx + PHP-FPM, sem Docker ([`docs/deploy.md`](docs/deploy.md)). |
+| Hospedagem | Servidor da faculdade | nginx + PHP-FPM, sem Docker. |
 
 As justificativas completas, incluindo as alternativas descartadas, estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
-
-## Como rodar
-
-### Pré-requisitos (Ubuntu/Debian)
-
-- **PostgreSQL 16** local, com um superusuário com o seu nome de usuário do sistema, sem senha, pelo socket:
-  ```
-  sudo apt install postgresql
-  sudo -u postgres createuser -s $USER
-  ```
-- **PHP 8.4** com as extensões `pdo_pgsql`, `mbstring`, `intl`, `zip` e `gd`, mais o [Composer](https://getcomposer.org/download/).
-  - A versão exata está em `.tool-versions`.
-  - Com [asdf](https://asdf-vm.com), `asdf install php` compila essa versão.
-  - Também serve o PHP do sistema ou do PPA `ondrej/php`, desde que seja a mesma versão.
-- **Node.js** (versão em `.tool-versions`), só para compilar o CSS.
-
-### Primeira vez
-
-```
-make install   # (ou só `make`) composer, npm, .env, CSS e o banco com dados de exemplo
-make start     # servidor em http://localhost:3001 (Laravel + Vite recompilando o CSS ao salvar)
-```
-
-O `make install` roda o `make db-setup`. Ele cria o banco se preciso, aplica as migrações e carrega dados fictícios: 3 semestres (2025.2, 2026.1 e 2026.2) e uns 28 projetos em todas as etapas. Pode repetir sem duplicar nada.
-
-### Contas de exemplo
-
-| Conta | Como entrar |
-|---|---|
-| `citec@cesmac.edu.br` (CITEC) | Senha `citec12345` |
-| `contato@parceiro.com.br` (externa) | Senha `citec12345` |
-| Contas acadêmicas de exemplo | No ambiente local, a tela de login mostra um **"Entrar como"** para entrar com qualquer conta ativa sem passar pelo SSO. Em produção ele não existe (a rota responde 404). |
-
-### Configuração (`.env`)
-
-O `make` gera o `.env` a partir do `.env.example`.
-
-- **Banco:** `citec_development`. Os testes usam `citec_test` e `citec_test_test_N`, um por processo. Se o Postgres não estiver na porta 5432, ajuste `DB_PORT`. Os testes usam o mesmo `.env` e só trocam o nome do banco (`phpunit.xml`).
-- **E-mail** (senha temporária e código de "esqueci a senha"):
-  - Por padrão `MAIL_MAILER=log`, e os e-mails vão para `storage/logs/laravel.log`.
-  - Para receber de verdade no desenvolvimento, dá para usar um SMTP como o Resend.
-- **SSO CESMAC:**
-  - `SSO_CESMAC_CLIENT_ID` liga o botão "Entrar com CESMAC"; sem ele, o botão nem aparece.
-  - O endereço de retorno (`http://localhost:3001/login/cesmac/retorno` no desenvolvimento) precisa estar cadastrado no SSO.
-  - `SSO_CESMAC_ISSUER` já vem com o emissor do SSO da CESMAC.
-
-## Comandos
-
-| Comando | O que faz |
-|---|---|
-| `make install` | Prepara tudo: pacotes, `.env`, CSS e banco de exemplo |
-| `make start` | Sobe o servidor de desenvolvimento na porta 3001 |
-| `make db-setup` | Só o banco: migrações e dados de exemplo |
-| `make migrate` | Aplica migrações novas (rode depois de puxar mudanças que tragam migrações) |
-| `make test` | Roda a suíte em paralelo |
-| `make lint` | Confere o estilo do código PHP (Laravel Pint) |
-| `make assets` | Prepara a produção: pacotes PHP sem os de desenvolvimento, CSS e JS compilados e caches do Laravel |
-| `make migrate-prod` | Aplica as migrações no banco de produção |
-| `make backup-prod` | Backup do banco de produção (`pg_dump`), apagando os com mais de 14 dias |
-| `php artisan usuarios:criar-citec <email> "<nome>"` | Cria uma conta CITEC e manda a senha temporária por e-mail. O e-mail precisa ser `@cesmac.edu.br`. |
-
-## Estrutura do código
-
-| Onde | O quê |
-|---|---|
-| `app/Models` | Regras de negócio: status calculado, busca, escopos de visibilidade, validação e confirmações |
-| `app/Livewire` | As telas e os componentes da janela do projeto |
-| `app/Support` | Catálogo de permissões e perfis (`PreviaAcessos`) e cliente do SSO (`SsoCesmac`) |
-| `app/Planilhas` | Importação e exportação (CSV, Excel e PDF) |
-| `app/Registro` | Leitura do formulário de registro (.docx) e cruzamento de autores |
-| `app/Http/Controllers` | Login CESMAC, anexos, exportação e "Entrar como" |
-| `resources/views` | Views Blade (`livewire/` para as telas, mais `partials/`, `projetos/`, `etapas/` e outras) |
-| `resources/css/app.css` | Tema (cores, modo escuro) e classes dos componentes |
-| `database/migrations` | Esquema do banco, com as restrições |
-| `tests/Feature` | Testes de modelo (`Models/`), de tela (`Telas/`), de registro (`Registro/`) e de planilhas |
-
-## Produção
-
-Servidor da faculdade, com nginx + PHP-FPM + PostgreSQL e sem Docker. O passo a passo está em [`docs/deploy.md`](docs/deploy.md): primeira instalação, `.env` de produção (e-mail institucional e SSO), PHP-FPM, nginx, migrações, atualização e backup.
-
-## Como contribuir
-
-- **Branches:** a base é a `develop`. Crie a sua a partir dela (`git switch develop && git pull && git switch -c feat/<nome>`) e abra o pull request de volta para a `develop`. A `main` só recebe a `develop` em marcos estáveis.
-- **Antes do PR:** `make test` e `make lint` precisam passar.
-- **Testes primeiro:** cada mudança no backend vem com teste. Os testes de tela (`tests/Feature/Telas`) conferem o HTML por seletor CSS. Se um teste quebrar só porque o markup mudou de propósito, ajuste o teste no mesmo PR.
-- **Permissões:** uma ação nova precisa ser conferida em três lugares: o `authorize` na ação, o painel permitido e o `@can` na view.
-- **Frontend:** a paleta da marca, as regras mobile-first e os padrões de componente estão em [`.claude/skills/frontend-citec/SKILL.md`](.claude/skills/frontend-citec/SKILL.md), com tradução em [`docs/traducoes/skills/frontend-citec.md`](docs/traducoes/skills/frontend-citec.md).
-- **Claude Code:** o repositório traz agentes e skills em `.claude/` (ex.: `frontend-dev` e `backend-dev`).
 
 ## Documentação
 
@@ -276,7 +180,6 @@ Servidor da faculdade, com nginx + PHP-FPM + PostgreSQL e sem Docker. O passo a 
 |---|---|
 | [`docs/requisitos.md`](docs/requisitos.md) | Requisitos e histórico de decisões |
 | [`docs/prd.md`](docs/prd.md) | Documento de produto e justificativas da stack |
-| [`docs/deploy.md`](docs/deploy.md) | Instalação e atualização no servidor |
 | [`docs/superpowers/specs/`](docs/superpowers/specs/) | Desenho de cada funcionalidade |
 | [`docs/superpowers/plans/`](docs/superpowers/plans/) | Planos de implementação |
 | [`docs/figma/`](docs/figma/) | Telas de referência |
