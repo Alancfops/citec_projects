@@ -23,6 +23,9 @@ class LoginCesmacTest extends TestCase
 
     private const SSO = 'https://sso.cesmac.edu.br';
 
+    // O emissor do token é outro endereço do mesmo SSO (o "issuer" da descoberta).
+    private const EMISSOR = 'https://sso.citeccesmac.com.br';
+
     private const FALHOU = 'Não conseguimos entrar com a conta CESMAC agora. Tente de novo em alguns minutos.';
 
     private const SEM_ACESSO = 'Sua conta CESMAC ainda não tem acesso ao gerenciador. Peça à equipe CITEC.';
@@ -34,7 +37,7 @@ class LoginCesmacTest extends TestCase
     {
         parent::setUp();
         $this->sairDaConta();
-        config(['services.sso_cesmac' => ['base_url' => self::SSO, 'client_id' => self::CLIENTE, 'redirect_uri' => self::RETORNO]]);
+        config(['services.sso_cesmac' => ['base_url' => self::SSO, 'client_id' => self::CLIENTE, 'redirect_uri' => self::RETORNO, 'issuer' => self::EMISSOR]]);
         Http::preventStrayRequests();
 
     }
@@ -63,7 +66,7 @@ class LoginCesmacTest extends TestCase
         openssl_pkey_export($assinarCom ?? $this->chave($kid), $privada);
 
         return JWT::encode([
-            'sub' => 'ana.souza', 'aud' => self::CLIENTE, 'iss' => self::SSO, 'iat' => $agora, 'exp' => $agora + 3600, ...$claims,
+            'sub' => 'ana.souza', 'aud' => self::CLIENTE, 'iss' => self::EMISSOR, 'iat' => $agora, 'exp' => $agora + 3600, ...$claims,
         ], $privada, 'RS256', $kid);
     }
 
@@ -79,13 +82,30 @@ class LoginCesmacTest extends TestCase
         ]);
     }
 
-    // Começa pelo botão (guarda o state na sessão) e devolve o state que foi para o SSO.
+    // O code_challenge da última ida ao SSO (para conferir o code_verifier mandado na troca do código).
+    private ?string $desafio = null;
+
+    // Começa pelo botão (guarda state e code_verifier na sessão) e devolve o state que foi para o SSO.
     private function iniciar(): string
+    {
+        $parametros = $this->idaAoSso();
+        $this->desafio = $parametros['code_challenge'];
+
+        return $parametros['state'];
+    }
+
+    private function idaAoSso(): array
     {
         $destino = $this->get(route('login.cesmac'))->assertRedirect()->headers->get('Location');
         parse_str((string) parse_url($destino, PHP_URL_QUERY), $parametros);
 
-        return $parametros['state'];
+        return $parametros;
+    }
+
+    // PKCE S256: o challenge é o SHA-256 do verifier em base64url sem "=".
+    private static function desafioDe(string $verificador): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $verificador, true)), '+/', '-_'), '=');
     }
 
     private function voltarDoSso(array $parametros)
@@ -116,6 +136,15 @@ class LoginCesmacTest extends TestCase
         $this->assertGreaterThanOrEqual(32, strlen($parametros['state']));
         $this->assertSame(self::RETORNO, $parametros['redirect_uri']);
         $this->assertNotSame($parametros['state'], $this->iniciar(), 'cada ida tem um state novo');
+    }
+
+    public function test_ida_ao_sso_leva_o_code_challenge_s256(): void
+    {
+        $parametros = $this->idaAoSso();
+
+        $this->assertSame('S256', $parametros['code_challenge_method']);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $parametros['code_challenge']);
+        $this->assertNotSame($parametros['code_challenge'], $this->idaAoSso()['code_challenge'], 'cada ida tem um verifier novo');
     }
 
     public function test_sem_client_id_o_login_cesmac_fica_indisponivel(): void
@@ -154,7 +183,28 @@ class LoginCesmacTest extends TestCase
         $this->assertTrue(Carbon::now()->equalTo($this->ana()->ultimo_acesso_em));
         Http::assertSent(fn (PedidoHttp $pedido) => $pedido->url() === self::SSO.'/api/oauth/token'
             && $pedido->isJson()
-            && $pedido->data() === ['grant_type' => 'authorization_code', 'code' => 'codigo-1', 'client_id' => self::CLIENTE, 'redirect_uri' => self::RETORNO]);
+            && array_diff_key($pedido->data(), ['code_verifier' => 1]) === ['grant_type' => 'authorization_code', 'code' => 'codigo-1', 'client_id' => self::CLIENTE, 'redirect_uri' => self::RETORNO]
+            && self::desafioDe($pedido->data()['code_verifier']) === $this->desafio);
+    }
+
+    // O verificador do PKCE vai junto com o state: sem ele na sessão, o retorno é recusado sem chamar o SSO.
+    public function test_sem_code_verifier_na_sessao_nao_entra(): void
+    {
+        $this->ssoResponde($this->token());
+
+        $resposta = $this->withSession([SsoCesmac::SESSAO_ESTADO => 'state-1'])->voltarDoSso(['code' => 'codigo-1', 'state' => 'state-1']);
+
+        $this->assertRecusado($resposta, self::FALHOU);
+        Http::assertNothingSent();
+    }
+
+    // Um state recusado também gasta o verifier: não sobra nada na sessão para uma segunda tentativa.
+    public function test_retorno_recusado_apaga_o_code_verifier(): void
+    {
+        $this->iniciar();
+        $this->voltarDoSso(['code' => 'codigo-1', 'state' => 'state-de-outra-pessoa']);
+
+        $this->assertFalse(session()->has(SsoCesmac::SESSAO_VERIFICADOR));
     }
 
     public function test_sem_state_em_lugar_nenhum_recusa(): void
@@ -300,6 +350,20 @@ class LoginCesmacTest extends TestCase
     public function test_sso_fora_do_ar_na_troca_do_codigo(): void
     {
         Http::fake([self::SSO.'/*' => Http::response(['error' => 'invalid_grant'], 400)]);
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::FALHOU);
+    }
+
+    public function test_token_de_outro_emissor_nao_entra(): void
+    {
+        $this->ssoResponde($this->token(['iss' => 'https://sso-falso.example.com']));
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::FALHOU);
+    }
+
+    public function test_token_sem_emissor_nao_entra(): void
+    {
+        $this->ssoResponde($this->token(['iss' => null]));
 
         $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::FALHOU);
     }

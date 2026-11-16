@@ -30,9 +30,10 @@ class LoginCesmacController extends Controller
         }
 
         $estado = Str::random(40);
-        $request->session()->put(SsoCesmac::SESSAO_ESTADO, $estado);
+        $verificador = SsoCesmac::novoVerificador();
+        $request->session()->put([SsoCesmac::SESSAO_ESTADO => $estado, SsoCesmac::SESSAO_VERIFICADOR => $verificador]);
 
-        return redirect()->away($sso->urlDeAutorizacao($estado));
+        return redirect()->away($sso->urlDeAutorizacao($estado, $verificador));
     }
 
     public function retorno(Request $request, SsoCesmac $sso): RedirectResponse
@@ -41,8 +42,10 @@ class LoginCesmacController extends Controller
             return $this->voltarAoLogin(self::INDISPONIVEL);
         }
 
-        // O state vale uma vez só e precisa ser o desta sessão (senão alguém poderia logar a pessoa na conta dele).
+        // State e verifier valem uma vez só e precisam ser os desta sessão (senão alguém poderia logar a pessoa
+        // na conta dele, ou trocar um código que não é dele).
         $esperado = $request->session()->pull(SsoCesmac::SESSAO_ESTADO);
+        $verificador = $request->session()->pull(SsoCesmac::SESSAO_VERIFICADOR);
         $recebido = $request->query('state');
         $codigo = $request->query('code');
 
@@ -56,12 +59,15 @@ class LoginCesmacController extends Controller
                 'parametros' => array_keys($request->query()), 'host' => $request->getHost(),
             ]);
         }
+        if (! is_string($verificador) || $verificador === '') {
+            return $this->falhou('SSO CESMAC: code_verifier ausente na sessão');
+        }
         if (! is_string($codigo) || $codigo === '') {
             return $this->falhou('SSO CESMAC: retorno sem "code"');
         }
 
         try {
-            $login = $sso->loginDoCodigo($codigo);
+            $login = $sso->loginDoCodigo($codigo, $verificador);
         } catch (SsoCesmacFalhou $erro) {
             return $this->falhou('SSO CESMAC: '.$erro->getMessage());
         }
