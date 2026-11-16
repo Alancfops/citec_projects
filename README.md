@@ -4,6 +4,8 @@ Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CES
 
 **Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL, sem Docker. Hospedado no servidor da faculdade.
 
+**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Falta a TI da CESMAC liberar o envio de e-mail pela conta da CITEC em produção (ver [`docs/deploy.md`](docs/deploy.md)).
+
 ## Sumário
 
 - [O problema](#o-problema)
@@ -28,23 +30,26 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
 - Os projetos são agrupados por semestre (ex.: `2026.2`). O semestre vigente vem da data (jan–jun = `.1`, jul–dez = `.2`) e abre por padrão. Os anteriores ficam como histórico.
 - O quadro tem duas visões:
   - **Tabela:** busca, filtros por status e finalidade, ordenação e paginação.
-  - **Kanban:** uma coluna por etapa, com arrastar e soltar.
-- Busca em todos os semestres, transferência de projeto para outro semestre e criação ou exclusão de semestres.
+  - **Kanban:** uma coluna por etapa atual, mais a de concluídos. Arrastar o cartão muda as etapas, desde que a conta possa mexer em todas as etapas envolvidas.
+- **Busca em todos os semestres**, pelo nome do projeto, do professor cliente ou dos devs, ignorando maiúsculas e acentos.
+- **Transferência** de um projeto para outro semestre. O projeto guarda de qual semestre veio.
+- **Semestres:** dá para criar o próximo antes da data. Um semestre só pode ser excluído se estiver vazio, se não for o vigente e se nenhum projeto tiver saído dele por transferência.
 
 ### Projeto
 - Clicar num projeto abre uma janela com dados, etapas, recados, anexos e confirmações do cliente.
 - **Etapas:** Requisitos → Prototipagem → Desenvolvimento → Validação → Publicação. Cada uma pode estar Pendente, Em andamento, Em revisão ou Concluída.
   - O status do projeto é **calculado pelas etapas**: Não iniciado, Em andamento ou Concluído. "Não finalizado" é marcado à mão.
   - Concluir uma etapa conclui as anteriores. Reabrir uma etapa reabre as seguintes.
-- **Recados (observações):** cada recado mostra o autor e a equipe, com uma etiqueta colorida pelo perfil.
+- **Recados (observações):** cada recado mostra o autor, a data e a equipe, com uma etiqueta na cor do perfil. Recado não se edita. Quem escreveu pode remover, e a CITEC remove qualquer um.
 - **Anexos:** arquivos (PDF, DOC, DOCX ou ODT, até 20 MB) e links. O arquivo pode ganhar um apelido, e o link, um nome.
 - **Confirmações do cliente:** a professora cliente confirma que **validou o protótipo** e que **libera o projeto para apresentação**.
   - Antes de gravar, o sistema pergunta "Você tem certeza?".
   - A confirmação vira um selo e um recado. Só a CITEC pode desfazer.
 
 ### Registro de software
-- Os projetos concluídos seguem para o registro no INPI, que tem um quadro próprio: Envio da documentação → Análise da documentação e pagamento → Confirmação INPI → Análise do INPI → Registrado.
-- A equipe de registro envia o **formulário de registro (.docx)**. O sistema lê os dados, mostra uma prévia e cruza os autores com os devs do projeto.
+- Os projetos concluídos do semestre aparecem na área **Registro**, com tabela ou colunas pela etapa do INPI: Envio da documentação → Análise da documentação e pagamento → Confirmação INPI → Análise do INPI → Registrado.
+- A equipe de registro envia o **formulário de registro (.docx)**. O sistema lê os dados, mostra uma prévia e cruza os autores com os devs do projeto antes de gravar.
+- O registro tem a própria exportação (CSV, Excel ou PDF), hoje só para a CITEC.
 - O formulário tem dados pessoais (CPF, endereço, celular). Por causa da **LGPD**, só a CITEC e a Equipe de registro conseguem vê-lo e baixá-lo.
 
 ### Planilhas
@@ -53,7 +58,12 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
 - Coluna **"Matrículas":** só aparece para quem pode editar projetos, porque matrícula é dado pessoal.
 
 ### Modo apresentação
-- Um mural do semestre para a TV da CITEC: só leitura, com troca automática de páginas. Só o perfil CITEC abre.
+- Um mural do semestre para a TV da CITEC: só leitura, com troca automática de páginas e recarga ao fim de cada volta. Só o perfil CITEC abre.
+
+### Interface
+- Feita primeiro para o celular e ajustada para telas maiores.
+- Tema claro e escuro, com botão para alternar.
+- A tela de entrar tem o mascote da CITEC, que reage ao que a pessoa digita.
 
 ## Contas, login e perfis
 
@@ -63,10 +73,28 @@ Toda conta é criada **à mão pela CITEC**, na tela **Usuários**. Ninguém se 
 
 | Conta | Quem usa | Como entra |
 |---|---|---|
-| **Acadêmica** | Pessoal da CESMAC: professores, equipes e alunos | Botão **"Entrar com CESMAC"** (SSO da instituição, OAuth2 com PKCE). A conta guarda a matrícula ou o usuário CESMAC. |
-| **Externa** | A conta da CITEC e parceiros de fora | E-mail e senha. A primeira senha é temporária e chega por e-mail. Também tem "Esqueceu a senha?" com código. |
+| **Acadêmica** | Pessoal da CESMAC: professores, equipes, alunos desenvolvedores e professoras clientes | Botão **"Entrar com CESMAC"**. A conta guarda a matrícula ou o usuário CESMAC. O e-mail é opcional e serve só para contato. |
+| **Externa** | A conta da CITEC e parceiros de fora | E-mail (de qualquer domínio) e senha. |
 
-A senha precisa ter pelo menos 8 caracteres: 4 letras (com pelo menos 1 maiúscula e 1 minúscula) e 4 números. A senha nova não pode ser igual à atual.
+### Login com a conta CESMAC (SSO)
+1. A pessoa clica em **"Entrar com CESMAC"** e vai para o SSO da instituição.
+2. Ela entra lá com a conta CESMAC e volta para o sistema.
+3. O sistema confere o retorno (OAuth2 com código de autorização, PKCE S256 e `state` de uso único) e o token (assinatura RS256, emissor e destinatário).
+4. A matrícula do token (`sub`) precisa ser a de uma conta ativa criada pela CITEC. Se não for, aparece "Sua conta CESMAC ainda não tem acesso ao gerenciador. Peça à equipe CITEC."
+
+Sem `SSO_CESMAC_CLIENT_ID` configurado, o botão nem aparece.
+
+### Login com e-mail e senha
+- A CITEC cria a conta e a pessoa recebe por e-mail uma **senha temporária**, que vale 7 dias. No primeiro acesso, o sistema pede para trocar a senha.
+- **"Esqueceu a senha?"** manda um código por e-mail. O código vale 15 minutos e aceita 5 tentativas. Dá para pedir no máximo 3 códigos a cada 10 minutos.
+- Depois de 5 senhas erradas, o login fica bloqueado por 1 minuto.
+- A senha precisa ter pelo menos 8 caracteres: 4 letras (com pelo menos 1 maiúscula e 1 minúscula) e 4 números. A senha nova não pode ser igual à atual.
+
+### Tela de usuários (só CITEC)
+- Criar, editar e **desativar** contas. Uma conta desativada é desconectada na hora e não entra mais, até ser reativada.
+- O nome da conta é livre, para a CITEC dar o apelido que quiser.
+- A lista mostra o último acesso de cada pessoa.
+- A aba **Perfis** mostra o que cada perfil pode fazer. Montar ou editar um perfil ali ainda é uma **prévia**: não fica salvo. Cada conta recebe um dos perfis prontos ou o Personalizado.
 
 ### Perfis
 
@@ -74,15 +102,15 @@ O que cada pessoa faz depende do perfil. Cada ação é conferida no servidor, e
 
 | Perfil | O que faz |
 |---|---|
-| **CITEC** | Tudo, inclusive gerenciar usuários e perfis e desfazer confirmações do cliente. |
+| **CITEC** | Tudo: criar, editar, excluir e transferir projetos, criar semestres, exportar o registro, gerenciar usuários, abrir o modo apresentação e desfazer confirmações do cliente. Não pode ser alterado, para ninguém se trancar do lado de fora. |
 | **Professora de TCC** | Vê o quadro, muda todas as etapas, importa e exporta, escreve recados e anexa. |
 | **Equipe de design** | Vê o quadro e muda só as etapas **Requisitos** e **Prototipagem**. Também escreve recados e anexa. |
-| **Equipe de registro** | Vê o registro, muda as etapas do registro e lida com o formulário (.docx). Também escreve recados e anexa. |
+| **Equipe de registro** | Vê só a área de registro, muda as etapas do registro e envia e baixa o formulário (.docx). Também escreve recados e anexa. |
 | **Desenvolvedor** | Vê **só os projetos com a matrícula dele**, no quadro e no registro. Escreve recados e anexa. |
 | **Cliente** | Vê **só os projetos com o login dele**. Escreve recados e faz as confirmações do cliente. |
 | **Personalizado** | A CITEC liga as permissões uma a uma. Uma conta externa com esse perfil aparece nos recados como **"Visitante"**. |
 
-**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto. Também dá para fazer isso pela coluna "Matrículas" da planilha. Vários logins vão separados por vírgula.
+**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, registro, link direto para o projeto, anexos e exportação.
 
 ## Modelo de dados
 
