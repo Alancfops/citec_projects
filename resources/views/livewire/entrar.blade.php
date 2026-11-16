@@ -36,7 +36,7 @@
         <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
       </div>
       <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
-         class="botao-secundario h-11 w-full">
+         class="botao-secundario botao-cesmac h-11 w-full">
         {{-- Ícone do moodboard do Citec HUB (77×90). Decorativo: o texto do botão já diz tudo. --}}
         <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
         Entrar com CESMAC

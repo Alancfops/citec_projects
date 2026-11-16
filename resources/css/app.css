@@ -247,6 +247,7 @@ html:has([data-trava-rolagem]) {
 @media (prefers-reduced-motion: reduce) {
   .cesmaquinho, .cesmaquinho img, .fala-cesmaquinho { transition: none; }
   .zzz-cesmaquinho span, .treme { animation: none; }
+  .botao-cesmac, .botao-cesmac:active { transition: none; transform: none; }
 }
 
 /* Alpine: esconde o que tem x-cloak até o Alpine iniciar (evita a telinha piscar ao carregar). */
@@ -266,6 +267,25 @@ html:has([data-trava-rolagem]) {
 
   .botao-secundario {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  /* "Entrar com CESMAC": secundário que parece botão de verdade. Sombra leve parado; ao passar o mouse,
+     contorno e fundo azuis e a sombra cresce; ao clicar, afunda (desce 1px, sem sombra, azul mais forte).
+     As cores vêm das variáveis, então o modo escuro acompanha (a regra .dark está lá embaixo). */
+  .botao-cesmac {
+    @apply cursor-pointer shadow-sm transition-[background-color,border-color,color,box-shadow,transform] duration-150;
+  }
+  .botao-cesmac:hover {
+    border-color: var(--color-primary-300);
+    background-color: var(--color-primary-50);
+    color: var(--color-primary-700);
+    box-shadow: 0 4px 10px -2px rgb(29 78 216 / 0.18);
+  }
+  .botao-cesmac:active {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-100);
+    box-shadow: none;
+    transform: translateY(1px);
   }
 
   .botao-texto {
@@ -395,7 +415,10 @@ html:has([data-trava-rolagem]) {
 .dark .botao-perigo:active { border-color: #b91c1c; background-color: #b91c1c; color: #fff; }
 @media (hover: hover) {
   .dark .botao-perigo:hover { border-color: #dc2626; background-color: #dc2626; color: #fff; }
+  /* O fundo fixo do .dark .botao-secundario ganharia do :hover do .botao-cesmac. */
+  .dark .botao-cesmac:hover { background-color: var(--color-primary-50); }
 }
+.dark .botao-cesmac:active { background-color: var(--color-primary-100); }
 
 /* Ícones SVG cinza (lupa, setas): clareados para aparecer no fundo escuro. */
 .dark img[src*='/icones/'] { filter: brightness(1.7); }
