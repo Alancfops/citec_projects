@@ -7,6 +7,8 @@ use App\Livewire\FormularioRegistro;
 use App\Models\Anexo;
 use App\Models\Projeto;
 use App\Models\RegistroSoftware;
+use App\Registro\FormularioLido;
+use App\Registro\LeitorFormulario;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -72,6 +74,16 @@ class FormularioRegistroTest extends TestCase
             ->assertSet('etapa', 'ver');
     }
 
+    // O conteúdo também é conferido, como nos outros anexos: não basta o nome terminar em .docx. (Nos
+    // testes o Livewire informa o tipo declarado no arquivo falso; fora deles, o tipo vem do conteúdo.)
+    public function test_arquivo_com_nome_docx_que_nao_e_word(): void
+    {
+        $this->tela()->set('arquivo', UploadedFile::fake()->createWithContent('f.docx', 'só texto, não é Word')->mimeType('text/plain'))
+            ->assertHasErrors(['arquivo'])
+            ->assertSee('Envie o formulário em Word (.docx).')
+            ->assertSet('etapa', 'ver');
+    }
+
     public function test_erro_geral_nao_deixa_confirmar(): void
     {
         $tela = $this->tela()->set('arquivo', $this->formularioDocx(['Ata da reunião']));
@@ -112,6 +124,65 @@ class FormularioRegistroTest extends TestCase
 
         $tela->call('confirmar')->assertSet('etapa', 'ver');
         $this->assertSame(0, RegistroSoftware::count());
+    }
+
+    // Outra pessoa exclui o projeto enquanto a prévia está aberta: avisa, sem a janela de erro 404.
+    public function test_projeto_excluido_antes_de_confirmar_avisa_sem_erro(): void
+    {
+        $tela = $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES));
+        $this->projeto->delete();
+
+        $tela->call('confirmar')->assertSet('etapa', 'ver')->assertSet('arquivo', null)->assertNotDispatched('formulario-registro-enviado');
+
+        $this->assertSame(0, RegistroSoftware::count());
+        $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
+        $this->assertSeletor($tela->html(), '#registro-software input[type=file]', 0);
+    }
+
+    // Excluído no meio da confirmação (depois da checagem da tela, antes da gravação): avisa, sem dizer
+    // que enviou. O leitor falso exclui o projeto enquanto lê o arquivo de novo.
+    public function test_projeto_excluido_durante_a_confirmacao_avisa_sem_erro(): void
+    {
+        $tela = $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES));
+        $projeto = $this->projeto;
+        $this->app->bind(LeitorFormulario::class, fn () => new class($projeto) extends LeitorFormulario
+        {
+            public function __construct(private Projeto $projeto) {}
+
+            public function ler(string $caminho): FormularioLido
+            {
+                $this->projeto->delete();
+
+                return parent::ler($caminho);
+            }
+        });
+
+        $tela->call('confirmar')->assertSet('etapa', 'ver')->assertNotDispatched('formulario-registro-enviado');
+
+        $this->assertSame(0, RegistroSoftware::count());
+        $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
+    }
+
+    public function test_projeto_excluido_antes_de_escolher_o_arquivo_avisa_sem_previa(): void
+    {
+        $tela = $this->tela();
+        $this->projeto->delete();
+
+        $tela->set('arquivo', $this->formularioPreenchido(self::AUTORES))->assertSet('etapa', 'ver')->assertSet('arquivo', null);
+        $this->assertSeletor($tela->html(), '#registro-software [role=status]', 1, '/Este projeto foi excluído/');
+    }
+
+    // Escolher outro arquivo apaga na hora o envio temporário anterior (sem esperar a limpeza de 24 h).
+    public function test_escolher_outro_arquivo_apaga_o_envio_anterior(): void
+    {
+        $tela = $this->tela()->set('arquivo', $this->formularioPreenchido(self::AUTORES, 'primeiro.docx'));
+        $primeiro = $tela->get('arquivo');
+        $this->assertTrue($primeiro->exists());
+
+        $tela->set('arquivo', $this->formularioPreenchido(self::AUTORES, 'segundo.docx'));
+
+        $this->assertFalse($primeiro->exists());
+        $this->assertTrue($tela->get('arquivo')->exists());
     }
 
     public function test_cancelar_volta_sem_gravar(): void

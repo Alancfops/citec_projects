@@ -25,22 +25,29 @@ class LeitorFormulario
         'versao_hash' => 'Versão do código hash',
     ];
 
-    // Começo do rótulo no formulário (normalizado). "versao do codigo hash" antes de "codigo hash" não
-    // importa: cada prefixo é comparado com o começo do parágrafo.
+    // [começo mínimo, rótulo inteiro] de cada campo, normalizados e sem o que fica entre parênteses. Com
+    // dois-pontos, o que vem antes deles começa pelo começo mínimo e não é mais longo que o rótulo
+    // inteiro; sem dois-pontos, só o rótulo inteiro vale. Nenhum é começo de outro, então a ordem não importa.
     private const ROTULOS = [
-        'nome_software' => 'nome do software',
-        'resumo' => 'resumo do que o software faz',
-        'campo_atuacao' => 'campo de atuacao',
-        'tipo_programa' => 'tipo de programa',
-        'data_criacao' => 'data da criacao',
-        'data_publicacao' => 'data da publicacao',
-        'linguagem' => 'linguagem de programacao',
-        'hash' => 'codigo hash',
-        'versao_hash' => 'versao do codigo hash',
+        'nome_software' => ['nome do software', 'nome do software'],
+        'resumo' => ['resumo do que o software faz', 'resumo do que o software faz'],
+        'campo_atuacao' => ['campo de atuacao', 'campo de atuacao do software'],
+        'tipo_programa' => ['tipo de programa', 'tipo de programa'],
+        'data_criacao' => ['data da criacao', 'data da criacao'],
+        'data_publicacao' => ['data da publicacao', 'data da publicacao'],
+        'linguagem' => ['linguagem de programacao', 'linguagem de programacao utilizada'],
+        'hash' => ['codigo hash', 'codigo hash'],
+        'versao_hash' => ['versao do codigo hash', 'versao do codigo hash'],
     ];
 
-    // Encerram o campo atual sem guardar nada.
-    private const FIM_DE_CAMPO = ['autores', 'links de apoio'];
+    // Encerram o campo atual sem guardar nada (o ":" não deixa colidir com os campos). "Autores" vale
+    // escrito de qualquer jeito quando a tabela vem logo depois; senão, só "Autores" sozinho.
+    private const AUTORES = ':autores';
+
+    private const LINKS_DE_APOIO = ':links';
+
+    // Dois-pontos fora dos parênteses: [tudo, antes, depois]. "(ver https://…)" não conta.
+    private const DOIS_PONTOS = '/^((?:\([^)]*\)|[^:(])*):(.*)$/su';
 
     private const MAXIMO_CARACTERES = 5000;
 
@@ -63,7 +70,8 @@ class LeitorFormulario
         $avisos = [];
         $atual = null;
         $naTabelaDeAutores = false; // só a tabela logo depois de "Autores" é lida
-        foreach ($this->blocos($corpo) as $no) {
+        $blocos = iterator_to_array($this->blocos($corpo), false);
+        foreach ($blocos as $posicao => $no) {
             if ($no->localName === 'tbl') {
                 if ($naTabelaDeAutores) {
                     [$autores, $aviso] = $this->autores($no);
@@ -78,16 +86,20 @@ class LeitorFormulario
             if ($texto === '') {
                 continue;
             }
-            $normalizado = ColunasProjeto::normalizar($texto);
-            $naTabelaDeAutores = false;
-            if (($campo = $this->campoDoRotulo($normalizado)) !== null) {
-                $atual = $campo;
-                $valores[$campo] = [trim(str_contains($texto, ':') ? substr($texto, strpos($texto, ':') + 1) : '')];
-            } elseif ($this->fimDeCampo($normalizado)) {
+            $tabelaDepois = ($blocos[$posicao + 1] ?? null)?->localName === 'tbl';
+            $rotulo = $tabelaDepois && str_starts_with(ColunasProjeto::normalizar($texto), 'autores')
+                ? [self::AUTORES, null]
+                : $this->rotulo($texto);
+            $naTabelaDeAutores = ($rotulo[0] ?? null) === self::AUTORES;
+            if ($rotulo === null) {
+                if ($atual !== null) {
+                    $valores[$atual][] = $texto;
+                }
+            } elseif (in_array($rotulo[0], [self::AUTORES, self::LINKS_DE_APOIO], true)) {
                 $atual = null;
-                $naTabelaDeAutores = str_starts_with($normalizado, 'autores');
-            } elseif ($atual !== null) {
-                $valores[$atual][] = $texto;
+            } else {
+                [$atual, $valor] = $rotulo;
+                $valores[$atual] = [$valor];
             }
         }
 
@@ -166,47 +178,95 @@ class LeitorFormulario
         return $texto;
     }
 
-    private function campoDoRotulo(string $normalizado): ?string
+    // [campo, valor] se o parágrafo é um rótulo do formulário ([AUTORES|LINKS_DE_APOIO, null] nos que
+    // encerram o campo), ou null se é texto comum.
+    // - Com dois-pontos (fora dos parênteses): o que vem antes deles começa pelo começo mínimo e não é
+    //   mais longo que o rótulo inteiro. "Linguagem de programação: PHP" é rótulo; "Autores do estudo
+    //   disseram: …" e "Linguagem de programação utilizada é a do curso: Java" não.
+    // - Sem dois-pontos: começa pelo rótulo inteiro, e o valor é o que vem depois dele.
+    private function rotulo(string $texto): ?array
     {
-        // O mais longo primeiro: "versao do codigo hash" não pode cair em outro campo.
-        $rotulos = self::ROTULOS;
-        uasort($rotulos, fn ($a, $b) => strlen($b) <=> strlen($a));
-        foreach ($rotulos as $campo => $prefixo) {
-            if (str_starts_with($normalizado, $prefixo)) {
-                return $campo;
+        if (preg_match(self::DOIS_PONTOS, $texto, $partes)) {
+            $antes = ColunasProjeto::normalizar(preg_replace('/\([^)]*\)/u', ' ', $partes[1]));
+            foreach (self::ROTULOS as $campo => [$comeco, $inteiro]) {
+                if ($this->comecaCom($antes, $comeco) && $this->palavras($antes) <= $this->palavras($inteiro)) {
+                    return [$campo, trim($partes[2])];
+                }
+            }
+
+            return $this->fimDeCampo($antes);
+        }
+
+        $normalizado = ColunasProjeto::normalizar(str_replace('(', ' (', $texto));
+        foreach (self::ROTULOS as $campo => [, $inteiro]) {
+            if ($this->comecaCom($normalizado, $inteiro)) {
+                return [$campo, $this->semRotulo($texto, $this->palavras($inteiro))];
             }
         }
 
-        return null;
+        return $this->fimDeCampo($normalizado);
     }
 
-    private function fimDeCampo(string $normalizado): bool
+    private function fimDeCampo(string $normalizado): ?array
     {
-        foreach (self::FIM_DE_CAMPO as $prefixo) {
-            if (str_starts_with($normalizado, $prefixo)) {
-                return true;
-            }
-        }
+        return match (true) {
+            $normalizado === 'autores' => [self::AUTORES, null],
+            str_starts_with($normalizado, 'links de apoio') => [self::LINKS_DE_APOIO, null],
+            default => null,
+        };
+    }
 
-        return false;
+    private function comecaCom(string $normalizado, string $rotulo): bool
+    {
+        return $normalizado === $rotulo || str_starts_with($normalizado, $rotulo.' ');
+    }
+
+    private function palavras(string $normalizado): int
+    {
+        return count(explode(' ', $normalizado));
+    }
+
+    // O texto sem as primeiras palavras (o rótulo) e sem os parênteses logo depois delas. As palavras são
+    // separadas como em ColunasProjeto::normalizar (espaço, "-" e "_").
+    private function semRotulo(string $texto, int $palavras): string
+    {
+        $resto = preg_replace('/^\s*(?:[^\s\-_(]+[\s\-_]*){'.$palavras.'}/u', '', $texto);
+
+        return trim(preg_replace('/^\s*(?:\([^)]*\)\s*)*/u', '', $resto));
     }
 
     // [autores, avisos] da tabela: colunas Nome e Qualificação achadas pelo começo do cabeçalho ("Nome
     // completo", "Qualificação/profissão"); linhas sem nome ficam de fora.
     private function autores(DOMElement $tabela): array
     {
+        // Cada linha indexada pela coluna da grade: célula que ocupa várias colunas (gridSpan) conta por
+        // todas, e a continuação de uma célula mesclada na vertical (vMerge) repete o texto de cima. Nome
+        // continuado é o mesmo autor da linha de cima: a linha fica de fora.
         $linhas = [];
+        $continuacoes = [];
+        $acima = [];
         foreach ($tabela->childNodes as $linha) {
             if ($linha instanceof DOMElement && $linha->localName === 'tr') {
                 $celulas = [];
+                $continua = [];
                 foreach ($linha->childNodes as $celula) {
                     if ($celula instanceof DOMElement && $celula->localName === 'tc') {
-                        $celulas[] = trim(preg_replace('/\s+/u', ' ', $this->texto($celula)));
+                        $coluna = count($celulas);
+                        $texto = trim(preg_replace('/\s+/u', ' ', $this->texto($celula)));
+                        $vMerge = $this->propriedadeDaCelula($celula, 'vMerge');
+                        if ($vMerge !== null && $vMerge !== 'restart') {
+                            $texto = $acima[$coluna] ?? '';
+                            $continua[$coluna] = true;
+                        }
+                        $span = max(1, min(64, (int) ($this->propriedadeDaCelula($celula, 'gridSpan') ?? 1)));
+                        array_push($celulas, $texto, ...array_fill(0, $span - 1, ''));
                     }
                 }
-                $linhas[] = $celulas;
+                $linhas[] = $acima = $celulas;
+                $continuacoes[] = $continua;
             }
         }
+        array_shift($continuacoes);
         $cabecalho = array_map([ColunasProjeto::class, 'normalizar'], array_shift($linhas) ?? []);
         $colunaNome = null;
         $colunaQualificacao = null;
@@ -219,15 +279,31 @@ class LeitorFormulario
         }
 
         $autores = [];
-        foreach ($linhas as $celulas) {
+        foreach ($linhas as $posicao => $celulas) {
             $nome = mb_substr($celulas[$colunaNome] ?? '', 0, 255);
-            if ($nome !== '') {
+            if ($nome !== '' && ! isset($continuacoes[$posicao][$colunaNome])) {
                 $qualificacao = $colunaQualificacao === null ? '' : mb_substr($celulas[$colunaQualificacao] ?? '', 0, 255);
                 $autores[] = ['nome' => $nome, 'qualificacao' => $qualificacao === '' ? null : $qualificacao];
             }
         }
 
         return [$autores, []];
+    }
+
+    // w:val de uma propriedade da célula (w:tcPr/w:<nome>): null se ela não existe, '' se existe sem valor.
+    private function propriedadeDaCelula(DOMElement $celula, string $nome): ?string
+    {
+        foreach ($celula->childNodes as $propriedades) {
+            if ($propriedades instanceof DOMElement && $propriedades->localName === 'tcPr') {
+                foreach ($propriedades->childNodes as $propriedade) {
+                    if ($propriedade instanceof DOMElement && $propriedade->localName === $nome) {
+                        return $propriedade->getAttributeNS(self::W, 'val');
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     // dd/mm/aaaa (também d/m/aa e "-" no lugar de "/"); null se não for uma data válida.
