@@ -28,9 +28,10 @@ class Anexo extends Model
         static::deleted(fn (Anexo $anexo) => $anexo->apagarArquivo());
     }
 
-    public static function regrasArquivo(): array
+    // Nome e conteúdo conferidos (extensions + mimes). O formulário de registro usa só ['docx'].
+    public static function regrasArquivo(array $extensoes = self::EXTENSOES): array
     {
-        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.implode(',', self::EXTENSOES), 'mimes:'.implode(',', self::EXTENSOES)];
+        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.implode(',', $extensoes), 'mimes:'.implode(',', $extensoes)];
     }
 
     // Só http/https: o endereço vira um link clicável (nada de javascript:).

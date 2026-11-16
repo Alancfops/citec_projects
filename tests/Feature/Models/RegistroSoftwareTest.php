@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Models;
 
+use App\Models\RegistroSoftware;
 use App\Registro\LeitorFormulario;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\MontaFormularioDocx;
 use Tests\TestCase;
@@ -76,6 +78,43 @@ class RegistroSoftwareTest extends TestCase
 
     // Texto além do campo (instruções do modelo entre "Versão do código hash" e "Autores") não pode
     // estourar a coluna nem derrubar a confirmação.
+    // Duas confirmações ao mesmo tempo esbarravam no unique(projeto_id) e davam erro 500. A gravação trava
+    // a linha do projeto antes de procurar o registro: a segunda espera a primeira e substitui o formulário.
+    // (Duas requisições de verdade não cabem num teste, que roda dentro de uma só transação.)
+    public function test_aplicar_trava_o_projeto_antes_de_procurar_o_registro(): void
+    {
+        $consultas = [];
+        DB::listen(function ($consulta) use (&$consultas) {
+            $consultas[] = $consulta->sql;
+        });
+
+        $this->aplicar($this->formularioPreenchido([]));
+
+        $trava = array_key_first(array_filter($consultas, fn ($sql) => preg_match('/from "projetos".*for update/i', $sql)));
+        $busca = array_key_first(array_filter($consultas, fn ($sql) => preg_match('/from "registros_software"/i', $sql)));
+        $this->assertNotNull($trava, 'o projeto não foi travado');
+        $this->assertLessThan($busca, $trava);
+    }
+
+    // Conferido de novo com o projeto travado: excluído ou desconcluído depois da checagem da tela, nada
+    // é gravado e o arquivo novo não fica no disco.
+    public function test_aplicar_em_projeto_excluido_ou_desconcluido_nao_grava(): void
+    {
+        $arquivo = $this->formularioPreenchido([]);
+        $lido = (new LeitorFormulario)->ler($arquivo->getRealPath());
+
+        $desconcluido = $this->projetoChamado('Identifica foto');
+        DB::table('projetos')->where('id', $desconcluido->id)->update(['status' => 'em_andamento']);
+        $this->assertNull($desconcluido->aplicarFormularioRegistro($lido, $arquivo));
+
+        $excluido = $this->projetoChamado('Identifica foto');
+        DB::table('projetos')->where('id', $excluido->id)->delete();
+        $this->assertNull($excluido->aplicarFormularioRegistro($lido, $arquivo));
+
+        $this->assertSame(0, RegistroSoftware::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
     public function test_textos_longos_cabem(): void
     {
         $arquivo = $this->formularioDocx(['Nome do Software: '.str_repeat('N', 400), 'Versão do código hash: SHA-512', str_repeat('instrução ', 60), 'Autores:']);

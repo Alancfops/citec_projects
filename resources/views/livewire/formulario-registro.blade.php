@@ -5,10 +5,10 @@
 @endphp
 {{-- Registro de software (só em projeto concluído): o formulário do NIT preenchido pelo dev. Escolher o
      .docx mostra a prévia; confirmar guarda os dados, completa os nomes dos devs e anexa o arquivo. --}}
-<section id="registro-software" aria-labelledby="registro-software-titulo-{{ $projeto->id }}" class="rounded-lg border border-slate-200 bg-white p-4">
+<section id="registro-software" aria-labelledby="registro-software-titulo-{{ $projetoId }}" class="rounded-lg border border-slate-200 bg-white p-4">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h3 id="registro-software-titulo-{{ $projeto->id }}" class="text-sm font-semibold text-slate-900">Registro de software</h3>
-    @if ($etapa === 'ver' && Gate::allows('mudar_etapas_registro'))
+    <h3 id="registro-software-titulo-{{ $projetoId }}" class="text-sm font-semibold text-slate-900">Registro de software</h3>
+    @if ($projeto && $etapa === 'ver' && Gate::allows('mudar_etapas_registro'))
       <label for="registro-arquivo-{{ $projeto->id }}"
              class="relative cursor-pointer rounded-md border border-dashed border-primary-300 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
         {{ $registro ? 'Enviar outro formulário' : 'Enviar formulário (.docx)' }}
@@ -18,6 +18,10 @@
     @endif
   </div>
 
+  @if (! $projeto)
+    {{-- Excluído por outra pessoa com a janela aberta. --}}
+    <p role="status" class="mt-1.5 text-sm text-slate-600">Este projeto foi excluído. Atualize a página.</p>
+  @else
   <p wire:loading wire:target="arquivo" role="status" class="mt-1.5 text-xs text-slate-600">Lendo o formulário…</p>
   @error('arquivo')
     <p id="registro-erro-{{ $projeto->id }}" class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
@@ -103,5 +107,6 @@
     @endif
   @else
     <p class="mt-1.5 text-sm text-slate-500">Envie o formulário de registro do NIT preenchido pelo dev: os dados do software e os autores aparecem aqui, e o arquivo vai para os anexos.</p>
+  @endif
   @endif
 </section>

@@ -85,6 +85,8 @@ O sistema não tenta adivinhar se o arquivo é uma versão corrigida: **o botão
 
 ## Pendências (revisão final de 29/10, para resolver depois)
 
+**Todas resolvidas em 13/11/2026** (branch `fix/pendencias-registro`, cada uma com teste). Ficam aqui como histórico. Limite conhecido que sobrou: uma linha do resumo **sem** dois-pontos que começa pelo rótulo inteiro ("Código hash será gerado depois") ainda é lida como esse rótulo.
+
 Problemas pequenos que a revisão final apontou. Nenhum impede o uso, e o usuário pediu para resolvê-los mais tarde:
 
 1. **Projeto apagado entre a prévia e a confirmação.** Aparece a janela de erro 404 do Livewire, porque o projeto está travado (`#[Locked]`) no componente. Nada é gravado. Precisa de um teste e de um tratamento sem erro.
