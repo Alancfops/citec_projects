@@ -8,6 +8,7 @@ use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -72,7 +73,7 @@ class QuadroProjetos extends Component
     public function mount(?Quadro $quadro = null): void
     {
         // Quem só vê o registro cai nele; sem nenhuma das duas áreas, o aviso de sem acesso (errors/403).
-        $this->quadro = $quadro?->exists ? $quadro : Quadro::vigenteOuCriar();
+        $this->quadro = $quadro?->exists ? $quadro : Quadro::inicialPara(auth()->user());
         if (Gate::denies('ver_quadro')) {
             abort_unless(Gate::allows('ver_registro'), 403);
             $this->skipRender();
@@ -164,7 +165,7 @@ class QuadroProjetos extends Component
     public function moverProjeto(int $id, string $destino): void
     {
         $this->authorize('mudar_etapas');
-        $projeto = $this->quadro->projetos()->whereKey($id)->first();
+        $projeto = $this->projetosVisiveis()->whereKey($id)->first();
         if (! $projeto || ! Etapa::destinoValido($destino)) {
             return;
         }
@@ -204,7 +205,7 @@ class QuadroProjetos extends Component
     #[On('abrir-projeto')]
     public function abrir(int $id): void
     {
-        if ($this->quadro->projetos()->whereKey($id)->exists()) {
+        if ($this->projetosVisiveis()->whereKey($id)->exists()) {
             $this->projeto = $id;
             $this->etapa = '';
             $this->painel = '';
@@ -318,16 +319,22 @@ class QuadroProjetos extends Component
         ], fn ($valor) => $valor !== '' && $valor !== null);
     }
 
+    // Os projetos do semestre que a conta enxerga (Desenvolvedor e Cliente: só os ligados a ela).
+    private function projetosVisiveis(): HasMany
+    {
+        return $this->quadro->projetosVisiveisPara(auth()->user());
+    }
+
     private function projetoAberto(): ?Projeto
     {
         $id = filter_var($this->projeto, FILTER_VALIDATE_INT);
 
-        return $id ? $this->quadro->projetos()->with(['etapas', 'quadroOrigem'])->whereKey($id)->first() : null;
+        return $id ? $this->projetosVisiveis()->with(['etapas', 'quadroOrigem'])->whereKey($id)->first() : null;
     }
 
     public function render(): View
     {
-        $consulta = $this->quadro->projetos()->getQuery()
+        $consulta = $this->projetosVisiveis()->getQuery()
             ->filtrar($this->q, $this->status, $this->sort, $this->dir, $this->finalidades)
             ->with('quadroOrigem');
 
@@ -352,10 +359,10 @@ class QuadroProjetos extends Component
         return view('livewire.quadro-projetos', [
             'projetos' => $projetos,
             'colunas' => $colunas,
-            'contagens' => $this->quadro->contagensPorStatus(),
+            'contagens' => $this->quadro->contagensPorStatus(auth()->user()),
             // Quantos o Exportar vai baixar (os filtros da tela, sem a paginação).
             'exportaveis' => (clone $consulta)->reorder()->count(),
-            'quadros' => Quadro::recentesPrimeiro()->withCount('projetos')->get(),
+            'quadros' => Quadro::doMenu(auth()->user(), $this->quadro),
             'aberto' => $aberto,
             'motivoExclusao' => $this->quadro->motivoParaNaoExcluir(),
         ])->title("Projetos {$this->quadro}");

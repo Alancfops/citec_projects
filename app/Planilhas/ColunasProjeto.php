@@ -21,9 +21,14 @@ class ColunasProjeto
         'orientador' => 'Orientador',
     ];
 
+    // Matrículas e usuários CESMAC com acesso ao projeto: só na planilha de quem edita projetos (dado pessoal),
+    // antes da última coluna.
+    public const MATRICULAS = 'Matrículas';
+
     // Rótulos das mensagens de erro da importação (inclui os campos que a planilha ainda pode trazer).
     public const ROTULOS = [
         ...self::CAMPOS,
+        'logins_texto' => self::MATRICULAS,
         'finalidade' => 'Finalidade',
         'finalidade_outro' => 'Finalidade',
         'observacao' => 'Observação',
@@ -41,10 +46,17 @@ class ColunasProjeto
         ['coluna' => 'Orientador', 'obrigatoria' => false, 'tambem' => 'Orientadora', 'valores' => 'Texto livre.'],
         ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'TCC, Mestrado, Pós-graduação ou Uso interno; outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC.'],
         ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
+        ['coluna' => 'Matrículas', 'obrigatoria' => false, 'tambem' => 'Matrícula, Login CESMAC, Acesso CESMAC', 'valores' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só esse projeto.'],
         ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
         ['coluna' => 'Requisitos, Prototipagem, Desenvolvimento, Validação, Publicação', 'obrigatoria' => false, 'tambem' => 'Design (no lugar de Prototipagem)', 'valores' => 'Uma coluna por etapa: Pendente, Em andamento, Em revisão ou Concluída.'],
         ['coluna' => 'Tipo', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'Planilha de TCC: Projeto ou Artigo; os artigos ficam de fora.'],
     ];
+
+    // O guia da tela de importar: sem a linha das matrículas para quem não edita projetos (a coluna é ignorada).
+    public static function guia(bool $comMatriculas): array
+    {
+        return array_values(array_filter(self::GUIA, fn (array $coluna) => $comMatriculas || $coluna['coluna'] !== self::MATRICULAS));
+    }
 
     // Grafias aceitas no cabeçalho (já normalizadas: minúsculas, sem acento, só letras e números).
     private const SINONIMOS = [
@@ -57,6 +69,7 @@ class ColunasProjeto
         'orientador' => ['orientador', 'orientadora', 'orientacao'],
         'observacao' => ['observacao', 'observacoes', 'obs', 'observacoesgerais', 'comentario', 'comentarios', 'nota', 'notas', 'anotacoes'],
         'status' => ['status', 'situacao'],
+        'logins_texto' => ['matriculas', 'matricula', 'logincesmac', 'loginscesmac', 'acessocesmac', 'usuariocesmac', 'usuarioscesmac'],
         'semestre' => ['semestre'],
         // Modelo "TCC" do setor: Projeto ou Artigo.
         'tipo' => ['tipo'],
@@ -66,13 +79,13 @@ class ColunasProjeto
     ];
 
     // Sem semestre = modelo de importação (o semestre é o do quadro aberto).
-    public static function cabecalho(bool $comSemestre = true, string $ultima = 'Status'): array
+    public static function cabecalho(bool $comSemestre = true, string $ultima = 'Status', bool $comMatriculas = false): array
     {
-        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), $ultima];
+        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...($comMatriculas ? [self::MATRICULAS] : []), $ultima];
     }
 
     // Uma linha da planilha para o projeto; no registro, a última coluna é a etapa do registro.
-    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $registro = false): array
+    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $registro = false, bool $comMatriculas = false): array
     {
         return [
             ...($comSemestre ? [(string) $projeto->quadro?->semestre] : []),
@@ -82,6 +95,7 @@ class ColunasProjeto
             $projeto->aluno_solicitante,
             $projeto->curso_setor_solicitante,
             $projeto->orientador,
+            ...($comMatriculas ? [$projeto->logins_texto] : []),
             $registro ? $projeto->rotuloEtapaRegistro() : $projeto->rotuloStatus(),
         ];
     }

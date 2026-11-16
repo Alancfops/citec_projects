@@ -34,7 +34,8 @@ class ExportadorProjetos
     {
         return response()->streamDownload(function () use ($linhas, $nomeAba, $resumo) {
             $opcoes = new Options;
-            foreach ([1 => 10, 2 => 48, 3 => 28, 4 => 22, 5 => 22, 6 => 26, 7 => 20, 8 => 18] as $coluna => $largura) {
+            // Com as Matrículas (planilha de quem edita projetos) são 9 colunas; sem elas, 8.
+            foreach ([1 => 10, 2 => 48, 3 => 28, 4 => 22, 5 => 22, 6 => 26, 7 => 20, 8 => 24, 9 => 20] as $coluna => $largura) {
                 $opcoes->setColumnWidth($largura, $coluna);
             }
             $escritor = new Writer($opcoes);

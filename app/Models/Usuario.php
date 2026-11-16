@@ -109,6 +109,14 @@ class Usuario extends Autenticavel
         return $login === '' ? null : $login;
     }
 
+    // Formato do login CESMAC (usuário ou matrícula, já normalizado): o da conta e o do "Acesso CESMAC" do projeto.
+    public const FORMATO_LOGIN_CESMAC = '/^[a-z0-9._-]{1,60}$/';
+
+    public static function loginCesmacValido(string $login): bool
+    {
+        return (bool) preg_match(self::FORMATO_LOGIN_CESMAC, $login);
+    }
+
     // O SSO manda um texto só (usuário ou matrícula), que é o login_cesmac da conta.
     public static function porLoginCesmac(?string $login): ?self
     {
@@ -282,6 +290,13 @@ class Usuario extends Autenticavel
     public function podeGerenciarUsuarios(): bool
     {
         return $this->pode('usuarios');
+    }
+
+    // Desenvolvedor e Cliente: o perfil é ligado a projetos e a conta só enxerga os que têm o login dela
+    // (Projeto::visiveisPara).
+    public function veSoProjetosLigados(): bool
+    {
+        return in_array($this->perfil, PreviaAcessos::PERFIS_LIGADOS_A_PROJETOS, true);
     }
 
     public function ehCitec(): bool

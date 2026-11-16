@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\QueryException;
@@ -112,10 +113,43 @@ class Quadro extends Model implements Stringable
         }
     }
 
-    // Conta o quadro inteiro (independe de busca, filtro e página) numa única consulta agrupada.
-    public function contagensPorStatus(): array
+    // Os projetos deste semestre que a conta enxerga (Desenvolvedor e Cliente: só os ligados a ela).
+    public function projetosVisiveisPara(?Usuario $usuario): HasMany
     {
-        $contagens = $this->projetos()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        return $usuario ? $this->projetos()->visiveisPara($usuario) : $this->projetos();
+    }
+
+    // Semestres do menu, com projetos_count (e as $contagens extras) só dos projetos que a conta enxerga:
+    // todos; para quem vê só projetos ligados, os que têm algum deles e o aberto.
+    public static function doMenu(Usuario $usuario, self $aberto, array $contagens = []): Collection
+    {
+        $contagens = ['projetos' => fn ($projetos) => $projetos, ...$contagens];
+        $quadros = static::recentesPrimeiro()->withCount(array_map(
+            fn (\Closure $filtro) => fn (Builder $projetos) => $filtro($projetos->visiveisPara($usuario)), $contagens))->get();
+
+        return $usuario->veSoProjetosLigados()
+            ? $quadros->filter(fn (self $quadro) => $quadro->projetos_count > 0 || $quadro->is($aberto))->values()
+            : $quadros;
+    }
+
+    // Onde a conta cai sem semestre na rota: o vigente; para quem vê só projetos ligados, o semestre mais
+    // recente com algum deles (sem nenhum, o vigente, vazio).
+    public static function inicialPara(Usuario $usuario): self
+    {
+        if ($usuario->veSoProjetosLigados()) {
+            $comProjeto = static::recentesPrimeiro()->whereHas('projetos', fn (Builder $projetos) => $projetos->visiveisPara($usuario))->first();
+            if ($comProjeto) {
+                return $comProjeto;
+            }
+        }
+
+        return static::vigenteOuCriar();
+    }
+
+    // Conta o quadro inteiro (independe de busca, filtro e página) numa única consulta agrupada.
+    public function contagensPorStatus(?Usuario $usuario = null): array
+    {
+        $contagens = $this->projetosVisiveisPara($usuario)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
     }

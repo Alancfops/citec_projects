@@ -53,7 +53,8 @@ class ImportadorProjetos
         return strtolower($extensao) === 'xlsx' ? $this->lerXlsx($caminho) : $this->lerCsv($caminho);
     }
 
-    public function analisar(Quadro $quadro, array $linhas): ResultadoImportacao
+    // $comMatriculas: quem não edita projetos não liga matrículas (a coluna fica entre as ignoradas).
+    public function analisar(Quadro $quadro, array $linhas, bool $comMatriculas = false): ResultadoImportacao
     {
         $resultado = new ResultadoImportacao;
         $linhas = array_slice($linhas, 0, self::MAXIMO_LINHAS + 1);
@@ -76,6 +77,9 @@ class ImportadorProjetos
 
         $titulos = array_map(fn ($titulo) => trim((string) $titulo), $linhas[$inicio]);
         $colunas = array_map(fn ($titulo) => ColunasProjeto::campoDoTitulo($titulo), $titulos);
+        if (! $comMatriculas) {
+            $colunas = array_map(fn ($campo) => $campo === 'logins_texto' ? null : $campo, $colunas);
+        }
         $resultado->colunasIgnoradas = array_values(array_filter($titulos, fn ($titulo, $posicao) => $titulo !== '' && $colunas[$posicao] === null, ARRAY_FILTER_USE_BOTH));
 
         // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
@@ -127,7 +131,7 @@ class ImportadorProjetos
             $grupos[$chave] = isset($grupos[$chave]) ? $this->juntar($grupos[$chave], $numero, $item) : ['linhas' => [$numero], ...$item];
         }
 
-        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis'])
+        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac'])
             ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
         foreach ($grupos as $chave => $grupo) {
             $existente = $existentes[$chave] ?? null;
@@ -136,12 +140,13 @@ class ImportadorProjetos
 
                 continue;
             }
-            // Projeto que já existe: só ganha os alunos que faltam em Dev(s); nada mais muda.
+            // Projeto que já existe: só ganha os alunos que faltam em Dev(s) e as matrículas que faltam; nada mais muda.
             $faltam = $this->devsQueFaltamPorCelula($existente->devs_responsaveis, $grupo['celulas_devs']);
-            if ($faltam === []) {
+            $loginsQueFaltam = array_values(array_diff(Projeto::loginsDoTexto($grupo['atributos']['logins_texto'] ?? null), $existente->logins_cesmac));
+            if ($faltam === [] && $loginsQueFaltam === []) {
                 $resultado->existentes[] = ['linha' => $grupo['linhas'][0], 'nome' => $grupo['atributos']['nome']];
             } else {
-                $resultado->atualizados[] = ['linhas' => $grupo['linhas'], 'id' => $existente->id, 'nome' => $existente->nome, 'devs' => $faltam];
+                $resultado->atualizados[] = ['linhas' => $grupo['linhas'], 'id' => $existente->id, 'nome' => $existente->nome, 'devs' => $faltam, 'logins' => $loginsQueFaltam];
             }
         }
 
@@ -161,6 +166,8 @@ class ImportadorProjetos
         $devs = [...$devs, ...$this->devsQueFaltam($devs, $this->listaDevs($item['atributos']['devs_texto']))];
         $grupo['atributos']['devs_texto'] = $devs === [] ? null : implode(', ', $devs);
         $grupo['celulas_devs'] = [...$grupo['celulas_devs'], ...$item['celulas_devs']];
+        $logins = Projeto::loginsDoTexto(($grupo['atributos']['logins_texto'] ?? '').','.($item['atributos']['logins_texto'] ?? ''));
+        $grupo['atributos']['logins_texto'] = $logins === [] ? null : implode(', ', $logins);
         $grupo['etapas'] = $grupo['etapas'] ?: $item['etapas'];
         $grupo['observacao'] = $grupo['observacao'] ?: $item['observacao'];
         $grupo['nao_finalizado'] = $grupo['nao_finalizado'] || $item['nao_finalizado'];
@@ -216,8 +223,10 @@ class ImportadorProjetos
             foreach ($atualizados as $atualizado) {
                 $projeto = $quadro->projetos()->whereKey($atualizado['id'])->lockForUpdate()->first();
                 $faltam = $projeto ? $this->devsQueFaltam($projeto->devs_responsaveis, $atualizado['devs']) : [];
-                if ($faltam !== []) {
+                $loginsQueFaltam = $projeto ? array_values(array_diff($atualizado['logins'] ?? [], $projeto->logins_cesmac)) : [];
+                if ($faltam !== [] || $loginsQueFaltam !== []) {
                     $projeto->devs_responsaveis = [...$projeto->devs_responsaveis, ...$faltam];
+                    $projeto->logins_cesmac = [...$projeto->logins_cesmac, ...$loginsQueFaltam];
                     $projeto->saveQuietly();
                     $alterados++;
                 }
@@ -280,6 +289,11 @@ class ImportadorProjetos
             'finalidade_outro' => $finalidade !== '' && $chaveFinalidade === null ? $finalidade : '',
             'orientador' => $valores['orientador'] ?? '',
         ]);
+        // Matrículas já normalizadas (como ficam gravadas); as inválidas aparecem no erro da linha.
+        $loginsTexto = $valores['logins_texto'] ?? '';
+        $atributos['logins_texto'] = Projeto::errosNosLogins($loginsTexto) === []
+            ? (implode(', ', Projeto::loginsDoTexto($loginsTexto)) ?: null)
+            : $loginsTexto;
         $atributos['devs_texto'] = implode(', ', array_filter(array_map('trim', explode(',', (string) $atributos['devs_texto']))));
 
         // A observação não é campo do projeto: vira o primeiro recado dele.

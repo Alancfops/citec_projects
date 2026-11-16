@@ -71,13 +71,13 @@ class Projeto extends Model
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
     protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
-        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador'];
+        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
 
-    protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}'];
+    protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
 
     protected function casts(): array
     {
-        return ['devs_responsaveis' => ListaPostgres::class, 'transferido_em' => 'datetime'];
+        return ['devs_responsaveis' => ListaPostgres::class, 'logins_cesmac' => ListaPostgres::class, 'transferido_em' => 'datetime'];
     }
 
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
@@ -229,7 +229,28 @@ class Projeto extends Model
             'finalidade' => ['nullable', Rule::in(self::FINALIDADES)],
             'finalidade_outro' => ['nullable', 'string', 'max:255', 'required_if:finalidade,outro'],
             'orientador' => ['nullable', 'string', 'max:255'],
+            'logins_texto' => ['nullable', 'string', 'max:2000', function (string $campo, mixed $valor, \Closure $falhar) {
+                if ($invalidos = self::errosNosLogins((string) $valor)) {
+                    $falhar('tem login que não é matrícula nem usuário CESMAC: '.implode(', ', $invalidos));
+                }
+            }],
         ];
+    }
+
+    // Logins do texto que não têm o formato de login CESMAC; [] quando estão todos certos.
+    public static function errosNosLogins(?string $texto): array
+    {
+        return array_values(array_filter(self::loginsDoTexto($texto), fn (string $login) => ! Usuario::loginCesmacValido($login)));
+    }
+
+    // Texto livre (separado por vírgula, ponto e vírgula ou quebra de linha) -> logins normalizados (como o
+    // login_cesmac da conta), sem repetidos, na ordem digitada. Espaço não separa: um nome digitado no lugar
+    // da matrícula ("Paula Reis") fica um item só e é recusado, em vez de virar os logins "paula" e "reis".
+    public static function loginsDoTexto(?string $texto): array
+    {
+        $logins = array_map(fn ($parte) => Usuario::normalizarLoginCesmac($parte), preg_split('/[,;\r\n]+/', (string) $texto));
+
+        return array_values(array_unique(array_filter($logins)));
     }
 
     public static function mensagens(): array
@@ -327,6 +348,30 @@ class Projeto extends Model
     public function scopeFiltrar(Builder $query, ?string $q = null, ?string $status = null, ?string $sort = null, ?string $dir = null, ?array $finalidades = null): void
     {
         $query->comStatus($status)->comFinalidades($finalidades)->buscar($q)->ordenarPor($sort, $dir);
+    }
+
+    // O que a conta enxerga: Desenvolvedor e Cliente só os projetos com o login CESMAC deles; os outros
+    // perfis, todos (o que cada um pode fazer com eles fica nas permissões).
+    public function scopeVisiveisPara(Builder $query, Usuario $usuario): void
+    {
+        if (! $usuario->veSoProjetosLigados()) {
+            return;
+        }
+
+        $login = Usuario::normalizarLoginCesmac($usuario->login_cesmac);
+        if ($login === null) {
+            $query->whereRaw('false');
+
+            return;
+        }
+
+        $query->whereRaw('projetos.logins_cesmac @> ARRAY[?]::varchar[]', [$login]); // @> usa o índice GIN
+    }
+
+    public function visivelPara(Usuario $usuario): bool
+    {
+        return ! $usuario->veSoProjetosLigados()
+            || in_array(Usuario::normalizarLoginCesmac($usuario->login_cesmac), $this->logins_cesmac, true);
     }
 
     // Quem aparece no modo apresentação (TV): todos menos os "Não finalizado".
@@ -536,6 +581,16 @@ class Projeto extends Model
             set: fn (?string $texto) => [
                 'devs_responsaveis' => (new ListaPostgres)->set($this, 'devs_responsaveis',
                     array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== '')), []),
+            ],
+        );
+    }
+
+    protected function loginsTexto(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => implode(', ', $this->logins_cesmac),
+            set: fn (?string $texto) => [
+                'logins_cesmac' => (new ListaPostgres)->set($this, 'logins_cesmac', self::loginsDoTexto($texto), []),
             ],
         );
     }
