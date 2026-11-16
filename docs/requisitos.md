@@ -31,11 +31,16 @@ semestre.
   quando a data chegar.
 - Cadastrar novo projeto (sem limite de quantidade por semestre).
 - Clicar em um projeto específico para ver/editar seus dados.
-- Acompanhar o projeto por **etapas**: Requisitos → Design → Desenvolvimento →
-  Validação → Publicação (fixas para todo projeto), cada uma com o próprio estado
-  (Pendente, Em andamento, Em revisão, Concluída) e a data da última alteração. O
-  painel lateral mostra um resumo com barra de progresso e troca rápida; o botão
-  "Abrir projeto" leva à página do projeto, com a linha do tempo das etapas.
+- Acompanhar o projeto por **etapas**: Requisitos → Prototipagem (antes "Design",
+  renomeada em 08/10/2026) → Desenvolvimento → Validação → Publicação (fixas para
+  todo projeto), cada uma com o próprio estado (Pendente, Em andamento, Em revisão,
+  Concluída) e a data da última alteração. A janela do projeto mostra as etapas com
+  barra de progresso e troca rápida.
+  - Desde 16/11/2026, **concluir uma etapa conclui as anteriores**, e voltar uma
+    etapa para Em andamento reabre as seguintes que estavam concluídas.
+- O quadro tem duas visões: **tabela** e **kanban** (uma coluna por etapa atual, mais
+  a de concluídos). Arrastar o cartão no kanban muda as etapas, se a conta puder
+  mexer em todas as etapas envolvidas.
 - O status geral do projeto é **calculado pelas etapas** (todas pendentes = Não
   iniciado; todas concluídas = Concluído; senão Em andamento). "Não finalizado" é
   marcado à mão e trava o cálculo até o projeto ser retomado.
@@ -44,32 +49,53 @@ semestre.
 - Excluir semestre só quando ele está vazio (criado por engano): sem projetos, sem
   projetos transferidos dele e que não seja o vigente. Semestre com projetos é
   histórico permanente.
-- Excluir projeto pela janela do projeto, com confirmação: sai com as etapas, a
-  observação e os anexos (os arquivos são apagados). Não dá para desfazer.
+- Excluir projeto pela janela do projeto, com confirmação: sai com as etapas, os
+  recados, os anexos (os arquivos são apagados), o formulário de registro e as
+  confirmações do cliente. Não dá para desfazer.
 - Buscar (sem diferenciar acento/maiúsculas), filtrar por status e ordenar a tabela
   do quadro; a tabela é paginada (50 projetos por página).
 - Buscar projetos em **todos os semestres** de uma vez (página "Buscar projetos",
   `/projetos`), com o semestre de cada resultado.
+- **Recados** (desde 29/10/2026, no lugar da observação única): lista de recados na
+  janela do projeto, cada um com equipe (etiqueta na cor do perfil), autor e data, o
+  mais novo no topo (até 2.000 caracteres). Recado não se edita; quem escreveu pode
+  remover, e a CITEC remove qualquer um.
+- **Anexos** (desde 26/10/2026): arquivos PDF, DOC, DOCX ou ODT de até 20 MB e
+  links, com apelido. Quem não vê o projeto não abre o anexo.
+- **Registro de software** (desde 26/10/2026): área própria com os projetos
+  concluídos do semestre, em tabela ou colunas pelas etapas do registro no INPI:
+  Envio da documentação → Análise da documentação e pagamento → Confirmação INPI →
+  Análise do INPI → Registrado.
+  - Desde 29/10/2026, a equipe de registro envia o **formulário de registro do NIT
+    (.docx)** na janela do projeto. O sistema lê os dados, mostra uma prévia e cruza
+    os autores com os devs do projeto antes de gravar. O formulário tem CPF,
+    endereço e telefone (LGPD): só a CITEC e a Equipe de registro abrem.
+- **Confirmações do cliente** (desde 16/11/2026): na janela do projeto, a conta
+  Cliente ligada a ele confirma "Protótipo validado" e "Liberado para apresentação",
+  depois de um "Você tem certeza?". Cada confirmação vira um selo com nome e data e
+  um recado; as etapas não mudam. Para o cliente é definitivo; só a CITEC desfaz.
+- **Modo apresentação** (desde 09/11/2026): mural do semestre para a TV da CITEC,
+  só leitura, com troca automática de páginas. Só o perfil CITEC abre.
+- **Tema claro e escuro**, com botão para alternar. Telas feitas primeiro para o
+  celular.
 
 ### Fora de escopo por enquanto
 
 - Link do projeto como se fosse uma "loja de aplicativos" desenvolvidos pelo setor
   (feature sugerida, mas fica para uma fase futura).
 
-### Próximas funcionalidades (registradas em 28/09 e 30/09/2026, ainda não implementadas)
+### Sugestões registradas (28/09 e 30/09/2026)
+
+Algumas já foram implementadas, marcadas abaixo; as outras continuam em aberto.
 
 - **Designer responsável** — *sugestão da apresentação (30/09/2026).* Registrar
   quem fez a prototipagem no Figma (análogo aos devs responsáveis).
 - **Prazos** — *sugestão (30/09/2026), formato ainda a pensar* (prazo do projeto?
   por etapa? alertas de atraso?).
-- **Observação — implementada em 06/10/2026, por projeto** (não por etapa): texto
-  livre opcional (até 2.000 caracteres), editável direto na janela do projeto e na
-  página dele, também no formulário e nas planilhas de importação/exportação.
-- **Papéis de acesso** — *sugestão (30/09/2026), a desenhar.* Separar quem só
-  visualiza (ex: alguém de fora que quer ver como está um projeto — sem editar
-  nada), a equipe (edita tudo) e os estagiários (só algumas funções). Exige
-  **login**, que estava fora do MVP (acesso por link) — é a mudança de maior
-  impacto das sugestões e deve ser planejada antes das outras que dependam dela.
+- **Observação — implementada em 06/10/2026, por projeto; virou lista de recados em
+  29/10/2026** (ver "Funcionalidades").
+- **Papéis de acesso — implementados entre 03/11 e 16/11/2026.** Login, perfis e
+  permissões por conta: ver a seção "Acesso".
 - **Contato do desenvolvedor** — *ideia, ainda será pensada.* Registrar contato
   (ex: e-mail/telefone) dos devs responsáveis.
 - **Galeria do projeto finalizado** — *ideia, ainda será pensada.* Após concluir,
@@ -95,6 +121,10 @@ semestre.
     as que aparecem nos dois modelos (sem Contato): Projeto, Dev(s), Professor(a), Aluno
     solicitante, Curso, Orientador e Status (no registro, Etapa do registro). A planilha também
     leva o Semestre. O arquivo do quadro pode ser reimportado como está.
+  - **Coluna "Matrículas"** (desde 16/11/2026): liga o projeto às contas Desenvolvedor e
+    Cliente, como o campo "Acesso CESMAC". Na importação, linhas do mesmo projeto juntam as
+    matrículas e um projeto que já existe ganha só as que faltam. Só aparece (no modelo, na
+    importação e na exportação) para quem edita projetos.
   - **A exportação segue a busca e os filtros da tela.** Isso também serve de **levantamento**:
     filtre por finalidade ou status e exporte para ver, por exemplo, quais tipos de projeto mais
     saem num semestre. Para ninguém confundir com a lista completa:
@@ -125,35 +155,92 @@ semestre.
 | Curso/setor solicitante | Ex: Odontologia, Financeiro, Marketing |
 | Finalidade | Opcional. Lista fixa: TCC, Mestrado, Pós-graduação, Uso interno ou Outro — com "Outro", um texto livre (obrigatório) diz qual |
 | Orientador | Vem da planilha complementar hoje usada |
+| Acesso CESMAC | Opcional. Matrículas ou usuários CESMAC (separados por vírgula, ponto e vírgula ou quebra de linha) das contas Desenvolvedor e Cliente que veem o projeto. Também vem da coluna "Matrículas" da planilha. Só quem edita projetos vê e altera, porque é dado pessoal |
 | Semestre | Ex: "2026.2" — define a qual quadro o projeto pertence |
 | Status | Ver abaixo |
 
 ## Status do projeto
 
-- **Não iniciado** — padrão ao criar um projeto
-- **Em andamento**
-- **Concluído**
-- **Não finalizado**
+Calculado pelas etapas (ver "Funcionalidades"), menos o "Não finalizado":
+
+- **Não iniciado** — todas as etapas pendentes (padrão ao criar um projeto)
+- **Em andamento** — alguma etapa começou e nem todas estão concluídas
+- **Concluído** — todas as etapas concluídas
+- **Não finalizado** — marcado à mão por quem edita projetos; trava o cálculo até o
+  projeto ser retomado
 
 ## Acesso
 
-**Login desde 03/11/2026** (antes: sem autenticação, acesso por link). Decidido
-manter o login dentro do próprio gerenciador por enquanto (a ideia de um serviço de
-acesso separado, compartilhado com o portfólio da CITEC, ficou para depois).
+**Login desde 03/11/2026** (antes: sem autenticação, acesso por link). O login fica
+dentro do próprio gerenciador. A ideia de um serviço de acesso separado,
+compartilhado com o portfólio da CITEC, ficou para depois.
 
-- Entra pelo **email acadêmico** (@cesmac.edu.br). Não existe "criar conta": só a
-  CITEC cadastra, na tela Usuários e permissões.
+### Contas
+
+- Não existe "criar conta": **só a CITEC cadastra**, na tela Usuários e permissões.
+  É uma medida de proteção e também deixa a CITEC dar o nome (apelido) que quiser
+  a cada conta. Estar no "Acesso CESMAC" de um projeto não cria conta.
+- Há dois tipos de conta:
+  - **Acadêmica** — pessoal da CESMAC (professores, equipes, alunos). A conta guarda
+    a **matrícula ou o usuário CESMAC**; o email é opcional, só para contato.
+  - **Externa** — a conta da CITEC e parceiros de fora. Entra com **email (de
+    qualquer domínio) e senha**.
+- Conta desativada não entra (e sai na hora, se estiver usando). A CITEC pode
+  reativá-la.
+- A tela de usuários mostra o último acesso de cada conta.
+- A primeira conta da CITEC é criada no servidor com
+  `php artisan usuarios:criar-citec` (ver `docs/deploy.md`).
+
+### Login com a conta CESMAC (SSO) — desde 16/11/2026
+
+- A tela de login tem o botão **"Entrar com CESMAC"**, que leva ao SSO da
+  instituição. A pessoa entra lá e volta para o gerenciador. Sem popup.
+- Segurança: OAuth2 com código de autorização, **PKCE (S256)** e `state` de uso
+  único. O token é conferido: assinatura RS256, emissor (`iss`) e destinatário
+  (`aud`).
+- A matrícula vem no `sub` do token. Ela precisa ser a de uma **conta acadêmica
+  ativa já cadastrada pela CITEC**. Se não for, a tela diz "Sua conta CESMAC ainda
+  não tem acesso ao gerenciador. Peça à equipe CITEC."
+- Sem o `client_id` do SSO configurado, o botão não aparece.
+
+### Login com email e senha (contas externas)
+
 - Ao ser cadastrada, a pessoa recebe por email uma **senha temporária** (vale 7
   dias). No primeiro acesso o sistema obriga a criar a própria senha.
-- **Esqueceu a senha?** — na tela de login a pessoa informa o email e recebe um
-  **código de 6 números** (vale 15 minutos, 5 tentativas), digita o código e cria
-  uma senha nova. A tela responde igual para email com ou sem conta.
-- Quem usa não é da área de tecnologia: telas e mensagens em português simples.
-- Conta desativada não entra (e sai na hora, se estiver usando).
-- Por enquanto só "gerenciar usuários" é conferido; os perfis e as demais
-  permissões ainda são a prévia e serão aplicados depois.
+- **Esqueceu a senha?** — a pessoa informa o email e recebe um **código de 6
+  números** (vale 15 minutos, 5 tentativas; no máximo 3 pedidos a cada 10 minutos),
+  digita o código e cria uma senha nova. A tela responde igual para email com ou sem
+  conta.
+- Senha: pelo menos 8 caracteres, com 4 letras (pelo menos 1 maiúscula e 1
+  minúscula) e 4 números. A nova não pode ser igual à atual.
+- Depois de 5 senhas erradas, o login fica bloqueado por 1 minuto.
 - O envio real de email depende da TI da CESMAC liberar a conta da CITEC no
   Microsoft 365 (ver `docs/deploy.md`).
+
+### Perfis e permissões — valendo desde 16/11/2026
+
+Cada ação é conferida no servidor, e o que a conta não pode fazer não aparece na tela.
+
+| Perfil | O que pode |
+|---|---|
+| CITEC | Tudo, inclusive gerenciar usuários, exportar o registro, modo apresentação e desfazer confirmações do cliente. Não pode ser alterado (ninguém se tranca do lado de fora). |
+| Professora de TCC | Ver o quadro, mudar todas as etapas, importar, exportar, escrever recados e anexar. |
+| Equipe de design | Ver o quadro e mudar só as etapas Requisitos e Prototipagem; recados e anexos. |
+| Equipe de registro | Ver o registro, mudar as etapas do registro e enviar/baixar o formulário de registro; recados e anexos. |
+| Desenvolvedor | Ver o quadro e o registro **só dos projetos com a matrícula dele**; recados e anexos. |
+| Cliente | Ver o quadro e o registro **só dos projetos com o login dele**; recados e confirmações do cliente (protótipo validado, liberado para apresentação). |
+| Personalizado | A CITEC liga as permissões uma a uma. Conta externa com esse perfil aparece nos recados como "Visitante". |
+
+- **Desenvolvedor e Cliente** só podem ser contas acadêmicas. O filtro vale em tudo:
+  quadro, menu de semestres, contagens, busca, registro, link direto para o projeto,
+  anexos e exportação.
+- O **formulário de registro (.docx)** tem dados pessoais (LGPD): só a CITEC e a
+  Equipe de registro abrem.
+- As **matrículas** também são dado pessoal: só quem edita projetos as vê e altera
+  (detalhe do projeto, formulário, planilhas).
+- Montar ou editar um perfil na aba **Perfis** ainda é só **prévia** (não fica
+  salvo). Cada conta recebe um dos perfis prontos ou o Personalizado.
+- Quem usa não é da área de tecnologia: telas e mensagens em português simples.
 
 ## Stack
 
@@ -167,7 +254,8 @@ acesso separado, compartilhado com o portfólio da CITEC, ficou para depois).
 - **Frontend/UI**: Blade + Livewire (com Alpine.js, que vem junto) — telas
   renderizadas no servidor e interativas sem um frontend separado em React/Vue.
 - **CSS**: Tailwind, compilado pelo Vite (Node/npm só como ferramenta de build).
-- **Autenticação**: nenhuma no MVP (ver seção "Acesso").
+- **Autenticação**: SSO da CESMAC (OAuth2 + PKCE) para as contas acadêmicas e
+  email e senha para as externas (ver seção "Acesso").
 - **Hospedagem da aplicação**: inicialmente em servidor próprio da faculdade, com
   PHP-FPM atrás de um servidor web (nginx), gerenciados pelo systemd (passo a passo em
   `docs/deploy.md`). Domínio e SO exatos ainda a confirmar com a faculdade.
@@ -181,4 +269,6 @@ acesso separado, compartilhado com o portfólio da CITEC, ficou para depois).
 
 ## Status deste documento
 
-Levantamento inicial de requisitos, em construção junto com o usuário.
+Atualizado em 16/11/2026, quando a `develop` foi para a `main` pela primeira vez (PR
+#6). Reflete o sistema em uso: login, perfis valendo, projetos por matrícula e
+confirmações do cliente. Continua sendo atualizado junto com o usuário.
