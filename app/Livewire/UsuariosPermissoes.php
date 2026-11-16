@@ -115,6 +115,8 @@ class UsuariosPermissoes extends Component
         // A própria conta da CITEC continua CITEC: quem administra não pode se trancar do lado de fora.
         $mantemCitec = $atual?->ehCitec() && $atual->is(Auth::user());
         $citec = $mantemCitec || ($this->formUsuario['perfil'] ?? '') === 'citec';
+        // Desenvolvedor e Cliente veem os projetos pelo login CESMAC: sem ele, não veriam nenhum.
+        $ligadoAProjetos = in_array($this->formUsuario['perfil'] ?? null, PreviaAcessos::PERFIS_LIGADOS_A_PROJETOS, true);
         $this->formUsuario['email'] = Usuario::normalizarEmail($this->formUsuario['email'] ?? '');
         $academico = ($this->formUsuario['acesso'] ?? null) === 'academico';
         $emailRepetido = Usuario::whereRaw('lower(email) = ?', [$this->formUsuario['email']])->when($editando, fn ($consulta) => $consulta->whereKeyNot($editando))->exists();
@@ -125,14 +127,18 @@ class UsuariosPermissoes extends Component
         };
         $this->validate([
             'formUsuario.nome' => ['required', 'string', 'max:120'],
-            'formUsuario.acesso' => ['required', $citec ? 'in:externo' : 'in:academico,externo'],
+            'formUsuario.acesso' => ['required', match (true) {
+                $citec => 'in:externo',
+                $ligadoAProjetos => 'in:academico',
+                default => 'in:academico,externo',
+            }],
             'formUsuario.email' => [Rule::requiredIf(! $academico), 'nullable', 'email', 'max:160', function ($atributo, $email, $falhar) use ($emailRepetido) {
                 if ($emailRepetido) {
                     $falhar('Já existe uma conta com esse email.');
                 }
             }],
             'formUsuario.login_cesmac' => $academico
-                ? ['required', 'string', 'max:60', 'regex:/^[a-z0-9._-]+$/', $loginCesmacRepetido]
+                ? ['required', 'string', 'max:60', 'regex:'.Usuario::FORMATO_LOGIN_CESMAC, $loginCesmacRepetido]
                 : ['nullable'],
             // Só os perfis prontos: os montados aqui ainda são prévia e somem ao recarregar.
             'formUsuario.perfil' => ['required', 'in:'.implode(',', $perfisPermitidos)],
@@ -140,7 +146,11 @@ class UsuariosPermissoes extends Component
             'formUsuario.permissoes.*' => ['in:'.implode(',', array_keys(PreviaAcessos::PERMISSOES))],
         ], [
             'formUsuario.nome.required' => 'Informe o nome.',
-            'formUsuario.acesso.in' => $citec ? 'A conta da CITEC entra com email e senha.' : 'Escolha acadêmico ou externo.',
+            'formUsuario.acesso.in' => match (true) {
+                $citec => 'A conta da CITEC entra com email e senha.',
+                $ligadoAProjetos => 'Desenvolvedor e Cliente entram com a conta CESMAC: escolha Acadêmico e informe a matrícula ou o usuário CESMAC.',
+                default => 'Escolha acadêmico ou externo.',
+            },
             'formUsuario.email.required' => 'Informe o email. A pessoa entra com ele.',
             'formUsuario.email.email' => 'Confira o email: falta algo, como o @.',
             'formUsuario.login_cesmac.required' => 'Informe o usuário CESMAC ou a matrícula.',
@@ -185,7 +195,7 @@ class UsuariosPermissoes extends Component
         }
         $this->avisoUsuarios = match (true) {
             ! $atual && $senhaEnviada => "Pronto! {$conta->nome} recebeu a senha temporária em {$conta->email}.",
-            ! $atual => "Pronto! {$conta->nome} já pode entrar pelo login acadêmico.",
+            ! $atual => "Pronto! {$conta->nome} já pode entrar com a conta CESMAC.",
             $senhaEnviada => "{$conta->nome} agora entra com email e senha e recebeu a senha temporária em {$conta->email}.",
             default => "Dados de {$conta->nome} salvos.",
         };

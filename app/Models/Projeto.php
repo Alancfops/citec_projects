@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -71,13 +72,13 @@ class Projeto extends Model
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
     protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
-        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador'];
+        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
 
-    protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}'];
+    protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
 
     protected function casts(): array
     {
-        return ['devs_responsaveis' => ListaPostgres::class, 'transferido_em' => 'datetime'];
+        return ['devs_responsaveis' => ListaPostgres::class, 'logins_cesmac' => ListaPostgres::class, 'transferido_em' => 'datetime'];
     }
 
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
@@ -141,6 +142,44 @@ class Projeto extends Model
         $recado->usuario_id = $autor?->id;
 
         return $this->recados()->save($recado);
+    }
+
+    public function confirmacoesCliente(): HasMany
+    {
+        return $this->hasMany(ConfirmacaoCliente::class);
+    }
+
+    // A cliente confirma (protótipo validado, liberado para apresentação): selo no projeto e recado dela.
+    // Confirmar de novo não faz nada (o banco guarda uma de cada tipo). As etapas não mudam.
+    public function confirmarPeloCliente(string $tipo, Usuario $cliente): ConfirmacaoCliente
+    {
+        if (! isset(ConfirmacaoCliente::TIPOS[$tipo])) {
+            throw new \InvalidArgumentException("Confirmação desconhecida: {$tipo}");
+        }
+
+        return DB::transaction(function () use ($tipo, $cliente) {
+            $confirmacao = new ConfirmacaoCliente(['tipo' => $tipo, 'autor' => $cliente->nome]);
+            $confirmacao->usuario_id = $cliente->id;
+            $confirmacao->projeto_id = $this->id;
+            try {
+                DB::transaction(fn () => $confirmacao->save()); // savepoint: a repetida não aborta a transação
+            } catch (UniqueConstraintViolationException) {
+                return $this->confirmacoesCliente()->where('tipo', $tipo)->firstOrFail();
+            }
+            $this->adicionarRecado(ConfirmacaoCliente::TIPOS[$tipo]['recado'], $cliente);
+
+            return $confirmacao;
+        });
+    }
+
+    // Só a CITEC desfaz (ex.: a cliente confirmou por engano); fica um recado de quem desfez.
+    public function desfazerConfirmacao(string $tipo, Usuario $quem): void
+    {
+        DB::transaction(function () use ($tipo, $quem) {
+            if ($this->confirmacoesCliente()->where('tipo', $tipo)->delete() > 0) {
+                $this->adicionarRecado('Desfez a confirmação do cliente: '.ConfirmacaoCliente::TIPOS[$tipo]['selo'].'.', $quem);
+            }
+        });
     }
 
     // O formulário de registro de software confirmado (null = nenhum enviado).
@@ -229,7 +268,28 @@ class Projeto extends Model
             'finalidade' => ['nullable', Rule::in(self::FINALIDADES)],
             'finalidade_outro' => ['nullable', 'string', 'max:255', 'required_if:finalidade,outro'],
             'orientador' => ['nullable', 'string', 'max:255'],
+            'logins_texto' => ['nullable', 'string', 'max:2000', function (string $campo, mixed $valor, \Closure $falhar) {
+                if ($invalidos = self::errosNosLogins((string) $valor)) {
+                    $falhar('tem login que não é matrícula nem usuário CESMAC: '.implode(', ', $invalidos));
+                }
+            }],
         ];
+    }
+
+    // Logins do texto que não têm o formato de login CESMAC; [] quando estão todos certos.
+    public static function errosNosLogins(?string $texto): array
+    {
+        return array_values(array_filter(self::loginsDoTexto($texto), fn (string $login) => ! Usuario::loginCesmacValido($login)));
+    }
+
+    // Texto livre (separado por vírgula, ponto e vírgula ou quebra de linha) -> logins normalizados (como o
+    // login_cesmac da conta), sem repetidos, na ordem digitada. Espaço não separa: um nome digitado no lugar
+    // da matrícula ("Paula Reis") fica um item só e é recusado, em vez de virar os logins "paula" e "reis".
+    public static function loginsDoTexto(?string $texto): array
+    {
+        $logins = array_map(fn ($parte) => Usuario::normalizarLoginCesmac($parte), preg_split('/[,;\r\n]+/', (string) $texto));
+
+        return array_values(array_unique(array_filter($logins)));
     }
 
     public static function mensagens(): array
@@ -327,6 +387,30 @@ class Projeto extends Model
     public function scopeFiltrar(Builder $query, ?string $q = null, ?string $status = null, ?string $sort = null, ?string $dir = null, ?array $finalidades = null): void
     {
         $query->comStatus($status)->comFinalidades($finalidades)->buscar($q)->ordenarPor($sort, $dir);
+    }
+
+    // O que a conta enxerga: Desenvolvedor e Cliente só os projetos com o login CESMAC deles; os outros
+    // perfis, todos (o que cada um pode fazer com eles fica nas permissões).
+    public function scopeVisiveisPara(Builder $query, Usuario $usuario): void
+    {
+        if (! $usuario->veSoProjetosLigados()) {
+            return;
+        }
+
+        $login = Usuario::normalizarLoginCesmac($usuario->login_cesmac);
+        if ($login === null) {
+            $query->whereRaw('false');
+
+            return;
+        }
+
+        $query->whereRaw('projetos.logins_cesmac @> ARRAY[?]::varchar[]', [$login]); // @> usa o índice GIN
+    }
+
+    public function visivelPara(Usuario $usuario): bool
+    {
+        return ! $usuario->veSoProjetosLigados()
+            || in_array(Usuario::normalizarLoginCesmac($usuario->login_cesmac), $this->logins_cesmac, true);
     }
 
     // Quem aparece no modo apresentação (TV): todos menos os "Não finalizado".
@@ -536,6 +620,16 @@ class Projeto extends Model
             set: fn (?string $texto) => [
                 'devs_responsaveis' => (new ListaPostgres)->set($this, 'devs_responsaveis',
                     array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== '')), []),
+            ],
+        );
+    }
+
+    protected function loginsTexto(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => implode(', ', $this->logins_cesmac),
+            set: fn (?string $texto) => [
+                'logins_cesmac' => (new ListaPostgres)->set($this, 'logins_cesmac', self::loginsDoTexto($texto), []),
             ],
         );
     }

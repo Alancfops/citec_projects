@@ -7,6 +7,7 @@ use App\Models\Projeto;
 use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
@@ -53,7 +54,7 @@ class RegistroProjetos extends Component
     // Sem quadro na rota: o vigente, criado na hora se o banco estiver vazio.
     public function mount(?Quadro $quadro = null): void
     {
-        $this->quadro = $quadro?->exists ? $quadro : Quadro::vigenteOuCriar();
+        $this->quadro = $quadro?->exists ? $quadro : Quadro::inicialPara(auth()->user());
         $this->expandirColuna($this->coluna);
     }
 
@@ -84,7 +85,7 @@ class RegistroProjetos extends Component
     // Só abre projeto deste semestre (o "Cancelar" do formulário também volta por aqui).
     public function abrir(int $id): void
     {
-        if ($this->quadro->projetos()->whereKey($id)->exists()) {
+        if ($this->projetosVisiveis()->whereKey($id)->exists()) {
             $this->projeto = $id;
             $this->painel = '';
         }
@@ -165,12 +166,18 @@ class RegistroProjetos extends Component
     {
         $id = filter_var($this->projeto, FILTER_VALIDATE_INT);
 
-        return $id ? $this->quadro->projetos()->with(['etapas', 'quadroOrigem'])->whereKey($id)->first() : null;
+        return $id ? $this->projetosVisiveis()->with(['etapas', 'quadroOrigem'])->whereKey($id)->first() : null;
+    }
+
+    // Os projetos do semestre que a conta enxerga (Desenvolvedor e Cliente: só os ligados a ela).
+    private function projetosVisiveis(): HasMany
+    {
+        return $this->quadro->projetosVisiveisPara(auth()->user());
     }
 
     private function consulta(): Builder
     {
-        return $this->quadro->projetos()->getQuery()->emRegistro();
+        return $this->projetosVisiveis()->getQuery()->emRegistro();
     }
 
     // Quantos estão em cada etapa, no semestre inteiro (independe da busca), numa consulta só.
@@ -209,7 +216,7 @@ class RegistroProjetos extends Component
             // Quantos o Exportar vai baixar (a busca e a etapa da tela).
             'exportaveis' => $this->consulta()->buscar($this->q)->naEtapaDoRegistro($this->etapa)->count(),
             // No menu, cada semestre mostra quantos estão no registro (não o total de projetos).
-            'quadros' => Quadro::recentesPrimeiro()->withCount(['projetos', 'projetos as registro_count' => fn ($consulta) => $consulta->emRegistro()])->get(),
+            'quadros' => Quadro::doMenu(auth()->user(), $this->quadro, ['projetos as registro_count' => fn ($consulta) => $consulta->emRegistro()]),
         ])->title("Registro de software {$this->quadro}");
     }
 

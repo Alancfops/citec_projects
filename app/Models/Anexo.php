@@ -142,7 +142,8 @@ class Anexo extends Model
 
     public function podeSerAbertoPor(Usuario $usuario): bool
     {
-        return $usuario->pode(self::PERMISSAO_FORMULARIO) || ! $this->ehFormularioRegistro();
+        return ($usuario->pode(self::PERMISSAO_FORMULARIO) || ! $this->ehFormularioRegistro())
+            && $this->projeto->visivelPara($usuario);
     }
 
     // --- Exibição ---

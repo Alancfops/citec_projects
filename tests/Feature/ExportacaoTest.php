@@ -8,8 +8,9 @@ use Tests\TestCase;
 // Exportar os projetos de um semestre (com os filtros da tela) em CSV, Excel e PDF.
 class ExportacaoTest extends TestCase
 {
-    // As colunas que aparecem nos dois modelos de planilha do setor (sem Contato).
-    private const CABECALHO = ['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Status'];
+    // As colunas que aparecem nos dois modelos de planilha do setor (sem Contato), mais as Matrículas: os
+    // testes exportam como CITEC, que edita projetos (PlanilhaMatriculasTest cobre quem não edita).
+    private const CABECALHO = ['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Status'];
 
     private function linhasCsv(string $conteudo): array
     {
@@ -33,7 +34,7 @@ class ExportacaoTest extends TestCase
         $this->assertCount(14, $linhas);
 
         $inclusao = collect($linhas)->first(fn ($linha) => str_starts_with($linha[1] ?? '', 'Inclusão digital'));
-        $this->assertSame(['2026.2', 'João Lima, Rafa Torres', 'Tacy', 'Carlos Silva', 'Sistemas de Informação', 'Tacy', 'Em andamento'],
+        $this->assertSame(['2026.2', 'João Lima, Rafa Torres', 'Tacy', 'Carlos Silva', 'Sistemas de Informação', 'Tacy', '', 'Em andamento'],
             [$inclusao[0], ...array_slice($inclusao, 2)]);
     }
 
@@ -176,10 +177,10 @@ class ExportacaoTest extends TestCase
         $linhas = $this->registro();
 
         $this->assertNotEmpty($esperados);
-        $this->assertSame(['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Etapa do registro'], $linhas[1]);
+        $this->assertSame(['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Etapa do registro'], $linhas[1]);
         $this->assertSame('Registro de software 2026.2. '.count($esperados).' projetos.', $linhas[0][0]);
         $this->assertEqualsCanonicalizing($esperados, array_column(array_slice($linhas, 2), 1));
-        $this->assertSame('Envio da documentação', $linhas[2][7]);
+        $this->assertSame('Envio da documentação', $linhas[2][8]);
     }
 
     public function test_exportacao_do_registro_respeita_busca_e_etapa(): void

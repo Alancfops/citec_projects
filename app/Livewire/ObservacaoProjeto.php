@@ -6,6 +6,7 @@ use App\Models\Projeto;
 use App\Models\Recado;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 // Observações do projeto (janela do projeto, embaixo das Etapas): recados com equipe, autor e data, o mais
@@ -28,6 +29,10 @@ class ObservacaoProjeto extends Component
         $this->authorize('observacoes');
         $this->escrevendo = true;
     }
+
+    // Recado escrito por outra parte da janela (ex.: confirmação do cliente): a lista aparece no próximo render.
+    #[On('recados-alterados')]
+    public function aoAlterarRecados(): void {}
 
     public function cancelar(): void
     {

@@ -75,7 +75,7 @@ class BuscaProjetos extends Component
     // quadro dele. Registro: vai para o registro do semestre dele, já buscando pelo nome.
     public function abrir(int $id): void
     {
-        $projeto = Projeto::find($id);
+        $projeto = Projeto::visiveisPara(auth()->user())->find($id);
         if (! $projeto) {
             return;
         }
@@ -96,6 +96,7 @@ class BuscaProjetos extends Component
     public function render(): View
     {
         $consulta = Projeto::buscaGeral(trim($this->q), $this->noRegistro() ? null : $this->status)
+            ->visiveisPara(auth()->user())
             ->when($this->noRegistro(), fn ($consulta) => $consulta->emRegistro())
             ->when($this->escopo === 'semestre', fn ($consulta) => $consulta->where('projetos.quadro_id', $this->quadro->id));
         $parametros = array_filter([

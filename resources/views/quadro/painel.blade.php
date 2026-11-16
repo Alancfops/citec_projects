@@ -72,6 +72,7 @@
             <div class="flex min-w-0 flex-col gap-5">
               @include('projetos.campos', ['projeto' => $aberto])
               <livewire:anexos-projeto :projeto="$aberto" :key="'anexos-'.$aberto->id" />
+              <livewire:confirmacoes-cliente :projeto="$aberto" :key="'confirmacoes-'.$aberto->id" />
               @if ($aberto->status === 'concluido')
                 <livewire:formulario-registro :projeto="$aberto" :key="'formulario-registro-'.$aberto->id" />
               @endif

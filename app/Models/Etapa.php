@@ -47,19 +47,22 @@ class Etapa extends Model
         });
     }
 
-    // Troca o estado. Etapa marcada "em andamento" reabre as seguintes que estavam concluídas (também
-    // ficam em andamento): o que vem depois de uma etapa reaberta não pode continuar dado como pronto.
+    // Troca o estado, mantendo a ordem das etapas coerente:
+    // - concluída: as anteriores que não estavam concluídas também ficam (como arrastar o cartão no kanban);
+    // - em andamento: as seguintes que estavam concluídas reabrem (o que vem depois não pode continuar pronto).
     public function mudarPara(string $estado): void
     {
         DB::transaction(function () use ($estado) {
             $this->update(['estado' => $estado]);
-            if ($estado !== 'em_andamento') {
-                return;
-            }
+            $posicao = array_search($this->nome, self::NOMES, true);
 
-            $seguintes = array_slice(self::NOMES, array_search($this->nome, self::NOMES, true) + 1);
-            static::where('projeto_id', $this->projeto_id)->whereIn('nome', $seguintes)->where('estado', 'concluida')
-                ->get()->each->update(['estado' => 'em_andamento']);
+            if ($estado === 'concluida') {
+                static::where('projeto_id', $this->projeto_id)->whereIn('nome', array_slice(self::NOMES, 0, $posicao))
+                    ->where('estado', '!=', 'concluida')->get()->each->update(['estado' => 'concluida']);
+            } elseif ($estado === 'em_andamento') {
+                static::where('projeto_id', $this->projeto_id)->whereIn('nome', array_slice(self::NOMES, $posicao + 1))
+                    ->where('estado', 'concluida')->get()->each->update(['estado' => 'em_andamento']);
+            }
         });
     }
 

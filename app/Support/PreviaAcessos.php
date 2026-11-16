@@ -48,10 +48,12 @@ class PreviaAcessos
 
     public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'roxo' => 'Roxo', 'cinza' => 'Cinza'];
 
-    // Perfis ligados a projetos (aluno desenvolvedor e professora cliente): a pessoa vai ver só os
-    // projetos ligados a ela, o que ainda não existe. Não se editam nem se duplicam, para ninguém ganhar
-    // acesso ao quadro antes disso.
-    public const ESCOPO_PROJETOS = 'Vê só os projetos ligados a ele (em breve).';
+    // Perfis ligados a projetos (aluno desenvolvedor e professora cliente): o quadro e o registro mostram só
+    // os projetos que têm o login CESMAC da pessoa (Projeto::visiveisPara). Não se editam nem se duplicam:
+    // uma cópia viraria um perfil comum, que vê todos os projetos.
+    public const PERFIS_LIGADOS_A_PROJETOS = ['desenvolvedor', 'cliente'];
+
+    public const ESCOPO_PROJETOS = 'Vê só os projetos com a matrícula ou o usuário CESMAC dele.';
 
     public static function perfis(): array
     {
@@ -67,9 +69,9 @@ class PreviaAcessos
             ['id' => 'registro', 'nome' => 'Equipe de registro', 'cor' => 'laranja', 'travado' => false,
                 'permissoes' => ['ver_registro', 'mudar_etapas_registro', ...$gerais]],
             ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'roxo', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
-                'permissoes' => $gerais],
+                'permissoes' => ['ver_quadro', 'ver_registro', ...$gerais]],
             ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
-                'permissoes' => ['observacoes']],
+                'permissoes' => ['ver_quadro', 'ver_registro', 'observacoes']],
         ];
     }
 

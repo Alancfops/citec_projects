@@ -23,7 +23,7 @@ class FormularioProjeto extends Component
     }
 
     private const CAMPOS = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
-        'finalidade', 'finalidade_outro', 'orientador'];
+        'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
 
     #[Locked]
     public Quadro $quadro;
@@ -46,6 +46,9 @@ class FormularioProjeto extends Component
     public ?string $finalidade_outro = '';
 
     public ?string $orientador = '';
+
+    // Matrículas e usuários CESMAC com acesso ao projeto (Desenvolvedor e Cliente), separados por vírgula.
+    public ?string $logins_texto = '';
 
     // Só no projeto novo: vira o primeiro recado das observações (depois, recados se escrevem na janela).
     public ?string $observacao = '';

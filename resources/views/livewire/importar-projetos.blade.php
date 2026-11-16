@@ -34,7 +34,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              @foreach (\App\Planilhas\ColunasProjeto::GUIA as $coluna)
+              @foreach (\App\Planilhas\ColunasProjeto::guia(Gate::allows('editar_projetos')) as $coluna)
                 <tr class="max-sm:block max-sm:py-2" wire:key="guia-{{ $loop->index }}">
                   <th scope="row" class="py-2 pr-3 align-top font-normal max-sm:block max-sm:py-0 sm:w-2/5">
                     <span class="font-semibold text-slate-900">{{ $coluna['coluna'] }}</span>
@@ -116,11 +116,11 @@
 
         @if ($atualizados)
           <details class="rounded-lg border border-slate-200 bg-white" open>
-            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900">Vão ganhar alunos ({{ count($atualizados) }})</summary>
+            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900">{{ collect($atualizados)->contains(fn ($item) => $item['logins'] ?? []) ? 'Vão ganhar alunos ou matrículas' : 'Vão ganhar alunos' }} ({{ count($atualizados) }})</summary>
             <ul class="max-h-64 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 text-sm">
               @foreach ($atualizados as $atualizado)
                 <li class="flex justify-between gap-3 px-4 py-2" wire:key="atualizado-{{ $atualizado['id'] }}">
-                  <span class="min-w-0 text-slate-900"><span class="block truncate">{{ $atualizado['nome'] }}</span><span class="font-semibold text-primary-700">+ {{ implode(', ', $atualizado['devs']) }}</span></span>
+                  <span class="min-w-0 text-slate-900"><span class="block truncate">{{ $atualizado['nome'] }}</span>@if ($atualizado['devs'])<span class="block font-semibold text-primary-700">+ {{ implode(', ', $atualizado['devs']) }}</span>@endif @if ($atualizado['logins'] ?? [])<span class="block font-semibold text-primary-700">+ acesso: {{ implode(', ', $atualizado['logins']) }}</span>@endif</span>
                   <span class="shrink-0 text-xs text-slate-500">{{ count($atualizado['linhas']) === 1 ? 'linha' : 'linhas' }} {{ implode(', ', $atualizado['linhas']) }}</span>
                 </li>
               @endforeach

@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Quadro;
 use App\Planilhas\ImportadorProjetos;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -71,7 +72,8 @@ class ImportarProjetos extends Component
         );
 
         $extensao = strtolower($this->arquivo->getClientOriginalExtension());
-        $resultado = $importador->analisar($this->quadro, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao));
+        $resultado = $importador->analisar($this->quadro, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao),
+            comMatriculas: Gate::allows('editar_projetos'));
 
         $this->nomeArquivo = $this->arquivo->getClientOriginalName();
         $this->novos = $resultado->novos;

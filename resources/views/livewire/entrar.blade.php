@@ -36,11 +36,10 @@
         <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
       </div>
       <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
-         class="botao-secundario h-11 w-full">
-        <svg aria-hidden="true" class="size-4.5 shrink-0 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2.5 7.5 10 3.5l7.5 4M4.5 8.5v6M8 8.5v6M12 8.5v6M15.5 8.5v6M2.5 16.5h15"/>
-        </svg>
-        Login acadêmico
+         class="botao-secundario botao-cesmac h-11 w-full">
+        {{-- Ícone do moodboard do Citec HUB (77×90). Decorativo: o texto do botão já diz tudo. --}}
+        <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
+        Entrar com CESMAC
       </a>
     @endif
 

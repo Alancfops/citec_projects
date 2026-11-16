@@ -225,7 +225,7 @@
             <fieldset class="mt-5" @error('formUsuario.acesso') aria-describedby="usuario-acesso-erro" @enderror>
               <legend class="rotulo-campo mb-1.5">Como a pessoa entra</legend>
               <div class="grid gap-2 sm:grid-cols-2">
-                @foreach (['academico' => ['Acadêmico', 'Login acadêmico, com a conta CESMAC'], 'externo' => ['Externo', 'Email e senha (parcerias e a CITEC)']] as $valor => [$rotulo, $explica])
+                @foreach (['academico' => ['Acadêmico', 'Botão “Entrar com CESMAC”, com a conta CESMAC'], 'externo' => ['Externo', 'Email e senha (parcerias e a CITEC)']] as $valor => [$rotulo, $explica])
                   <label wire:key="acesso-{{ $valor }}" class="relative flex cursor-pointer gap-3 rounded-md border border-slate-200 px-3 py-2.5 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-focus-visible:outline-2 has-focus-visible:outline-primary">
                     <input type="radio" name="acesso" value="{{ $valor }}" wire:model.live="formUsuario.acesso" class="mt-1 accent-[var(--color-primary)]">
                     <span class="min-w-0">

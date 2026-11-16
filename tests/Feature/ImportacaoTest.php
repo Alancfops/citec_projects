@@ -39,6 +39,7 @@ class ImportacaoTest extends TestCase
         $this->assertSame([
             'nome' => 'App Novo', 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
             'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'finalidade_outro' => null, 'orientador' => 'Prof. Reis',
+            'logins_texto' => null,
         ], $resultado->novos[0]['atributos']);
         $this->assertSame('Começa em março', $resultado->novos[0]['observacao']); // vira o primeiro recado
     }
@@ -83,7 +84,7 @@ class ImportacaoTest extends TestCase
     {
         $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])->html();
 
-        $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 11);
+        $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 12); // CITEC: com a linha das matrículas
         $this->assertMatchesRegularExpression('/Projeto.*obrigatória/su', $linhas->eq(0)->text());
         $this->assertMatchesRegularExpression('/Título/', $linhas->eq(0)->text());
         $this->assertMatchesRegularExpression('/Pendente, Em andamento, Em revisão ou Concluída/', $html);
@@ -194,7 +195,7 @@ class ImportacaoTest extends TestCase
 
         $this->assertSame([], $resultado->novos);
         $this->assertSame([], $resultado->existentes);
-        $this->assertSame([['linhas' => [2, 3], 'id' => $antes->id, 'nome' => self::INCLUSAO, 'devs' => ['Thiago']]], $resultado->atualizados);
+        $this->assertSame([['linhas' => [2, 3], 'id' => $antes->id, 'nome' => self::INCLUSAO, 'devs' => ['Thiago'], 'logins' => []]], $resultado->atualizados);
 
         $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($quadro, $resultado->novos, $resultado->atualizados));
         $depois = $antes->fresh();

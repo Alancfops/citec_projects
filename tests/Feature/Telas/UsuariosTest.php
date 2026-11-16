@@ -225,8 +225,8 @@ class UsuariosTest extends TestCase
     {
         $html = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->html();
 
-        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 1, '/Escrever observações\s*·\s*vê só os projetos ligados a ele \(em breve\)/');
-        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-desenvolvedor]', 1, '/Escrever observações e anexar arquivos/');
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 1, '/escrever observações\s*·\s*vê só os projetos com a matrícula ou o usuário CESMAC dele/');
+        $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-desenvolvedor]', 1, '/escrever observações e anexar arquivos/');
         $this->assertSeletor($html, 'label[wire\:key=opcao-perfil-cliente]', 0, '/anexos|permissões/');
     }
 
@@ -248,8 +248,8 @@ class UsuariosTest extends TestCase
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
 
         $this->assertSeletor($html, '#lista-perfis [data-perfil]', 6);
-        $this->assertSeletor($html, '#lista-perfis [data-perfil=desenvolvedor]', 1, '/Vê só os projetos ligados a ele \(em breve\)\./');
-        $this->assertSeletor($html, '#lista-perfis [data-perfil=cliente]', 1, '/Vê só os projetos ligados a ele \(em breve\)\./');
+        $this->assertSeletor($html, '#lista-perfis [data-perfil=desenvolvedor]', 1, '/Vê só os projetos com a matrícula ou o usuário CESMAC dele\./');
+        $this->assertSeletor($html, '#lista-perfis [data-perfil=cliente]', 1, '/Vê só os projetos com a matrícula ou o usuário CESMAC dele\./');
         $citec = $this->assertSeletor($html, '#lista-perfis [data-perfil=citec]', 1, '/Acesso total/');
         $this->assertSame(0, $citec->filter('[wire\:click^=editarPerfil]')->count(), 'o perfil CITEC não se edita');
     }
@@ -405,7 +405,7 @@ class UsuariosTest extends TestCase
         $bruno = Usuario::porLoginCesmac('bruno.alves');
         $this->assertSame([null, null], [$bruno->email, $bruno->password]);
         Mail::assertNothingSent();
-        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves já pode entrar pelo login acadêmico/');
+        $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/Bruno Alves já pode entrar com a conta CESMAC/');
         $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/bruno\.alves/');
     }
 
