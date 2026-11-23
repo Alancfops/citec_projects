@@ -35,6 +35,8 @@ class PreviaAcessos
         'ver_registro' => ['Ver o registro', 'registro', null],
         'mudar_etapas_registro' => ['Mudar etapas do registro', 'registro', 'ver_registro'],
         'exportar_registro' => ['Exportar o registro', 'registro', 'ver_registro'],
+        // Logo e prints que a API pública entrega ao site do Hub de Aplicativos (17/11/2026). Por ora só a CITEC.
+        'fotos_hub' => ['Fotos do Hub de Aplicativos', 'registro', 'ver_registro'],
         'observacoes' => ['Escrever observações', 'gerais', null],
         'anexos' => ['Anexar arquivos', 'gerais', null],
         'usuarios' => ['Gerenciar usuários e perfis', 'administracao', null],
