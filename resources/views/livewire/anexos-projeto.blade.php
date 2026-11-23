@@ -2,6 +2,7 @@
   $aceita = collect(\App\Models\Anexo::EXTENSOES)->map(fn ($extensao) => ".{$extensao}")->implode(',');
   $limite = (\App\Models\Anexo::MAXIMO_KB / 1024).' MB';
   $erroArquivo = $errors->first('arquivo') ?: $errors->first('substituto');
+  $mexeNosAnexos = Gate::allows('anexos');
   $acaoPequena = 'cursor-pointer rounded-md px-2 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary';
 @endphp
 {{-- Anexos do projeto (janela do projeto). "Arquivo" e "Substituir" (num arquivo) abrem a escolha do
@@ -39,9 +40,9 @@
   @else
     <ul class="mt-1.5 divide-y divide-slate-100">
       @foreach ($anexos as $anexo)
-        <li id="anexo-{{ $anexo->id }}" wire:key="anexo-{{ $anexo->id }}" class="relative flex items-center gap-3 py-2">
+        <li id="anexo-{{ $anexo->id }}" wire:key="anexo-{{ $anexo->id }}" class="relative flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
           <span aria-hidden="true" class="grid h-6 min-w-10 shrink-0 place-items-center rounded px-1 text-[0.625rem] font-extrabold {{ $anexo->ehLink() ? 'bg-primary-50 text-primary-700' : 'bg-slate-100 text-slate-600' }}">{{ $anexo->rotuloTipo() }}</span>
-          <div class="min-w-0 flex-1">
+          <div class="min-w-0 flex-1 basis-40">
             @if ($anexo->ehLink())
               <a href="{{ $anexo->url }}" target="_blank" rel="noopener noreferrer"
                  class="block truncate rounded text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $anexo->rotulo() }}<span class="sr-only"> (link, abre em outra aba)</span></a>
@@ -58,12 +59,17 @@
                 @if ($anexo->id === $formularioRegistro)
                   <span data-formulario-registro class="mb-0.5 block w-fit rounded bg-primary-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-primary-700">Formulário de registro</span>
                 @endif
+                @if ($anexo->id === $certificado)
+                  <span data-certificado-registro class="mb-0.5 block w-fit rounded bg-emerald-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-emerald-700 ring-1 ring-emerald-200">Certificado de registro</span>
+                @endif
                 <span class="tabular-nums">{{ $anexo->tamanhoLegivel() }}</span> · {{ $anexo->updated_at->format('d/m/Y') }}
               </p>
             @endif
           </div>
-          @can('anexos')
-          <div class="flex shrink-0 gap-0.5">
+          {{-- O certificado de registro só muda com a permissão do registro (o servidor também recusa). --}}
+          @if ($mexeNosAnexos && ($anexo->id !== $certificado || $mexeNoCertificado))
+          {{-- No celular as ações descem para uma linha própria, à direita, em vez de espremer o nome. --}}
+          <div class="ml-auto flex shrink-0 gap-0.5">
             @if ($anexo->ehArquivo())
               <button type="button" wire:click="apelidar({{ $anexo->id }})" aria-controls="anexo-apelido-{{ $anexo->id }}"
                       aria-expanded="{{ $apelidando === $anexo->id ? 'true' : 'false' }}"
@@ -83,7 +89,7 @@
                     data-confirmar="“{{ $anexo->rotulo() }}” sai dos anexos do projeto{{ $anexo->ehArquivo() ? ' e o arquivo é apagado' : '' }}. Não dá para desfazer."
                     class="text-slate-600 hover:bg-red-50 hover:text-red-700 {{ $acaoPequena }}">Remover<span class="sr-only"> {{ $anexo->rotulo() }}</span></button>
           </div>
-          @endcan
+          @endif
 
           @if ($formularioLink && $substituindo === $anexo->id)
             @include('anexos.formulario-link')
