@@ -30,5 +30,6 @@ trait AlternaNaoFinalizado
 
         $projeto->definirNaoFinalizado(! $projeto->naoFinalizado());
         $projeto->save();
+        $this->dispatch('registro-alterado'); // a linha Registro da janela depende do status (concluído)
     }
 }

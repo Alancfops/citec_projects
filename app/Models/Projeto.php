@@ -252,6 +252,54 @@ class Projeto extends Model
         return $anexo;
     }
 
+    // --- Certificado de registro do INPI ---
+
+    // Um anexo comum do projeto (aparece também na lista de anexos); null = ainda não enviado.
+    public function certificado(): BelongsTo
+    {
+        return $this->belongsTo(Anexo::class, 'certificado_anexo_id');
+    }
+
+    // Primeiro envio: cria o anexo e aponta o projeto para ele. Depois: troca o arquivo no mesmo anexo
+    // (o antigo sai do disco), como o "Substituir" da lista de anexos. Grava só a coluna do certificado.
+    public function guardarCertificado(UploadedFile $arquivo): Anexo
+    {
+        $caminhoNovo = null;
+        try {
+            $certificado = DB::transaction(function () use ($arquivo, &$caminhoNovo) {
+                // Trava o projeto e lê o certificado do banco: dois envios ao mesmo tempo (ou uma instância
+                // carregada antes do primeiro envio) trocam o mesmo anexo em vez de criar dois.
+                $atualId = static::whereKey($this->id)->lockForUpdate()->value('certificado_anexo_id');
+                $atual = $atualId ? Anexo::find($atualId) : null;
+                if ($atual?->ehArquivo()) {
+                    $atual->substituirArquivo($arquivo);
+
+                    return $atual;
+                }
+
+                $anexo = new Anexo;
+                $anexo->projeto_id = $this->id;
+                $anexo->guardarArquivo($arquivo);
+                $caminhoNovo = $anexo->caminho;
+                $anexo->save();
+                static::whereKey($this->id)->update(['certificado_anexo_id' => $anexo->id]);
+
+                return $anexo;
+            });
+        } catch (\Throwable $erro) {
+            if ($caminhoNovo) {
+                Storage::disk(Anexo::DISCO)->delete($caminhoNovo); // não deixa o arquivo solto no disco
+            }
+            throw $erro;
+        }
+
+        $this->certificado_anexo_id = $certificado->id;
+        $this->syncOriginalAttribute('certificado_anexo_id');
+        $this->setRelation('certificado', $certificado)->unsetRelation('anexos');
+
+        return $certificado;
+    }
+
     public function anexarLink(string $url, ?string $nome): Anexo
     {
         $anexo = new Anexo;
@@ -817,6 +865,12 @@ class Projeto extends Model
     public function etapaRegistro(): string
     {
         return $this->etapa_registro ?? self::ETAPAS_REGISTRO[0];
+    }
+
+    // Fase do registro na janela do projeto: null antes da conclusão (o registro ainda não começou).
+    public function faseRegistroAtual(): ?string
+    {
+        return $this->status === 'concluido' ? $this->etapaRegistro() : null;
     }
 
     public function rotuloEtapaRegistro(): string
