@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnexoController;
 use App\Http\Controllers\EntrarComoController;
 use App\Http\Controllers\ExportacaoController;
+use App\Http\Controllers\FotoHubController;
 use App\Http\Controllers\LoginCesmacController;
 use App\Http\Controllers\QuadroController;
 use App\Http\Controllers\SairController;
@@ -57,6 +58,8 @@ Route::middleware(['auth', 'conta'])->group(function () {
         ->name('projetos.show');
 
     Route::get('/anexos/{anexo}', [AnexoController::class, 'show'])->middleware('can:ver_projetos')->name('anexos.show');
+    // Fotos do Hub de Aplicativos na janela do projeto (a API pública só as entrega com o projeto no Hub).
+    Route::get('/fotos-hub/{foto}', [FotoHubController::class, 'show'])->middleware('can:fotos_hub')->name('fotos-hub.show');
 
     Route::get('/quadros/{quadro}/exportar/{formato}', [ExportacaoController::class, 'projetos'])
         ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->middleware('can:exportar')->name('quadros.exportar');

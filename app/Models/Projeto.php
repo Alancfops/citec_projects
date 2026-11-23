@@ -95,8 +95,11 @@ class Projeto extends Model
 
         static::created(fn (Projeto $projeto) => $projeto->criarEtapas());
 
-        // O banco apaga as linhas dos anexos em cascata; os arquivos no disco saem aqui.
-        static::deleting(fn (Projeto $projeto) => $projeto->anexos->each->delete());
+        // O banco apaga as linhas dos anexos e das fotos em cascata; os arquivos no disco saem aqui.
+        static::deleting(function (Projeto $projeto) {
+            $projeto->anexos->each->delete();
+            $projeto->fotosHub->each->delete();
+        });
     }
 
     public function quadro(): BelongsTo
@@ -257,6 +260,143 @@ class Projeto extends Model
         $anexo->save();
 
         return $anexo;
+    }
+
+    // --- Fotos do Hub de Aplicativos ---
+
+    // Logo e galeria juntas, em ordem de chegada (a API separa as duas sem outra consulta).
+    public function fotosHub(): HasMany
+    {
+        return $this->hasMany(FotoHub::class)->orderBy('fotos_hub.created_at')->orderBy('fotos_hub.id');
+    }
+
+    public function galeriaHub(): HasMany
+    {
+        return $this->fotosHub()->where('fotos_hub.logo', false);
+    }
+
+    public function logoHub(): HasOne
+    {
+        return $this->hasOne(FotoHub::class)->where('fotos_hub.logo', true);
+    }
+
+    // Print novo na galeria; com a galeria cheia, \DomainException e nada fica no disco.
+    public function enviarFotoHub(UploadedFile $arquivo): FotoHub
+    {
+        $foto = FotoHub::guardar($this, $arquivo, logo: false);
+        try {
+            DB::transaction(function () use ($foto) {
+                static::whereKey($this->id)->lockForUpdate()->first(); // envios simultâneos não passam do limite
+                if ($this->galeriaHub()->count() >= FotoHub::MAXIMO_GALERIA) {
+                    throw new \DomainException('A galeria já tem '.FotoHub::MAXIMO_GALERIA.' fotos.');
+                }
+                $foto->save();
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk(FotoHub::DISCO)->delete($foto->caminho);
+            throw $erro;
+        }
+        $this->unsetRelation('fotosHub');
+
+        return $foto;
+    }
+
+    // A logo nova entra no lugar da anterior. A linha antiga sai antes da nova (índice único de uma logo
+    // por projeto) na mesma transação; o arquivo antigo só sai depois do commit, e o novo, se der erro.
+    public function trocarLogoHub(UploadedFile $arquivo): FotoHub
+    {
+        $nova = FotoHub::guardar($this, $arquivo, logo: true);
+        try {
+            $antiga = DB::transaction(function () use ($nova) {
+                static::whereKey($this->id)->lockForUpdate()->first(); // duas trocas ao mesmo tempo: uma espera a outra
+                $antiga = $this->logoHub()->first();
+                $antiga?->deleteQuietly(); // sem o evento que apaga o arquivo
+                $nova->save();
+
+                return $antiga;
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk(FotoHub::DISCO)->delete($nova->caminho);
+            throw $erro;
+        }
+        if ($antiga) {
+            Storage::disk(FotoHub::DISCO)->delete($antiga->caminho);
+        }
+        $this->unsetRelation('logoHub')->unsetRelation('fotosHub');
+
+        return $nova;
+    }
+
+    // O que a API do Hub mostra: software registrado, com logo e ao menos uma foto na galeria.
+    public function scopeNoHub(Builder $query): void
+    {
+        $query->registrado()->whereHas('logoHub')->whereHas('galeriaHub');
+    }
+
+    public function estaNoHub(): bool
+    {
+        return static::noHub()->whereKey($this->id)->exists();
+    }
+
+    // Nome mostrado no Hub (SQL): o do formulário de registro, se preenchido; senão o do projeto. Pede o
+    // join com registros_software (ver comRegistroSoftware).
+    private const NOME_NO_HUB_SQL = "coalesce(nullif(trim(registros_software.nome_software), ''), projetos.nome)";
+
+    // Junta o formulário de registro (um por projeto) para buscar e ordenar pelo nome mostrado no Hub.
+    public function scopeComRegistroSoftware(Builder $query): void
+    {
+        $query->select('projetos.*')->leftJoin('registros_software', 'registros_software.projeto_id', '=', 'projetos.id');
+    }
+
+    // Busca do Hub: a de sempre (scopeBuscar) mais o nome mostrado. Pede comRegistroSoftware.
+    public function scopeBuscarNoHub(Builder $query, ?string $termo): void
+    {
+        $termo = trim((string) $termo);
+        if ($termo === '') {
+            return;
+        }
+
+        $padrao = '%'.addcslashes($termo, '%_\\').'%';
+        $query->where(fn (Builder $query) => $query->buscar($termo)
+            ->orWhereRaw("lower(unaccent(coalesce(registros_software.nome_software, ''))) LIKE lower(unaccent(?))", [$padrao]));
+    }
+
+    // Curso digitado à mão: compara aparado, sem caixa e sem acento.
+    public function scopeDoCurso(Builder $query, ?string $curso): void
+    {
+        if (trim((string) $curso) !== '') {
+            $query->whereRaw('lower(unaccent(trim(projetos.curso_setor_solicitante))) = lower(unaccent(trim(?)))', [$curso]);
+        }
+    }
+
+    // "nome": pelo nome mostrado; qualquer outra coisa: publicação mais recente primeiro (sem data no fim).
+    // Pede comRegistroSoftware.
+    public function scopeOrdenarNoHub(Builder $query, ?string $ordem): void
+    {
+        if ($ordem === 'nome') {
+            $query->orderByRaw('lower(unaccent('.self::NOME_NO_HUB_SQL.')) COLLATE "C"');
+        } else {
+            $query->orderByRaw('registros_software.data_publicacao DESC NULLS LAST');
+        }
+        $query->orderByDesc('projetos.id');
+    }
+
+    // Com o registroSoftware carregado (sem consulta extra na listagem da API).
+    public function nomeNoHub(): string
+    {
+        return filled($this->registroSoftware?->nome_software) ? trim($this->registroSoftware->nome_software) : $this->nome;
+    }
+
+    // Ano da publicação do formulário de registro ou, sem ele, o do semestre do projeto ("2026.2" -> 2026).
+    public function anoNoHub(): int
+    {
+        return $this->registroSoftware?->data_publicacao?->year ?? (int) explode('.', $this->quadro->semestre)[0];
+    }
+
+    // Formação no Hub: como rotuloFinalidade, mas "Outro" sem o texto digitado fica "Outro".
+    public function formacaoNoHub(): ?string
+    {
+        return $this->rotuloFinalidade() ?? self::ROTULOS_FINALIDADE[$this->finalidade] ?? null;
     }
 
     // Texto em branco vira null em qualquer atribuição (formulário, create, update).
