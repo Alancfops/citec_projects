@@ -9,6 +9,7 @@ use App\Http\Controllers\QuadroController;
 use App\Http\Controllers\SairController;
 use App\Livewire\ApresentacaoQuadro;
 use App\Livewire\Entrar;
+use App\Livewire\PainelDados;
 use App\Livewire\QuadroProjetos;
 use App\Livewire\RegistroProjetos;
 use App\Livewire\TrocarSenha;
@@ -44,6 +45,9 @@ Route::middleware(['auth', 'conta'])->group(function () {
 
     // Registro de software ("Acompanhar publicação") dos projetos concluídos: o vigente e os de cada semestre.
     Route::get('/registro', RegistroProjetos::class)->middleware('can:ver_registro')->name('registro');
+
+    // Painel de dados (rascunho): números do sistema em gráficos, por ora só para a CITEC.
+    Route::get('/painel-dados', PainelDados::class)->middleware('can:ver_painel_dados')->name('painel-dados');
 
     // Usuários e permissões: as contas são de verdade; os perfis ainda são a prévia.
     Route::get('/usuarios', UsuariosPermissoes::class)->middleware('can:gerenciar-usuarios')->name('usuarios');
