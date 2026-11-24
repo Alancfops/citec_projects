@@ -43,7 +43,7 @@ Route::middleware(['auth', 'conta'])->group(function () {
     // Modo apresentação (TV): o mural do semestre, só para o perfil CITEC.
     Route::get('/quadros/{quadro}/apresentacao', ApresentacaoQuadro::class)->middleware('can:apresentar')->name('quadros.apresentacao');
 
-    // Registro de software ("Acompanhar publicação") dos projetos concluídos: o vigente e os de cada semestre.
+    // Registro de software ("Acompanhar registro") dos projetos concluídos: o vigente e os de cada semestre.
     Route::get('/registro', RegistroProjetos::class)->middleware('can:ver_registro')->name('registro');
 
     // Painel de dados (rascunho): números do sistema em gráficos, por ora só para a CITEC.

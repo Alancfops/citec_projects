@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Área "Acompanhar publicação": os projetos concluídos do semestre no registro de software, em tabela
+// Área "Acompanhar registro": os projetos concluídos do semestre no registro de software, em tabela
 // ou em colunas pela etapa do registro (arrastáveis), como o quadro de desenvolvimento.
 class RegistroTest extends TestCase
 {
