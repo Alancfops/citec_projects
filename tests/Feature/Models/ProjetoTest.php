@@ -5,8 +5,10 @@ namespace Tests\Feature\Models;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
+use App\Models\Recado;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
@@ -423,14 +425,14 @@ class ProjetoTest extends TestCase
     {
         $projeto = $this->quadro->projetos()->create(['nome' => 'Com recados']);
         $antigo = $projeto->adicionarRecado("  Cliente pediu reunião.\nVer com o setor.  ");
-        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
+        Carbon::setTestNow(now()->addMinute());
         $projeto->adicionarRecado('Depois');
 
         $this->assertSame(['Depois', "Cliente pediu reunião.\nVer com o setor."], $projeto->recados()->pluck('texto')->all());
         $this->assertSame(['CITEC', 'Equipe CITEC'], [$antigo->equipe, $antigo->autor]);
 
         $projeto->delete();
-        $this->assertSame(0, \App\Models\Recado::count());
+        $this->assertSame(0, Recado::count());
     }
 
     public function test_recado_vazio_e_recusado(): void

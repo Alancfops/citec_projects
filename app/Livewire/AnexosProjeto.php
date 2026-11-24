@@ -76,6 +76,7 @@ class AnexosProjeto extends Component
         if (! $anexo) {
             return;
         }
+        $this->autorizarSeForCertificado($anexo);
 
         $this->cancelar();
         $this->substituindo = $anexo->id;
@@ -95,12 +96,16 @@ class AnexosProjeto extends Component
 
             return;
         }
+        $ehCertificado = $this->autorizarSeForCertificado($anexo);
 
         $this->validarEnvio('substituto');
 
         $anexo->substituirArquivo($this->substituto);
         $this->descartarEnvio('substituto');
         $this->substituindo = null;
+        if ($ehCertificado) {
+            $this->dispatch('registro-alterado'); // a linha Registro da janela mostra o nome novo
+        }
     }
 
     public function salvarLink(): void
@@ -126,6 +131,7 @@ class AnexosProjeto extends Component
         if (! $anexo?->ehArquivo()) {
             return;
         }
+        $this->autorizarSeForCertificado($anexo);
 
         $this->cancelar();
         $this->apelidando = $anexo->id;
@@ -141,6 +147,7 @@ class AnexosProjeto extends Component
 
             return;
         }
+        $this->autorizarSeForCertificado($anexo);
 
         $this->apelido = trim($this->apelido);
         $this->validate(['apelido' => Anexo::regrasApelido()], Anexo::mensagens('arquivo'));
@@ -151,7 +158,15 @@ class AnexosProjeto extends Component
     public function remover(int $id): void
     {
         $this->authorize('anexos');
-        $this->anexo($id)?->delete();
+        $anexo = $this->anexo($id);
+        if (! $anexo) {
+            return;
+        }
+        $eraCertificado = $this->autorizarSeForCertificado($anexo);
+        $anexo->delete();
+        if ($eraCertificado) {
+            $this->dispatch('registro-alterado'); // a linha Registro da janela volta a "Enviar certificado"
+        }
         if ($this->substituindo === $id) {
             $this->cancelar();
         }
@@ -161,6 +176,18 @@ class AnexosProjeto extends Component
     {
         $this->reset('url', 'nome', 'formularioLink', 'substituindo', 'apelidando', 'apelido');
         $this->resetValidation();
+    }
+
+    // O certificado de registro do INPI só muda com a permissão do registro, não basta a de anexos.
+    // Devolve se o anexo é o certificado (para avisar a linha Registro depois da mudança).
+    private function autorizarSeForCertificado(Anexo $anexo): bool
+    {
+        if (! $anexo->ehCertificadoRegistro()) {
+            return false;
+        }
+        $this->authorize(Anexo::PERMISSAO_CERTIFICADO);
+
+        return true;
     }
 
     // Só anexos deste projeto.
@@ -201,8 +228,10 @@ class AnexosProjeto extends Component
         $this->{$campo} = null;
     }
 
-    // O formulário de registro confirmado entra (ou é trocado) nos anexos: a lista é desenhada de novo.
+    // O formulário de registro confirmado ou o certificado do INPI entra (ou é trocado) nos anexos: a lista
+    // é desenhada de novo.
     #[On('formulario-registro-enviado')]
+    #[On('certificado-registro-enviado')]
     public function atualizar(): void {}
 
     public function render(): View
@@ -210,6 +239,9 @@ class AnexosProjeto extends Component
         return view('livewire.anexos-projeto', [
             'anexos' => $this->visiveis()->get(),
             'formularioRegistro' => $this->projeto->registroSoftware()->value('anexo_id'),
+            // O certificado ganha etiqueta; Substituir/Remover/apelido dele só para quem muda o registro.
+            'certificado' => $this->projeto->certificado_anexo_id,
+            'mexeNoCertificado' => Gate::allows(Anexo::PERMISSAO_CERTIFICADO),
         ]);
     }
 }

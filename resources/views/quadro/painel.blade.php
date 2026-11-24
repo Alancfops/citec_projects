@@ -66,6 +66,12 @@
               </div>
               <livewire:etapas-projeto :projeto="$aberto" :key="'etapas-resumo-'.$aberto->id" />
               <livewire:observacao-projeto :projeto="$aberto" :key="'observacao-'.$aberto->id" />
+              {{-- Fotos do Hub na coluna da esquerda: na direita, com anexos e registro, a janela descia demais. --}}
+              @if ($aberto->status === 'concluido')
+                @can('fotos_hub')
+                  <livewire:fotos-hub :projeto="$aberto" :key="'fotos-hub-'.$aberto->id" />
+                @endcan
+              @endif
             </div>
 
             {{-- Anexos na coluna da direita: as duas colunas ficam com alturas parecidas, sem vão acima dos botões. --}}

@@ -148,6 +148,7 @@ class RegistroProjetos extends Component
         $projeto = $this->consulta()->whereKey($id)->first();
         if ($projeto && in_array($etapa, Projeto::ETAPAS_REGISTRO, true)) {
             $projeto->moverRegistroPara($etapa);
+            $this->dispatch('registro-alterado'); // a linha Registro da janela aberta mostra a fase nova
         }
     }
 

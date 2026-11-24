@@ -220,4 +220,57 @@ class AnexosTest extends TestCase
         $this->tela()->call('apelidar', $anexo->id)->assertForbidden();
         $this->tela()->assertDontSeeHtml("apelidar({$anexo->id})");
     }
+
+    // --- Certificado de registro (23/11/2026) ---
+
+    private function entrarComoDesenvolvedor(): Usuario
+    {
+        $this->projeto->update(['logins_texto' => '2021104455']);
+        $usuario = Usuario::criar(['nome' => 'Aluno', 'perfil' => 'desenvolvedor', 'login_cesmac' => '2021104455']);
+        $this->actingAs($usuario);
+
+        return $usuario;
+    }
+
+    public function test_desenvolvedor_nao_remove_nem_substitui_nem_apelida_o_certificado(): void
+    {
+        $certificado = $this->projeto->guardarCertificado($this->pdf('certificado.pdf'));
+        $this->entrarComoDesenvolvedor();
+
+        $this->tela()->call('remover', $certificado->id)->assertForbidden();
+        $this->tela()->call('substituir', $certificado->id)->assertForbidden();
+        $this->tela()->call('apelidar', $certificado->id)->assertForbidden();
+
+        $this->assertNotNull($certificado->fresh());
+        $this->assertSame($certificado->id, $this->projeto->fresh()->certificado_anexo_id);
+    }
+
+    public function test_desenvolvedor_ainda_remove_anexo_comum(): void
+    {
+        $this->projeto->guardarCertificado($this->pdf('certificado.pdf'));
+        $comum = $this->projeto->anexarArquivo($this->pdf('comum.pdf'));
+        $this->entrarComoDesenvolvedor();
+
+        $this->tela()->call('remover', $comum->id)->assertOk();
+
+        $this->assertNull($comum->fresh());
+    }
+
+    public function test_citec_remove_o_certificado_e_o_projeto_fica_sem(): void
+    {
+        $certificado = $this->projeto->guardarCertificado($this->pdf('certificado.pdf'));
+
+        $this->tela()->call('remover', $certificado->id);
+
+        $this->assertNull($certificado->fresh());
+        $this->assertNull($this->projeto->fresh()->certificado_anexo_id);
+    }
+
+    public function test_lista_de_anexos_redesenha_quando_o_certificado_chega(): void
+    {
+        $tela = $this->tela()->assertDontSee('certificado.pdf');
+        $this->projeto->guardarCertificado($this->pdf('certificado.pdf'));
+
+        $tela->dispatch('certificado-registro-enviado')->assertSee('certificado.pdf');
+    }
 }
