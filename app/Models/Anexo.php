@@ -141,6 +141,14 @@ class Anexo extends Model
         return RegistroSoftware::where('anexo_id', $this->id)->exists();
     }
 
+    // O certificado de registro do INPI: enviar, trocar, apelidar e remover só com mudar_etapas_registro.
+    public const PERMISSAO_CERTIFICADO = 'mudar_etapas_registro';
+
+    public function ehCertificadoRegistro(): bool
+    {
+        return Projeto::where('certificado_anexo_id', $this->id)->exists();
+    }
+
     public function podeSerAbertoPor(Usuario $usuario): bool
     {
         return ($usuario->pode(self::PERMISSAO_FORMULARIO) || ! $this->ehFormularioRegistro())
