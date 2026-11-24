@@ -44,6 +44,19 @@ class ImportacaoTest extends TestCase
         $this->assertSame('Começa em março', $resultado->novos[0]['observacao']); // vira o primeiro recado
     }
 
+    public function test_finalidade_doutorado_e_reconhecida_na_planilha(): void
+    {
+        $resultado = $this->analisar([
+            ['Nome do Projeto', 'Finalidade'],
+            ['App A', 'Doutorado'],
+            ['App B', ' DOUTOR '],
+        ]);
+
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame([['doutorado', null], ['doutorado', null]],
+            array_map(fn ($novo) => [$novo['atributos']['finalidade'], $novo['atributos']['finalidade_outro']], $resultado->novos));
+    }
+
     // Layout da planilha que o setor já usa ("Projetos TCC 2026 - 2026.1.csv"), com dados fictícios.
     public function test_aceita_a_planilha_do_setor_com_professora_aluno_entre_parenteses_e_devs_com_e(): void
     {
@@ -102,8 +115,8 @@ class ImportacaoTest extends TestCase
 
     public function test_finalidade_fora_da_lista_vira_outro_com_o_texto(): void
     {
-        $resultado = $this->analisar([['Nome', 'Finalidade'], ['A', 'tcc'], ['B', 'Doutorado'], ['C', '']]);
-        $this->assertSame([['tcc', null], ['outro', 'Doutorado'], [null, null]],
+        $resultado = $this->analisar([['Nome', 'Finalidade'], ['A', 'tcc'], ['B', 'Especialização'], ['C', '']]);
+        $this->assertSame([['tcc', null], ['outro', 'Especialização'], [null, null]],
             array_map(fn ($novo) => [$novo['atributos']['finalidade'], $novo['atributos']['finalidade_outro']], $resultado->novos));
     }
 

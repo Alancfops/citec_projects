@@ -20,7 +20,7 @@ class FiltroFinalidadeTest extends TestCase
     public function test_menu_de_finalidade_com_todas_as_opcoes_e_nao_informada(): void
     {
         $html = $this->get('/')->getContent();
-        $opcoes = $this->assertSeletor($html, '#filtro-finalidade input[type=checkbox][name="finalidade[]"]', 6);
+        $opcoes = $this->assertSeletor($html, '#filtro-finalidade input[type=checkbox][name="finalidade[]"]', count(Projeto::FINALIDADES) + 1);
         $this->assertSame([...Projeto::FINALIDADES, 'nenhuma'], $opcoes->each(fn ($caixa) => $caixa->attr('value')));
         $this->assertSeletor($html, '#filtro-finalidade summary', 1, '/Finalidade: todas/');
         $this->assertSeletor($html, '#filtro-finalidade label', 1, '/Não informada/');
@@ -42,7 +42,7 @@ class FiltroFinalidadeTest extends TestCase
 
     public function test_valor_desconhecido_e_ignorado(): void
     {
-        $this->assertCount(12, $this->nomes('/?finalidade=doutorado'));
+        $this->assertCount(12, $this->nomes('/?finalidade=especializacao'));
     }
 
     public function test_marcar_e_desmarcar_pelo_menu(): void

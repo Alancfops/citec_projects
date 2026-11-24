@@ -53,7 +53,7 @@ class PainelDadosTest extends TestCase
         $this->assertContains(['rotulo' => 'MPPS', 'total' => 2, 'outros' => false], $numeros['areas']);
         $this->assertSame(['rotulo' => 'Outros (5 áreas)', 'total' => 5, 'outros' => true], $numeros['areas'][6]);
 
-        $this->assertSame(['tcc' => 6, 'mestrado' => 1, 'pos_graduacao' => 1, 'uso_interno' => 4, 'outro' => 1, 'nenhuma' => 3],
+        $this->assertSame(['tcc' => 6, 'mestrado' => 1, 'doutorado' => 0, 'pos_graduacao' => 1, 'uso_interno' => 4, 'outro' => 1, 'nenhuma' => 3],
             array_column($numeros['finalidades'], 'total', 'chave'));
 
         $this->assertSame([['semestre' => '2026.1', 'total' => 4, 'concluidos' => 3], ['semestre' => '2026.2', 'total' => 12, 'concluidos' => 2]],
