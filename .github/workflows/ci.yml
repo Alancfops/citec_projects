@@ -1,0 +1,63 @@
+# CI: lint (pint) e a suíte completa (PHPUnit em paralelo) contra um PostgreSQL 16, como na máquina local.
+# Roda em toda PR para develop/main e em todo push nelas.
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: citec_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pgsql, zip, gd, mbstring, intl
+          coverage: none
+
+      - name: Cache do Composer
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint (pint)
+        run: vendor/bin/pint --test
+
+      # Os testes não usam o CSS compilado (TestCase chama withoutVite), então não precisa de npm.
+      - name: Preparar .env
+        run: |
+          cp .env.example .env
+          sed -i 's|^DB_HOST=.*|DB_HOST=127.0.0.1|; s|^DB_PORT=.*|DB_PORT=5432|; s|^DB_USERNAME=.*|DB_USERNAME=postgres|; s|^DB_PASSWORD=.*|DB_PASSWORD=postgres|' .env
+          php artisan key:generate
+
+      - name: Testes
+        run: php artisan test --parallel

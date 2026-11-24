@@ -79,5 +79,4 @@ class FiltroFinalidadeTest extends TestCase
         $csv = $this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', 'finalidade' => 'uso_interno']))->streamedContent();
         $this->assertSame(5, count(preg_split('/\r?\n/', trim($csv))), 'resumo + cabeçalho + 3 projetos de uso interno');
     }
-
 }
