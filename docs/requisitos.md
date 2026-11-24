@@ -153,7 +153,7 @@ Algumas já foram implementadas, marcadas abaixo; as outras continuam em aberto.
 | Aluno solicitante | Aluno que participa do pedido |
 | Dev(s) responsável(is) | Aluno(s) desenvolvedor(es) (S.I.) |
 | Curso/setor solicitante | Ex: Odontologia, Financeiro, Marketing |
-| Finalidade | Opcional. Lista fixa: TCC, Mestrado, Pós-graduação, Uso interno ou Outro — com "Outro", um texto livre (obrigatório) diz qual |
+| Finalidade | Opcional. Lista fixa: TCC, Mestrado, Doutorado, Pós-graduação, Uso interno ou Outro — com "Outro", um texto livre (obrigatório) diz qual |
 | Orientador | Vem da planilha complementar hoje usada |
 | Acesso CESMAC | Opcional. Matrículas ou usuários CESMAC (separados por vírgula, ponto e vírgula ou quebra de linha) das contas Desenvolvedor e Cliente que veem o projeto. Também vem da coluna "Matrículas" da planilha. Só quem edita projetos vê e altera, porque é dado pessoal |
 | Semestre | Ex: "2026.2" — define a qual quadro o projeto pertence |

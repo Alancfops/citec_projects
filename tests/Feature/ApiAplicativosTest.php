@@ -125,6 +125,9 @@ class ApiAplicativosTest extends TestCase
         $this->assertSame(['AgilPlack'], $this->nomes('/api/aplicativos?formacao=mestrado'));
         $this->assertSame([], $this->nomes('/api/aplicativos?formacao=nao_existe'));
         $this->assertSame([], $this->nomes('/api/aplicativos?curso=Marketing&formacao=tcc'));
+
+        DB::table('projetos')->where('nome', 'AgilPlack')->update(['finalidade' => 'doutorado']);
+        $this->assertSame(['AgilPlack'], $this->nomes('/api/aplicativos?formacao=doutorado'));
     }
 
     public function test_ordem_recente_e_por_nome(): void
@@ -183,11 +186,14 @@ class ApiAplicativosTest extends TestCase
         DB::table('projetos')->where('nome', 'Nosso Lar')->update(['curso_setor_solicitante' => ' marketing ']);
         $fora = $this->projetoChamado('AgilPlack'); // MPPS, mestrado, sem fotos
         $fora->moverRegistroPara('registrado');
+        $this->publicar('Prof. I.A.');
+        DB::table('projetos')->where('nome', 'Prof. I.A.')->update(['finalidade' => 'doutorado', 'curso_setor_solicitante' => 'Marketing']);
 
         $this->getJson('/api/aplicativos/filtros')->assertOk()->assertExactJson([
             'cursos' => ['Marketing', 'Sistemas de Informação'],
             'formacoes' => [
                 ['chave' => 'tcc', 'rotulo' => 'TCC'],
+                ['chave' => 'doutorado', 'rotulo' => 'Doutorado'],
                 ['chave' => 'uso_interno', 'rotulo' => 'Uso interno'],
                 ['chave' => 'outro', 'rotulo' => 'Outro'],
             ],
