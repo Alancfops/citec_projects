@@ -118,6 +118,24 @@ class PainelDadosTest extends TestCase
         $this->assertSeletor($html, '#painel-vazio', 0);
     }
 
+    public function test_filtro_de_semestre_usa_a_lista_de_selecao_do_sistema(): void
+    {
+        $html = $this->get(route('painel-dados'))->getContent();
+
+        $this->assertSeletor($html, 'select', 0);
+        $this->assertSeletor($html, 'label[for=filtro-semestre]', 1, 'Semestre');
+        $this->assertSeletor($html, 'button#filtro-semestre[aria-haspopup=listbox]', 1, 'Todos os semestres');
+        $this->assertSeletor($html, '#filtro-semestre-opcoes [role=option]', 3);
+        $this->assertSeletor($html, '#filtro-semestre-opcoes [role=option][aria-selected=true][data-valor=""]', 1, 'Todos os semestres');
+
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $this->assertSeletor($html, "#filtro-semestre-opcoes [role=option][data-valor=\"{$quadro->id}\"][wire\\:click=\"\$set('semestre', '{$quadro->id}')\"]", 1, '2026.2 (vigente)');
+
+        $filtrado = $this->get(route('painel-dados', ['semestre' => $quadro->id]))->getContent();
+        $this->assertSeletor($filtrado, 'button#filtro-semestre', 1, '2026.2 (vigente)');
+        $this->assertSeletor($filtrado, "#filtro-semestre-opcoes [aria-selected=true][data-valor=\"{$quadro->id}\"]", 1);
+    }
+
     public function test_semestre_sem_projetos_mostra_estado_vazio(): void
     {
         $vazio = Quadro::create(['semestre' => '2027.1']);

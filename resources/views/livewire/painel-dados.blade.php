@@ -80,14 +80,18 @@
         <h1 class="text-[1.75rem] leading-tight font-extrabold tracking-tight text-slate-900">Painel de dados</h1>
         <p class="mt-1 text-[0.8125rem] text-slate-600">Números dos projetos da CITEC</p>
       </div>
-      <div class="w-full sm:w-auto">
+      {{-- Lista de seleção do sistema (partials/seletor-lista), não o <select> nativo; $set grava na URL
+           (#[Url]) e a volta do servidor troca o wire:key dos gráficos, que se redesenham. --}}
+      <div class="w-full sm:w-56">
         <label for="filtro-semestre" class="sr-only">Semestre</label>
-        <select id="filtro-semestre" wire:model.live="semestre" class="campo cursor-pointer py-2 font-semibold sm:w-56">
-          <option value="">Todos os semestres</option>
-          @foreach ($semestres as $opcao)
-            <option value="{{ $opcao['id'] }}" wire:key="opcao-semestre-{{ $opcao['id'] }}">{{ $opcao['semestre'] }}{{ $opcao['vigente'] ? ' (vigente)' : '' }}</option>
-          @endforeach
-        </select>
+        @include('partials.seletor-lista', [
+          'id' => 'filtro-semestre', 'rotulo' => 'Semestre',
+          'opcoes' => ['' => 'Todos os semestres'] + collect($semestres)->mapWithKeys(fn ($opcao) => [$opcao['id'] => $opcao['semestre'].($opcao['vigente'] ? ' (vigente)' : '')])->all(),
+          'atual' => $semestreFiltrado ? $semestre : '',
+          'acao' => fn ($valor) => "\$set('semestre', '{$valor}')",
+          'vazioEscolhido' => true,
+          'classe' => 'campo py-2 font-semibold',
+        ])
       </div>
     </div>
 
