@@ -233,21 +233,23 @@ class RegistroTest extends TestCase
         $this->assertSame($antes, [$contar('/registro'), $contar('/registro?visao=etapas')]);
     }
 
-    // --- Menu lateral: as duas áreas e os semestres agrupados por ano ---
+    // --- Menu lateral: as áreas (e o painel de dados, para a CITEC) e os semestres agrupados por ano ---
 
     public function test_menu_tem_as_duas_areas_com_a_atual_marcada(): void
     {
         $vigente = Quadro::vigente();
 
-        $registro = $this->assertSeletor($this->pagina(), '#menu-lateral nav[aria-label=Áreas] a', 2);
+        $registro = $this->assertSeletor($this->pagina(), '#menu-lateral nav[aria-label=Áreas] a', 3);
         $this->assertSame(route('quadros.show', $vigente), $registro->eq(0)->attr('href'));
         $this->assertMatchesRegularExpression('/Desenvolvimento/', $registro->eq(0)->text());
         $this->assertSame(route('quadros.registro', $vigente), $registro->eq(1)->attr('href'));
         $this->assertSame('page', $registro->eq(1)->attr('aria-current'));
 
-        $desenvolvimento = $this->assertSeletor($this->pagina('/'), '#menu-lateral nav[aria-label=Áreas] a', 2);
+        $desenvolvimento = $this->assertSeletor($this->pagina('/'), '#menu-lateral nav[aria-label=Áreas] a', 3);
         $this->assertSame('page', $desenvolvimento->eq(0)->attr('aria-current'));
         $this->assertNull($desenvolvimento->eq(1)->attr('aria-current'));
+        $this->assertSame(route('painel-dados'), $desenvolvimento->eq(2)->attr('href'));
+        $this->assertNull($desenvolvimento->eq(2)->attr('aria-current'));
     }
 
     public function test_semestres_agrupados_por_ano_e_levam_para_a_mesma_area(): void

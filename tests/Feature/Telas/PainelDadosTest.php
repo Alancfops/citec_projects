@@ -3,6 +3,7 @@
 namespace Tests\Feature\Telas;
 
 use App\Livewire\PainelDados;
+use App\Models\Quadro;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
@@ -94,5 +95,36 @@ class PainelDadosTest extends TestCase
         foreach (['abc', '999999'] as $semestre) {
             $this->assertSame(16, Livewire::test(PainelDados::class, ['semestre' => $semestre])->viewData('numeros')['total']);
         }
+    }
+
+    public function test_item_do_menu_lateral_so_para_quem_ve_o_painel(): void
+    {
+        $this->assertSeletor($this->get('/')->getContent(), '#menu-lateral nav[aria-label=Áreas] a#link-painel-dados[data-dica="Painel de dados"]', 1);
+
+        $this->entrarComo('ana.souza@cesmac.edu.br');
+        $this->assertSeletor($this->get('/')->getContent(), '#link-painel-dados', 0);
+    }
+
+    public function test_tela_tem_os_cartoes_e_os_graficos(): void
+    {
+        $html = $this->get(route('painel-dados'))->getContent();
+
+        $this->assertSeletor($html, '#link-painel-dados[aria-current=page]', 1);
+        foreach (['Situação dos projetos', 'Projetos por área solicitante', 'Caminho do registro no INPI', 'Projetos por semestre', 'Finalidade', 'Taxa de conclusão por semestre'] as $titulo) {
+            $this->assertSeletor($html, '#painel-dados section h2', 1, $titulo);
+        }
+        $this->assertSeletor($html, '#painel-dados [x-data^="grafico("] canvas[role=img]', 5);
+        $this->assertSeletor($html, '#nota-taxa', 1, 'O semestre 2026.2 (vigente) fica de fora até terminar.');
+        $this->assertSeletor($html, '#painel-vazio', 0);
+    }
+
+    public function test_semestre_sem_projetos_mostra_estado_vazio(): void
+    {
+        $vazio = Quadro::create(['semestre' => '2027.1']);
+
+        $html = $this->get(route('painel-dados', ['semestre' => $vazio->id]))->getContent();
+
+        $this->assertSeletor($html, '#painel-vazio h2', 1, 'Nenhum projeto em 2027.1');
+        $this->assertSeletor($html, '#painel-dados canvas', 0);
     }
 }

@@ -5,11 +5,12 @@
      links e o formulário funcionam sem expandir — expandir é só para ver mais.
      Embaixo, a conta: Usuários e permissões (prévia) e Sair.
      Serve às áreas: `$area` = "registro" na de registro de software, "usuarios" na de usuários e
-     permissões (padrão: desenvolvimento). Fora do quadro, os links não usam as ações do Livewire. --}}
+     permissões, "painel" no painel de dados (padrão: desenvolvimento). Fora do quadro, os links não usam
+     as ações do Livewire. --}}
 @php
   $area ??= 'desenvolvimento';
   $registro = $area === 'registro';
-  $noQuadro = $area !== 'usuarios';
+  $noQuadro = ! in_array($area, ['usuarios', 'painel'], true);
   $pendentes = $quadro->pendentesDeRegistro();
   $item = 'flex h-10 w-full items-center justify-center gap-3 rounded-md px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start';
   $cores = fn (bool $ativo = false) => $ativo ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900';
@@ -116,6 +117,14 @@
         <span aria-hidden="true" class="pendentes-registro absolute top-0.5 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-bold text-white tabular-nums group-data-aberto:static group-data-aberto:ml-auto group-data-aberto:h-5 group-data-aberto:min-w-5 group-data-aberto:text-[0.6875rem]">{{ $pendentes }}</span>
         <span class="sr-only">({{ $pendentes }} a registrar)</span>
       @endif
+    </a>
+@endcan
+    {{-- Painel de dados: os números do sistema em gráficos (por ora só a CITEC). --}}
+@can('ver_painel_dados')
+    <a href="{{ route('painel-dados') }}" id="link-painel-dados" @if ($area === 'painel') aria-current="page" @endif data-dica="Painel de dados"
+       class="{{ $item }} {{ $cores($area === 'painel') }}">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 14.5h13"/><rect x="2.75" y="8" width="2.5" height="4.5" rx=".75"/><rect x="6.75" y="5" width="2.5" height="7.5" rx=".75"/><rect x="10.75" y="2" width="2.5" height="10.5" rx=".75"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Painel de dados</span>
     </a>
 @endcan
   </nav>
