@@ -40,7 +40,7 @@ class Projeto extends Model
 
     public const FINALIDADES = ['tcc', 'mestrado', 'pos_graduacao', 'uso_interno', 'outro'];
 
-    // Registro de software (área "Acompanhar publicação"): o projeto concluído passa por estas etapas,
+    // Registro de software (área "Acompanhar registro"): o projeto concluído passa por estas etapas,
     // na ordem; "registrado" é o fim (certificado emitido pelo INPI).
     public const ROTULOS_ETAPA_REGISTRO = [
         'envio_documentacao' => 'Envio da documentação',

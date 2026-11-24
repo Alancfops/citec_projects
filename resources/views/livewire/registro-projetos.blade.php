@@ -6,7 +6,7 @@
   $registrados = $contagens['registrado'];
   $etapasDoRegistro = ['' => ['Todas', 'todas', $total]] + collect(\App\Models\Projeto::ROTULOS_ETAPA_REGISTRO)->mapWithKeys(fn ($rotulo, $chave) => [$chave => [$rotulo, $chave, $contagens[$chave]]])->all();
 @endphp
-{{-- Área "Acompanhar publicação" (registro de software): mesma moldura do quadro de desenvolvimento
+{{-- Área "Acompanhar registro" (registro de software): mesma moldura do quadro de desenvolvimento
      (menu lateral, cabeçalho, busca, Tabela/Etapas), com os concluídos do semestre. Etapas no computador:
      a página tem a altura da tela e as colunas rolam por dentro. --}}
 <div class="flex min-h-dvh {{ $visao === 'etapas' ? 'md:h-dvh' : '' }}" x-data="{ menu: false, novoSemestre: false, exportar: false, filtros: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false; filtros = false">
@@ -55,7 +55,7 @@
 
       <div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
         <div>
-          <span class="sobretitulo">Acompanhar publicação</span>
+          <span class="sobretitulo">Acompanhar registro</span>
           <h1 class="mt-1 text-[1.75rem] leading-tight font-extrabold tracking-tight text-slate-900">Semestre {{ $quadro }}</h1>
           <p id="resumo-registro" class="mt-2 flex items-center gap-2 text-[0.8125rem] text-slate-600">
             <span>{{ $total }} {{ $total === 1 ? 'projeto' : 'projetos' }} no registro</span><span aria-hidden="true">·</span>

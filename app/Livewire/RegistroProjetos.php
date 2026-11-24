@@ -15,7 +15,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-// Área "Acompanhar publicação": os projetos concluídos do semestre no registro de software. Tabela
+// Área "Acompanhar registro": os projetos concluídos do semestre no registro de software. Tabela
 // (com a etapa escolhida na própria linha) ou colunas pela etapa do registro, com busca e filtro na URL.
 // O projeto abre na mesma janela do quadro de desenvolvimento, por cima do registro (?projeto=ID).
 class RegistroProjetos extends Component
