@@ -21,6 +21,8 @@ class ImportadorProjetos
     private const FINALIDADES = [
         'tcc' => 'tcc',
         'mestrado' => 'mestrado',
+        'doutorado' => 'doutorado',
+        'doutor' => 'doutorado',
         'pos graduacao' => 'pos_graduacao',
         'posgraduacao' => 'pos_graduacao',
         'pos' => 'pos_graduacao',

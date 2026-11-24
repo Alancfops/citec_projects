@@ -33,12 +33,13 @@ class Projeto extends Model
     public const ROTULOS_FINALIDADE = [
         'tcc' => 'TCC',
         'mestrado' => 'Mestrado',
+        'doutorado' => 'Doutorado',
         'pos_graduacao' => 'Pós-graduação',
         'uso_interno' => 'Uso interno',
         'outro' => 'Outro',
     ];
 
-    public const FINALIDADES = ['tcc', 'mestrado', 'pos_graduacao', 'uso_interno', 'outro'];
+    public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'];
 
     // Registro de software (área "Acompanhar publicação"): o projeto concluído passa por estas etapas,
     // na ordem; "registrado" é o fim (certificado emitido pelo INPI).

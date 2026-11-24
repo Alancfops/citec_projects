@@ -89,7 +89,7 @@ substituindo o quadro físico como fonte de verdade.
 | Aluno solicitante | Aluno que participa do pedido |
 | Dev(s) responsável(is) | Aluno(s) desenvolvedor(es), curso de Sistemas de Informação |
 | Curso/setor solicitante | Ex: Odontologia, Financeiro, Marketing |
-| Finalidade | Opcional. Lista fixa: TCC, Mestrado, Pós-graduação, Uso interno, Outro (com "Outro", texto livre obrigatório) |
+| Finalidade | Opcional. Lista fixa: TCC, Mestrado, Doutorado, Pós-graduação, Uso interno, Outro (com "Outro", texto livre obrigatório) |
 | Orientador | Hoje vive numa planilha separada; passa a ser campo nativo |
 | Semestre | Ex: "2026.2" — define a qual quadro o projeto pertence |
 | Status | Ver 6.2 |

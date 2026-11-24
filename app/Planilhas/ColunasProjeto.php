@@ -44,7 +44,7 @@ class ColunasProjeto
         ['coluna' => 'Aluno solicitante', 'obrigatoria' => false, 'tambem' => 'Aluno, Solicitante', 'valores' => 'Na planilha de TCC (com a coluna Tipo), o Aluno entra como dev.'],
         ['coluna' => 'Curso', 'obrigatoria' => false, 'tambem' => 'Setor, Curso/setor', 'valores' => 'Texto livre.'],
         ['coluna' => 'Orientador', 'obrigatoria' => false, 'tambem' => 'Orientadora', 'valores' => 'Texto livre.'],
-        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'TCC, Mestrado, Pós-graduação ou Uso interno; outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC.'],
+        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'TCC, Mestrado, Doutorado, Pós-graduação ou Uso interno; outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC.'],
         ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
         ['coluna' => 'Matrículas', 'obrigatoria' => false, 'tambem' => 'Matrícula, Login CESMAC, Acesso CESMAC', 'valores' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só esse projeto.'],
         ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
