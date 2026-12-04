@@ -8,6 +8,7 @@ use App\Http\Controllers\QuadroController;
 use App\Http\Controllers\SairController;
 use App\Livewire\ApresentacaoQuadro;
 use App\Livewire\Entrar;
+use App\Livewire\PainelDados;
 use App\Livewire\QuadroProjetos;
 use App\Livewire\TrocarSenha;
 use App\Livewire\UsuariosPermissoes;
@@ -39,6 +40,9 @@ Route::middleware(['auth', 'conta'])->group(function () {
     Route::post('/quadros', [QuadroController::class, 'store'])->middleware('can:semestres')->name('quadros.store');
     // Modo apresentação (TV): o mural do semestre, só para o perfil CITEC.
     Route::get('/quadros/{quadro}/apresentacao', ApresentacaoQuadro::class)->middleware('can:apresentar')->name('quadros.apresentacao');
+
+    // Painel de dados: números do sistema em gráficos, por ora só para a CITEC.
+    Route::get('/painel-dados', PainelDados::class)->middleware('can:ver_painel_dados')->name('painel-dados');
 
     // Usuários e permissões: as contas são de verdade; os perfis ainda são a prévia.
     Route::get('/usuarios', UsuariosPermissoes::class)->middleware('can:gerenciar-usuarios')->name('usuarios');

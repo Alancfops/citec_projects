@@ -3,3 +3,6 @@
 import Sortable from 'sortablejs';
 
 window.Sortable = Sortable;
+
+// Gráficos do Painel de dados (Chart.js num componente Alpine).
+import './graficos';
