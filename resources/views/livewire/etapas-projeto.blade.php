@@ -37,6 +37,5 @@
         </li>
       @endforeach
     </ol>
-    <livewire:registro-no-projeto :projeto="$projeto" :key="'registro-no-projeto-'.$projeto->id" />
   </section>
 </div>

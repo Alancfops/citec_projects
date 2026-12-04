@@ -43,7 +43,6 @@ class DadosExemploSeeder extends Seeder
         ['nome' => 'Ana Souza', 'email' => 'ana.souza@cesmac.edu.br', 'login_cesmac' => 'ana.souza', 'perfil' => 'professora'],
         ['nome' => 'Lucas Pereira', 'email' => 'lucas.pereira@cesmac.edu.br', 'login_cesmac' => 'lucas.pereira', 'perfil' => 'design'],
         ['nome' => 'Júlia Ramos', 'email' => 'julia.ramos@cesmac.edu.br', 'login_cesmac' => 'julia.ramos', 'perfil' => 'design'],
-        ['nome' => 'Marina Costa', 'email' => 'marina.costa@cesmac.edu.br', 'login_cesmac' => 'marina.costa', 'perfil' => 'registro'],
         ['nome' => 'Pedro Nunes', 'email' => 'pedro.nunes@cesmac.edu.br', 'login_cesmac' => 'pedro.nunes', 'perfil' => 'design', 'ativo' => false],
         ['nome' => 'Parceiro Exemplo', 'email' => 'contato@parceiro.com.br', 'perfil' => 'professora'],
     ];
