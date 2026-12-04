@@ -72,15 +72,9 @@ class QuadroProjetos extends Component
     // Raiz (sem quadro na rota): o vigente, criado na hora se o banco estiver vazio.
     public function mount(?Quadro $quadro = null): void
     {
-        // Quem só vê o registro cai nele; sem nenhuma das duas áreas, o aviso de sem acesso (errors/403).
+        // Sem o quadro, o aviso de sem acesso (errors/403): a raiz não tem o can:ver_quadro da rota.
+        abort_if(Gate::denies('ver_quadro'), 403);
         $this->quadro = $quadro?->exists ? $quadro : Quadro::inicialPara(auth()->user());
-        if (Gate::denies('ver_quadro')) {
-            abort_unless(Gate::allows('ver_registro'), 403);
-            $this->skipRender();
-            $this->redirectRoute('registro');
-
-            return;
-        }
 
         $this->finalidades = $this->finalidadesValidas(explode(',', $this->finalidade));
         $this->finalidade = implode(',', $this->finalidades);

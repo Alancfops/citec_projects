@@ -50,7 +50,7 @@ semestre.
   projetos transferidos dele e que não seja o vigente. Semestre com projetos é
   histórico permanente.
 - Excluir projeto pela janela do projeto, com confirmação: sai com as etapas, os
-  recados, os anexos (os arquivos são apagados), o formulário de registro e as
+  recados, os anexos (os arquivos são apagados) e as
   confirmações do cliente. Não dá para desfazer.
 - Buscar (sem diferenciar acento/maiúsculas), filtrar por status e ordenar a tabela
   do quadro; a tabela é paginada (50 projetos por página).
@@ -62,7 +62,10 @@ semestre.
   remover, e a CITEC remove qualquer um.
 - **Anexos** (desde 26/10/2026): arquivos PDF, DOC, DOCX ou ODT de até 20 MB e
   links, com apelido. Quem não vê o projeto não abre o anexo.
-- **Registro de software** (desde 26/10/2026): área própria com os projetos
+- **Registro de software** — **fora da primeira versão desde 04/12/2026.** O código
+  está guardado na branch `feat/registro` (a área, o certificado, o formulário do NIT, a
+  API do Hub de Aplicativos e as Fotos do Hub); as tabelas e colunas continuam no banco,
+  sem uso. Como era (desde 26/10/2026): área própria com os projetos
   concluídos do semestre, em tabela ou colunas pelas etapas do registro no INPI:
   Envio da documentação → Análise da documentação e pagamento → Confirmação INPI →
   Análise do INPI → Registrado.
@@ -117,9 +120,9 @@ Algumas já foram implementadas, marcadas abaixo; as outras continuam em aberto.
     - **Projeto que já existe no semestre** só ganha os alunos que faltam em Dev(s). Nenhum
       outro campo muda, para não desfazer correções feitas no sistema. A prévia mostra esses
       projetos em "Vão ganhar alunos".
-  - **Exportação (CSV, Excel e PDF)** no quadro e na área de registro de software. As colunas são
+  - **Exportação (CSV, Excel e PDF)** no quadro. As colunas são
     as que aparecem nos dois modelos (sem Contato): Projeto, Dev(s), Professor(a), Aluno
-    solicitante, Curso, Orientador e Status (no registro, Etapa do registro). A planilha também
+    solicitante, Curso, Orientador e Status. A planilha também
     leva o Semestre. O arquivo do quadro pode ser reimportado como está.
   - **Coluna "Matrículas"** (desde 16/11/2026): liga o projeto às contas Desenvolvedor e
     Cliente, como o campo "Acesso CESMAC". Na importação, linhas do mesmo projeto juntam as
@@ -135,7 +138,6 @@ Algumas já foram implementadas, marcadas abaixo; as outras continuam em aberto.
       subtítulo do PDF.
   - **PDF** institucional: logo do CESMAC à esquerda, selo do CITEC à direita, título no centro e
     tabela com cabeçalho azul repetido em cada página, mais "Página X de Y" no rodapé.
-  - **Importar no registro de software** fica para quando o setor tiver um modelo próprio.
 
 - **Filtro por finalidade e transferência entre semestres — implementados em 06/10/2026.**
   O quadro filtra por uma ou várias finalidades (inclusive "não informada"). Um projeto
@@ -223,19 +225,16 @@ Cada ação é conferida no servidor, e o que a conta não pode fazer não apare
 
 | Perfil | O que pode |
 |---|---|
-| CITEC | Tudo, inclusive gerenciar usuários, exportar o registro, modo apresentação e desfazer confirmações do cliente. Não pode ser alterado (ninguém se tranca do lado de fora). |
+| CITEC | Tudo, inclusive gerenciar usuários, modo apresentação e desfazer confirmações do cliente. Não pode ser alterado (ninguém se tranca do lado de fora). |
 | Professora de TCC | Ver o quadro, mudar todas as etapas, importar, exportar, escrever recados e anexar. |
 | Equipe de design | Ver o quadro e mudar só as etapas Requisitos e Prototipagem; recados e anexos. |
-| Equipe de registro | Ver o registro, mudar as etapas do registro e enviar/baixar o formulário de registro; recados e anexos. |
-| Desenvolvedor | Ver o quadro e o registro **só dos projetos com a matrícula dele**; recados e anexos. |
-| Cliente | Ver o quadro e o registro **só dos projetos com o login dele**; recados e confirmações do cliente (protótipo validado, liberado para apresentação). |
+| Desenvolvedor | Ver o quadro **só dos projetos com a matrícula dele**; recados e anexos. |
+| Cliente | Ver o quadro **só dos projetos com o login dele**; recados e confirmações do cliente (protótipo validado, liberado para apresentação). |
 | Personalizado | A CITEC liga as permissões uma a uma. Conta externa com esse perfil aparece nos recados como "Visitante". |
 
 - **Desenvolvedor e Cliente** só podem ser contas acadêmicas. O filtro vale em tudo:
-  quadro, menu de semestres, contagens, busca, registro, link direto para o projeto,
+  quadro, menu de semestres, contagens, busca, link direto para o projeto,
   anexos e exportação.
-- O **formulário de registro (.docx)** tem dados pessoais (LGPD): só a CITEC e a
-  Equipe de registro abrem.
 - As **matrículas** também são dado pessoal: só quem edita projetos as vê e altera
   (detalhe do projeto, formulário, planilhas).
 - Montar ou editar um perfil na aba **Perfis** ainda é só **prévia** (não fica

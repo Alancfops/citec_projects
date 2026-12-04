@@ -50,7 +50,7 @@
         <th>Aluno solicitante</th>
         <th>Curso</th>
         <th>Orientador</th>
-        <th>{{ $registro ? 'Etapa do registro' : 'Status' }}</th>
+        <th>Status</th>
       </tr>
     </thead>
     <tbody>
@@ -60,11 +60,7 @@
           @foreach ([$projeto->devs_texto, $projeto->professor_cliente, $projeto->aluno_solicitante, $projeto->curso_setor_solicitante, $projeto->orientador] as $valor)
             <td>@if (filled($valor)){{ $valor }}@else<span class="vazio">—</span>@endif</td>
           @endforeach
-          @if ($registro)
-            <td>{{ $projeto->rotuloEtapaRegistro() }}</td>
-          @else
-            <td><span class="pilula {{ $projeto->status }}">{{ $projeto->rotuloStatus() }}</span></td>
-          @endif
+          <td><span class="pilula {{ $projeto->status }}">{{ $projeto->rotuloStatus() }}</span></td>
         </tr>
       @endforeach
     </tbody>

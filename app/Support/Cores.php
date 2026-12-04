@@ -38,16 +38,6 @@ class Cores
         'concluida' => 'bg-emerald-600 text-white',
     ];
 
-    // Etapa do registro de software: a primeira como "não iniciado", as do meio em andamento, registrado em verde.
-    public static function etapaRegistro(string $etapa): string
-    {
-        return match ($etapa) {
-            'envio_documentacao' => self::STATUS['nao_iniciado'],
-            'registrado' => self::STATUS['concluido'],
-            default => self::STATUS['em_andamento'],
-        };
-    }
-
     // Etiqueta dos perfis de acesso (prévia de usuários e permissões): as mesmas famílias dos status.
     public const ETIQUETA = [
         'azul' => self::STATUS['em_andamento'],

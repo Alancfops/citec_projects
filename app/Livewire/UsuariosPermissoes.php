@@ -76,7 +76,7 @@ class UsuariosPermissoes extends Component
         if ($usuario && $this->podeEditar($usuario)) {
             $this->formUsuario = ['editando' => $usuario->id, 'nome' => $usuario->nome, 'acesso' => $usuario->usaSenha() ? 'externo' : 'academico',
                 'login_cesmac' => (string) $usuario->login_cesmac, 'email' => (string) $usuario->email,
-                'perfil' => $usuario->perfil, 'permissoes' => $usuario->permissoes ?? []];
+                'perfil' => $usuario->perfil, 'permissoes' => $usuario->permissoesDoCatalogo()];
             $this->abrir('usuario');
         }
     }

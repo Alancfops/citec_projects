@@ -7,7 +7,7 @@ Gerenciador de Projetos — CITEC (setor de Inovação/Tecnologia da CESMAC). MV
 - Frontend (views Blade, Tailwind, Alpine) → skill `frontend-citec` / subagente `frontend-dev`.
 - Backend (models, componentes Livewire, rotas, migrations) → skill `backend-citec` / subagente `backend-dev`.
 - Divisão de trabalho (desde 17/11/2026): todo código de backend vai para o `backend-dev` e todo código de frontend para o `frontend-dev`, inclusive mudanças pequenas. Os dois rodam um depois do outro, nunca em paralelo, porque usam os mesmos bancos de teste. A conversa principal escreve a especificação, revisa o que voltou, roda a suíte e cuida do git e da documentação.
-- API pública do Hub de Aplicativos → `docs/api.md`.
+- Registro de software, API do Hub de Aplicativos (`docs/api.md`) e Fotos do Hub: fora da primeira versão desde 04/12/2026, guardados só na branch `feat/registro`; o schema continua no banco, sem uso.
 - Fim de sessão de trabalho → `/session` (loga localmente em `.claude/sessions/`, gitignored, nunca commitar).
 
 ## Git

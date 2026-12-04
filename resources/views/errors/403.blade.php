@@ -1,8 +1,8 @@
-{{-- Sem permissão (16/11/2026): a conta entrou, mas o perfil não libera esta parte. Quem vê alguma área volta
-     para ela; quem não vê nenhuma (ex.: perfil ainda sem projetos ligados) só pode sair. --}}
+{{-- Sem permissão (16/11/2026): a conta entrou, mas o perfil não libera esta parte. Quem vê o quadro volta
+     para ele; quem não vê (ex.: perfil ainda sem projetos ligados) só pode sair. --}}
 @php
   $usuario = auth()->user();
-  $temArea = $usuario && ($usuario->pode('ver_quadro') || $usuario->pode('ver_registro'));
+  $temArea = $usuario?->pode('ver_quadro') ?? false;
 @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">

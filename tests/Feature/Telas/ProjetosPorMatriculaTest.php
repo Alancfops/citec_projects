@@ -7,7 +7,6 @@ use App\Livewire\BuscaProjetos;
 use App\Livewire\FormularioProjeto;
 use App\Livewire\ObservacaoProjeto;
 use App\Livewire\QuadroProjetos;
-use App\Livewire\RegistroProjetos;
 use App\Livewire\UsuariosPermissoes;
 use App\Models\Projeto;
 use App\Models\Usuario;
@@ -17,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Desenvolvedor e Cliente (16/11/2026): entram pelo login acadêmico e veem o quadro e o registro de sempre,
+// Desenvolvedor e Cliente (16/11/2026): entram pelo login acadêmico e veem o quadro de sempre,
 // mas só com os projetos que têm a matrícula ou o usuário CESMAC deles.
 class ProjetosPorMatriculaTest extends TestCase
 {
@@ -104,23 +103,6 @@ class ProjetosPorMatriculaTest extends TestCase
 
         $this->assertSame([$this->meu->id], $tela->viewData('projetos')->pluck('id')->all());
         $tela->call('abrir', $this->outro->id)->assertNotDispatched('abrir-projeto')->assertNoRedirect();
-    }
-
-    public function test_registro_mostra_so_os_concluidos_ligados(): void
-    {
-        $concluidos = Projeto::where('status', 'concluido')->orderBy('id')->take(2)->get();
-        $this->assertCount(2, $concluidos);
-        [$meuConcluido, $outroConcluido] = [$concluidos[0], $concluidos[1]];
-        $meuConcluido->update(['logins_texto' => self::MATRICULA]);
-        $this->entrarComoAluno('cliente');
-
-        $tela = Livewire::test(RegistroProjetos::class, ['quadro' => $meuConcluido->quadro]);
-
-        $this->assertContains($meuConcluido->id, $tela->viewData('projetos')->pluck('id')->all());
-        $this->assertNotContains($outroConcluido->id, $tela->viewData('projetos')->pluck('id')->all());
-        $this->assertSame(1, array_sum($tela->viewData('contagens')));
-        Livewire::withQueryParams(['projeto' => $outroConcluido->id])->test(RegistroProjetos::class, ['quadro' => $outroConcluido->quadro])
-            ->assertViewHas('aberto', null);
     }
 
     public function test_anexo_de_projeto_de_fora_nao_abre(): void

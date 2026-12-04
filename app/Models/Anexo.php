@@ -28,10 +28,12 @@ class Anexo extends Model
         static::deleted(fn (Anexo $anexo) => $anexo->apagarArquivo());
     }
 
-    // Nome e conteúdo conferidos (extensions + mimes). O formulário de registro usa só ['docx'].
-    public static function regrasArquivo(array $extensoes = self::EXTENSOES): array
+    // Nome e conteúdo conferidos (extensions + mimes).
+    public static function regrasArquivo(): array
     {
-        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.implode(',', $extensoes), 'mimes:'.implode(',', $extensoes)];
+        $extensoes = implode(',', self::EXTENSOES);
+
+        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.$extensoes, 'mimes:'.$extensoes];
     }
 
     // Só http/https: o endereço vira um link clicável (nada de javascript:).
@@ -132,27 +134,10 @@ class Anexo extends Model
 
     // --- Quem vê ---
 
-    // O formulário de registro confirmado traz CPF, endereço e telefone dos autores (LGPD): só quem muda o
-    // registro (CITEC e Equipe de registro) abre o arquivo. Os outros anexos, quem vê o projeto.
-    public const PERMISSAO_FORMULARIO = 'mudar_etapas_registro';
-
-    public function ehFormularioRegistro(): bool
-    {
-        return RegistroSoftware::where('anexo_id', $this->id)->exists();
-    }
-
-    // O certificado de registro do INPI: enviar, trocar, apelidar e remover só com mudar_etapas_registro.
-    public const PERMISSAO_CERTIFICADO = 'mudar_etapas_registro';
-
-    public function ehCertificadoRegistro(): bool
-    {
-        return Projeto::where('certificado_anexo_id', $this->id)->exists();
-    }
-
+    // Quem vê o projeto abre os anexos dele.
     public function podeSerAbertoPor(Usuario $usuario): bool
     {
-        return ($usuario->pode(self::PERMISSAO_FORMULARIO) || ! $this->ehFormularioRegistro())
-            && $this->projeto->visivelPara($usuario);
+        return $this->projeto->visivelPara($usuario);
     }
 
     // --- Exibição ---

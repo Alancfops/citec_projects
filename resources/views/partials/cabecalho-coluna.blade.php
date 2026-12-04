@@ -1,4 +1,4 @@
-{{-- Cabeçalho de uma coluna dos kanbans (desenvolvimento e registro): número (ou ✓ na última), nome e contagem.
+{{-- Cabeçalho de uma coluna dos kanbans: número (ou ✓ na última), nome e contagem.
      O nome é o link que expande a etapa (drill-down); expandida, vira só o título. --}}
 <header class="flex items-center gap-2 px-3.5 pt-3 pb-3">
   <h2 id="{{ $idTitulo }}" class="flex min-w-0 items-center gap-2 text-xs font-extrabold text-slate-900 2xl:text-[0.8125rem]">
