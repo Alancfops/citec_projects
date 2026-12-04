@@ -3,6 +3,7 @@
 namespace Tests\Feature\Telas;
 
 use App\Livewire\QuadroProjetos;
+use App\Models\Projeto;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -42,7 +43,7 @@ class CelularTest extends TestCase
 
         $janela = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
         $this->assertSame(5, $janela->filter('input[type=radio][wire\\:model\\.live=status]')->count());
-        $this->assertSame(6, $janela->filter('input[type=checkbox][wire\\:model\\.live=finalidades]')->count());
+        $this->assertSame(count(Projeto::FINALIDADES) + 1, $janela->filter('input[type=checkbox][wire\\:model\\.live=finalidades]')->count());
         $this->assertMatchesRegularExpression('/Ver \d+ projetos?/', $janela->filter('#ver-projetos')->text());
     }
 

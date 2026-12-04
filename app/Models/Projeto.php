@@ -29,12 +29,13 @@ class Projeto extends Model
     public const ROTULOS_FINALIDADE = [
         'tcc' => 'TCC',
         'mestrado' => 'Mestrado',
+        'doutorado' => 'Doutorado',
         'pos_graduacao' => 'Pós-graduação',
         'uso_interno' => 'Uso interno',
         'outro' => 'Outro',
     ];
 
-    public const FINALIDADES = ['tcc', 'mestrado', 'pos_graduacao', 'uso_interno', 'outro'];
+    public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'];
 
     public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];
