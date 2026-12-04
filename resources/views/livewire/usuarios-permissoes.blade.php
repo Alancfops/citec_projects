@@ -31,10 +31,6 @@
   </header>
 
   <main class="mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-4 pt-6 pb-12 md:px-8 md:pt-7">
-    <p id="aviso-previa" class="mb-5 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
-      <strong>Em construção:</strong> as contas já são de verdade (quem você cadastra recebe a senha por email), mas os perfis ainda são de exemplo: por enquanto todo mundo que entra vê o sistema inteiro, e perfis novos montados aqui não são salvos.
-    </p>
-
     <div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
       <div>
         <span class="sobretitulo">Administração</span>

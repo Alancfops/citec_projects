@@ -62,7 +62,7 @@ class PreviaAcessos
                 'permissoes' => ['ver_quadro', 'mudar_etapas', ...$etapas, 'importar', 'exportar', ...$gerais]],
             ['id' => 'design', 'nome' => 'Equipe de design', 'cor' => 'verde', 'travado' => false,
                 'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', ...$gerais]],
-            ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'roxo', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
+            ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
                 'permissoes' => ['ver_quadro', ...$gerais]],
             ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
                 'permissoes' => ['ver_quadro', 'observacoes']],
