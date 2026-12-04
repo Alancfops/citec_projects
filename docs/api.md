@@ -1,5 +1,7 @@
 # API do Hub de Aplicativos
 
+> **Fora da primeira versão (04/12/2026).** A API saiu junto com o registro de software e está guardada na branch `feat/registro`. Este documento descreve como ela funciona lá.
+
 API pública, **só de leitura**, que o site do **Hub de Aplicativos** usa para mostrar os softwares desenvolvidos no CITEC. Ela devolve os dados em JSON e as imagens (logo e prints) direto pelo endereço da foto.
 
 - **Endereço base:** `https://<servidor-do-gerenciador>/api/aplicativos`. Em desenvolvimento: `http://localhost:3001/api/aplicativos`.
