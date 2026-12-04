@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Painel de dados (rascunho de 24/11/2026): números do sistema em gráficos, por ora só para a CITEC.
+// Painel de dados: números do sistema em gráficos, por ora só para a CITEC (sem o registro de software).
 // Testes de fumaça: acesso e as contagens principais com os dados de exemplo (2026.1 e 2026.2, vigente 2026.2).
 class PainelDadosTest extends TestCase
 {
@@ -28,8 +28,6 @@ class PainelDadosTest extends TestCase
 
     public function test_contagens_principais_de_todos_os_semestres(): void
     {
-        $agilPlack = $this->projetoChamado('AgilPlack');
-        $agilPlack->forceFill(['etapa_registro' => 'registrado'])->save();
         $this->projetoChamado('Dea+')->forceFill(['curso_setor_solicitante' => ' mpps '])->save();
 
         $componente = Livewire::test(PainelDados::class);
@@ -42,11 +40,7 @@ class PainelDadosTest extends TestCase
         $this->assertSame(5, $numeros['concluidos']);
         $this->assertSame(31, $numeros['percentualConcluidos']);
 
-        $this->assertSame(['envio_documentacao' => 4, 'analise_documentacao' => 0, 'confirmacao_inpi' => 0, 'analise_inpi' => 0, 'registrado' => 1],
-            array_column($numeros['registro']['fases'], 'total', 'chave'));
-        $this->assertSame(4, $numeros['registro']['aguardando']);
-        $this->assertSame(1, $numeros['registro']['registrados']);
-        $this->assertSame(0, $numeros['registro']['comCertificado']);
+        $this->assertArrayNotHasKey('registro', $numeros);
 
         // MPPS e " mpps " viram uma área só; o resto além das 6 maiores vai para "Outros".
         $this->assertSame(['rotulo' => 'Sistemas de Informação', 'total' => 3, 'outros' => false], $numeros['areas'][0]);
@@ -110,9 +104,10 @@ class PainelDadosTest extends TestCase
         $html = $this->get(route('painel-dados'))->getContent();
 
         $this->assertSeletor($html, '#link-painel-dados[aria-current=page]', 1);
-        foreach (['Situação dos projetos', 'Projetos por área solicitante', 'Caminho do registro no INPI', 'Projetos por semestre', 'Finalidade', 'Taxa de conclusão por semestre'] as $titulo) {
+        foreach (['Situação dos projetos', 'Projetos por área solicitante', 'Projetos por semestre', 'Finalidade', 'Taxa de conclusão por semestre'] as $titulo) {
             $this->assertSeletor($html, '#painel-dados section h2', 1, $titulo);
         }
+        $this->assertSeletor($html, '#titulo-registro', 0);
         $this->assertSeletor($html, '#painel-dados [x-data^="grafico("] canvas[role=img]', 5);
         $this->assertSeletor($html, '#nota-taxa', 1, 'O semestre 2026.2 (vigente) fica de fora até terminar.');
         $this->assertSeletor($html, '#painel-vazio', 0);

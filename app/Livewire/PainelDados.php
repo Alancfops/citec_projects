@@ -8,7 +8,7 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-// Painel de dados (rascunho de 24/11/2026): os números do sistema em gráficos para o chefe, a coordenação e
+// Painel de dados: os números do sistema em gráficos para o chefe, a coordenação e
 // parceiros. Só leitura; a permissão (ver_painel_dados, por ora só CITEC) é conferida na rota.
 class PainelDados extends Component
 {
@@ -19,7 +19,7 @@ class PainelDados extends Component
     public function render(): View
     {
         $quadros = Quadro::orderBy('semestre')
-            ->withCount(['projetos', 'projetos as concluidos_count' => fn ($projetos) => $projetos->emRegistro()])
+            ->withCount(['projetos', 'projetos as concluidos_count' => fn ($projetos) => $projetos->where('projetos.status', 'concluido')])
             ->get();
         $filtrado = ctype_digit((string) $this->semestre) ? $quadros->firstWhere('id', (int) $this->semestre) : null;
 

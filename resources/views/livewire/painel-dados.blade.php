@@ -6,7 +6,6 @@
   $proximo = \App\Models\Quadro::proximoSemestreSugerido();
   $semestreVigente = \App\Models\Quadro::semestrePara(today());
 
-  $registro = $numeros['registro'];
   $vazio = $numeros['total'] === 0;
   $escopo = $semestreFiltrado ? "Semestre {$semestreFiltrado}" : 'Todos os semestres';
 
@@ -41,13 +40,12 @@
       'series' => [['rotulo' => 'Taxa de conclusão', 'valores' => array_column($numeros['taxaConclusao'], 'percentual'), 'cor' => 'primaria']],
     ],
   ];
-  $maiorFase = max(1, ...array_column($registro['fases'], 'total'));
   $cartao = 'min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[var(--shadow-cartao)] sm:p-5';
 @endphp
-{{-- Painel de dados (rascunho de 24/11/2026, ver App\Livewire\PainelDados): os números do sistema para o chefe,
-     a coordenação e parceiros. Quatro cartões de resumo e seis gráficos (Chart.js, resources/js/graficos.js;
-     o caminho do registro é HTML). O filtro de semestre fica na URL. Celular: cartões 2 por linha, gráficos
-     em uma coluna; computador: 4 cartões e gráficos 2 a 2. --}}
+{{-- Painel de dados (App\Livewire\PainelDados): os números do sistema para o chefe, a coordenação e
+     parceiros. Dois cartões de resumo e cinco gráficos (Chart.js, resources/js/graficos.js). O filtro de
+     semestre fica na URL. Cartões sempre lado a lado; gráficos em uma coluna no celular e 2 a 2 a partir
+     do md, com a taxa de conclusão (série no tempo) ocupando a linha inteira no fim. --}}
 <div class="flex min-h-dvh" x-data="{ menu: false, novoSemestre: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
   @include('partials.menu-lateral', ['area' => 'painel'])
 
@@ -107,12 +105,10 @@
         @endif
       </section>
     @else
-      <section aria-label="Resumo" class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Resumo" class="mt-6 grid grid-cols-2 gap-3">
         @foreach ([
           ['Projetos', $numeros['total'], $semestreFiltrado ? "em {$semestreFiltrado}" : 'em '.$numeros['semestres'].' '.($numeros['semestres'] === 1 ? 'semestre' : 'semestres'), 'border-t-primary'],
           ['Concluídos', $numeros['concluidos'], $numeros['percentualConcluidos'].'% do total', 'border-t-emerald-600'],
-          ['Aguardando registro', $registro['aguardando'], 'enviados ao INPI ou em preparo', 'border-t-accent'],
-          ['Registrados no INPI', $registro['registrados'], 'com certificado enviado: '.$registro['comCertificado'], 'border-t-slate-300'],
         ] as $indice => [$rotulo, $valor, $detalhe, $borda])
           <div wire:key="resumo-{{ $indice }}" class="min-w-0 rounded-lg border border-t-4 border-slate-200 {{ $borda }} bg-white px-3.5 py-3 shadow-[var(--shadow-cartao)] sm:px-4 sm:py-3.5">
             <p class="text-xs font-semibold text-slate-600">{{ $rotulo }}</p>
@@ -153,26 +149,6 @@
           </div>
         </section>
 
-        {{-- Caminho do registro: barras em HTML, uma por fase; a última (registrado) em verde. No celular o
-             nome da fase fica em cima da barra. --}}
-        <section class="{{ $cartao }}" aria-labelledby="titulo-registro">
-          <h2 id="titulo-registro" class="text-[0.9375rem] font-extrabold text-slate-900">Caminho do registro no INPI</h2>
-          <p class="mt-0.5 text-xs text-slate-600">Projetos concluídos em cada fase</p>
-          <ol class="mt-4 flex flex-col gap-3 sm:gap-2.5">
-            @foreach ($registro['fases'] as $fase)
-              @php $final = $loop->last; @endphp
-              <li wire:key="fase-{{ $fase['chave'] }}" class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-[0.8125rem] sm:grid-cols-[11rem_1fr_2rem]">
-                <span class="min-w-0 text-slate-700">{{ $fase['rotulo'] }}</span>
-                <span aria-hidden="true" class="col-span-2 row-start-2 h-5 overflow-hidden rounded bg-slate-100 sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                  <span class="block h-full rounded {{ $final ? 'bg-emerald-600' : 'bg-primary' }} {{ $fase['total'] > 0 ? 'min-w-1' : '' }}" style="width: {{ round($fase['total'] * 100 / $maiorFase, 1) }}%"></span>
-                </span>
-                <span class="text-right font-bold text-slate-900 tabular-nums sm:col-start-3">{{ $fase['total'] }}</span>
-              </li>
-            @endforeach
-          </ol>
-          <p class="mt-4 text-xs text-slate-600"><span class="tabular-nums">{{ $registro['aguardando'] }}</span> aguardando · <span class="tabular-nums">{{ $registro['registrados'] }}</span> {{ $registro['registrados'] === 1 ? 'registrado' : 'registrados' }}</p>
-        </section>
-
         <section class="{{ $cartao }}" aria-labelledby="titulo-semestres">
           <h2 id="titulo-semestres" class="text-[0.9375rem] font-extrabold text-slate-900">Projetos por semestre</h2>
           <p class="mt-0.5 text-xs text-slate-600">Total e concluídos{{ $semestreFiltrado ? ', em todos os semestres' : '' }}</p>
@@ -193,7 +169,7 @@
           </div>
         </section>
 
-        <section class="{{ $cartao }}" aria-labelledby="titulo-taxa">
+        <section class="{{ $cartao }} md:col-span-2" aria-labelledby="titulo-taxa">
           <h2 id="titulo-taxa" class="text-[0.9375rem] font-extrabold text-slate-900">Taxa de conclusão por semestre</h2>
           <p class="mt-0.5 text-xs text-slate-600">Concluídos ÷ projetos do semestre{{ $semestreFiltrado ? ', em todos os semestres' : '' }}</p>
           @if ($numeros['taxaConclusao'] === [])

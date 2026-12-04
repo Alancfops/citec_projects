@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-// Números do Painel de dados (rascunho de 24/11/2026). Cada bloco é uma consulta agrupada no banco; só o
+// Números do Painel de dados. Cada bloco é uma consulta agrupada no banco; só o
 // semestre filtrado ($quadro, null = todos) muda o que entra, menos "por semestre" e a taxa, que são de todos.
 class NumerosDoPainel
 {
@@ -37,7 +37,6 @@ class NumerosDoPainel
             'status' => $status,
             'concluidos' => $concluidos,
             'percentualConcluidos' => self::percentual($concluidos, $total),
-            'registro' => $this->registro(),
             'areas' => $this->areas(),
             'finalidades' => $this->finalidades(),
             'porSemestre' => $porSemestre,
@@ -65,26 +64,6 @@ class NumerosDoPainel
         return array_map(fn (string $status) => [
             'chave' => $status, 'rotulo' => Projeto::ROTULOS_STATUS[$status], 'total' => (int) ($contagens[$status] ?? 0),
         ], self::ORDEM_STATUS);
-    }
-
-    // Só os concluídos; etapa vazia conta como a primeira (a mesma regra de Projeto::etapaRegistro).
-    private function registro(): array
-    {
-        $fase = "coalesce(projetos.etapa_registro, '".Projeto::ETAPAS_REGISTRO[0]."')";
-        $linhas = $this->projetos()->emRegistro()->toBase()
-            ->selectRaw("{$fase} AS fase, count(*) AS total, count(projetos.certificado_anexo_id) AS com_certificado")
-            ->groupByRaw($fase)->get()->keyBy('fase');
-        $fases = array_map(fn (string $etapa) => [
-            'chave' => $etapa, 'rotulo' => Projeto::ROTULOS_ETAPA_REGISTRO[$etapa], 'total' => (int) ($linhas[$etapa]->total ?? 0),
-        ], Projeto::ETAPAS_REGISTRO);
-        $registrados = (int) ($linhas['registrado']->total ?? 0);
-
-        return [
-            'fases' => $fases,
-            'aguardando' => array_sum(array_column($fases, 'total')) - $registrados,
-            'registrados' => $registrados,
-            'comCertificado' => (int) ($linhas['registrado']->com_certificado ?? 0),
-        ];
     }
 
     // O banco agrupa pelo texto sem espaços nas pontas; aqui juntam-se os que só mudam na caixa (MPPS e mpps),
