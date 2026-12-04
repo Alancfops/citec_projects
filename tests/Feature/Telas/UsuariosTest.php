@@ -35,9 +35,28 @@ class UsuariosTest extends TestCase
         $this->assertSeletor($html, '#conta-menu', 1, '/Equipe CITEC.*Perfil CITEC/s');
     }
 
+    // 04/12/2026: a etiqueta do Desenvolvedor fica na cor padrão; o roxo continua entre as cores escolhíveis.
+    public function test_perfil_desenvolvedor_usa_a_cor_padrao(): void
+    {
+        $desenvolvedor = collect(PreviaAcessos::perfis())->firstWhere('id', 'desenvolvedor');
+
+        $this->assertSame('cinza', $desenvolvedor['cor']);
+        $this->assertArrayHasKey('roxo', PreviaAcessos::CORES);
+    }
+
     public function test_menu_das_outras_telas_leva_para_usuarios(): void
     {
         $this->assertSeletor($this->get('/')->getContent(), '#conta-menu a[href="'.route('usuarios').'"]', 1);
+    }
+
+    // 04/12/2026: saiu o aviso de "Em construção" do topo da tela.
+    public function test_tela_nao_mostra_aviso_de_em_construcao(): void
+    {
+        $html = $this->get(route('usuarios'))->assertOk()->getContent();
+
+        $this->assertSeletor($html, '#aviso-previa', 0);
+        $this->assertStringNotContainsString('Em construção', $html);
+        $this->assertStringNotContainsString('Em construção', $this->get(route('usuarios', ['aba' => 'perfis']))->assertOk()->getContent());
     }
 
     public function test_quem_nao_gerencia_usuarios_nao_ve_nem_abre_a_tela(): void
