@@ -41,11 +41,9 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
   - Antes de gravar, o sistema pergunta "Você tem certeza?".
   - A confirmação vira um selo e um recado. Só a CITEC pode desfazer.
 
-### Registro de software
-- Os projetos concluídos do semestre aparecem na área **Registro**, com tabela ou colunas pela etapa do INPI: Envio da documentação → Análise da documentação e pagamento → Confirmação INPI → Análise do INPI → Registrado.
-- A equipe de registro envia o **formulário de registro (.docx)**. O sistema lê os dados, mostra uma prévia e cruza os autores com os devs do projeto antes de gravar.
-- O registro tem a própria exportação (CSV, Excel ou PDF), hoje só para a CITEC.
-- O formulário tem dados pessoais (CPF, endereço, celular). Por causa da **LGPD**, só a CITEC e a Equipe de registro conseguem vê-lo e baixá-lo.
+### Registro de software (fora da primeira versão)
+- Desde 04/12/2026, a primeira versão em produção vai **sem o registro de software**: a área de registro com as etapas do INPI, o certificado, o formulário do NIT, a API do Hub de Aplicativos e as Fotos do Hub.
+- O código está guardado na branch `feat/registro`. As tabelas e colunas do registro continuam no banco, sem uso, para o registro voltar só com um merge.
 
 ### Planilhas
 - **Importação** das planilhas do setor (CSV ou Excel), com prévia antes de gravar. Linhas do mesmo projeto viram um projeto só, e um projeto que já existe ganha só os alunos e as matrículas que faltam.
@@ -95,15 +93,14 @@ O que cada pessoa faz depende do perfil. Cada ação é conferida no servidor, e
 
 | Perfil | O que faz |
 |---|---|
-| **CITEC** | Tudo: criar, editar, excluir e transferir projetos, criar semestres, exportar o registro, gerenciar usuários, abrir o modo apresentação e desfazer confirmações do cliente. Não pode ser alterado, para ninguém se trancar do lado de fora. |
+| **CITEC** | Tudo: criar, editar, excluir e transferir projetos, criar semestres, gerenciar usuários, abrir o modo apresentação e desfazer confirmações do cliente. Não pode ser alterado, para ninguém se trancar do lado de fora. |
 | **Professora de TCC** | Vê o quadro, muda todas as etapas, importa e exporta, escreve recados e anexa. |
 | **Equipe de design** | Vê o quadro e muda só as etapas **Requisitos** e **Prototipagem**. Também escreve recados e anexa. |
-| **Equipe de registro** | Vê só a área de registro, muda as etapas do registro e envia e baixa o formulário (.docx). Também escreve recados e anexa. |
-| **Desenvolvedor** | Vê **só os projetos com a matrícula dele**, no quadro e no registro. Escreve recados e anexa. |
+| **Desenvolvedor** | Vê **só os projetos com a matrícula dele**. Escreve recados e anexa. |
 | **Cliente** | Vê **só os projetos com o login dele**. Escreve recados e faz as confirmações do cliente. |
 | **Personalizado** | A CITEC liga as permissões uma a uma. Uma conta externa com esse perfil aparece nos recados como **"Visitante"**. |
 
-**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, registro, link direto para o projeto, anexos e exportação.
+**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, link direto para o projeto, anexos e exportação.
 
 ## Modelo de dados
 
@@ -120,7 +117,6 @@ classDiagram
         curso_setor_solicitante, orientador
         finalidade: enum
         status: enum
-        etapa_registro: enum
     }
     class Etapa {
         nome: enum
@@ -131,9 +127,6 @@ classDiagram
     }
     class Anexo {
         nome, caminho, url, apelido
-    }
-    class RegistroSoftware {
-        dados lidos do formulário .docx
     }
     class ConfirmacaoCliente {
         tipo: prototipo | apresentacao
@@ -149,7 +142,6 @@ classDiagram
     Projeto "1" --> "5" Etapa
     Projeto "1" --> "0..*" Recado
     Projeto "1" --> "0..*" Anexo
-    Projeto "1" --> "0..1" RegistroSoftware
     Projeto "1" --> "0..2" ConfirmacaoCliente
     Usuario "0..1" --> "0..*" Recado : escreve
     Usuario "0..1" --> "0..*" ConfirmacaoCliente : confirma

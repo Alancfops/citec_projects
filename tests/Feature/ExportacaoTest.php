@@ -102,16 +102,15 @@ class ExportacaoTest extends TestCase
         $this->assertStringStartsWith('%PDF', $resposta->getContent());
     }
 
-    private function htmlPdf(bool $registro = false, string $resumo = '3 de 12 projetos · Status: Concluído'): string
+    private function htmlPdf(string $resumo = '3 de 12 projetos · Status: Concluído'): string
     {
         $quadro = $this->quadroDoSemestre('2026.2');
 
         return view('exportacao.pdf', [
             'quadro' => $quadro,
             'projetos' => $quadro->projetos()->with('etapas')->get(),
-            'titulo' => $registro ? 'Registro de software · 2026.2' : 'Projetos do semestre 2026.2',
+            'titulo' => 'Projetos do semestre 2026.2',
             'resumo' => $resumo,
-            'registro' => $registro,
         ])->render();
     }
 
@@ -129,14 +128,6 @@ class ExportacaoTest extends TestCase
     {
         $titulos = $this->assertSeletor($this->htmlPdf(), 'table.projetos thead th', 7)->each(fn ($th) => trim($th->text()));
         $this->assertSame(['Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Status'], $titulos);
-    }
-
-    public function test_pdf_do_registro_tem_etapa_do_registro(): void
-    {
-        $html = $this->htmlPdf(registro: true);
-        $this->assertSame('Etapa do registro', trim($this->assertSeletor($html, 'table.projetos thead th', 7)->last()->text()));
-        $this->assertSeletor($html, '.pilula', 0);
-        $this->assertSeletor($html, 'h1', 1, '/Registro de software · 2026\.2/');
     }
 
     public function test_pdf_baixado_leva_titulo_e_resumo_do_filtro(): void
@@ -159,47 +150,6 @@ class ExportacaoTest extends TestCase
 
         $this->get(route('importacao.modelo', 'xlsx'))->assertOk();
         $this->get('/importacao/modelo.pdf')->assertNotFound();
-    }
-
-    // --- Registro de software ---
-
-    private function registro(array $parametros = []): array
-    {
-        $quadro = $this->quadroDoSemestre('2026.2');
-
-        return $this->linhasCsv($this->get(route('quadros.registro.exportar', ['quadro' => $quadro, 'formato' => 'csv', ...$parametros]))
-            ->assertOk()->assertDownload('registro-2026.2.csv')->streamedContent());
-    }
-
-    public function test_exporta_o_registro_em_csv_com_etapa_do_registro(): void
-    {
-        $esperados = $this->quadroDoSemestre('2026.2')->projetos()->getQuery()->emRegistro()->orderBy('nome')->pluck('nome')->all();
-        $linhas = $this->registro();
-
-        $this->assertNotEmpty($esperados);
-        $this->assertSame(['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Etapa do registro'], $linhas[1]);
-        $this->assertSame('Registro de software 2026.2. '.count($esperados).' projetos.', $linhas[0][0]);
-        $this->assertEqualsCanonicalizing($esperados, array_column(array_slice($linhas, 2), 1));
-        $this->assertSame('Envio da documentação', $linhas[2][8]);
-    }
-
-    public function test_exportacao_do_registro_respeita_busca_e_etapa(): void
-    {
-        $projeto = $this->quadroDoSemestre('2026.2')->projetos()->getQuery()->emRegistro()->orderBy('nome')->first();
-        $projeto->moverRegistroPara('confirmacao_inpi');
-
-        $linhas = $this->registro(['etapa' => 'confirmacao_inpi']);
-        $this->assertSame([$projeto->nome], array_column(array_slice($linhas, 2), 1));
-        $this->assertStringContainsString('Etapa: Confirmação INPI', $linhas[0][0]);
-        $this->assertSame([], array_slice($this->registro(['q' => 'zzzz-nada']), 2));
-    }
-
-    public function test_pdf_e_excel_do_registro(): void
-    {
-        $quadro = $this->quadroDoSemestre('2026.2');
-        $pdf = $this->get(route('quadros.registro.exportar', ['quadro' => $quadro, 'formato' => 'pdf']))->assertOk();
-        $this->assertStringStartsWith('%PDF', $pdf->getContent());
-        $this->get(route('quadros.registro.exportar', ['quadro' => $quadro, 'formato' => 'xlsx']))->assertOk()->assertDownload('registro-2026.2.xlsx');
     }
 
     // --- Aviso antes de exportar ---
@@ -228,12 +178,5 @@ class ExportacaoTest extends TestCase
 
         $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $this->quadroDoSemestre('2026.2'), 'formato' => 'csv', 'q' => 'zzzz-nada']))->streamedContent());
         $this->assertCount(2, $linhas, 'resumo + cabeçalho, nenhum projeto');
-    }
-
-    public function test_registro_tem_botao_exportar_com_aviso(): void
-    {
-        $html = $this->get(route('registro'))->getContent();
-        $this->assertSeletor($html, '[data-aviso-exportacao]', 1, '/Vai exportar/');
-        $this->assertStringContainsString('/registro/exportar/pdf', $this->assertSeletor($html, 'input[name=formato][value=pdf]', 1)->attr('data-filtrado'));
     }
 }

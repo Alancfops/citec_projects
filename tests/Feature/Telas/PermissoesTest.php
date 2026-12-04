@@ -5,11 +5,9 @@ namespace Tests\Feature\Telas;
 use App\Livewire\AnexosProjeto;
 use App\Livewire\EtapasProjeto;
 use App\Livewire\FormularioProjeto;
-use App\Livewire\FormularioRegistro;
 use App\Livewire\ImportarProjetos;
 use App\Livewire\ObservacaoProjeto;
 use App\Livewire\QuadroProjetos;
-use App\Livewire\RegistroProjetos;
 use App\Livewire\TransferirProjeto;
 use App\Models\Projeto;
 use App\Models\Usuario;
@@ -70,23 +68,20 @@ class PermissoesTest extends TestCase
 
         $this->get('/')->assertOk();
         $this->get("/quadros/{$quadro->id}")->assertOk();
-        $this->get('/registro')->assertForbidden();
-        $this->get("/quadros/{$quadro->id}/registro")->assertForbidden();
         $this->get("/quadros/{$quadro->id}/exportar/csv")->assertForbidden();
-        $this->get("/quadros/{$quadro->id}/registro/exportar/csv")->assertForbidden();
         $this->get('/importacao/modelo.csv')->assertForbidden();
         $this->post('/quadros', ['semestre' => '2027.1'])->assertForbidden();
         $this->get('/usuarios')->assertForbidden();
     }
 
-    public function test_quem_so_ve_o_registro_cai_nele_ao_abrir_a_raiz(): void
+    // Conta antiga só com as chaves do registro (saiu em 12/2026): fica como quem não vê nada.
+    public function test_quem_so_tinha_o_registro_ve_o_aviso_de_sem_acesso(): void
     {
-        $this->entrarComPermissoes(['ver_registro']);
+        $this->entrarComPermissoes(['ver_registro', 'exportar_registro']);
         $quadro = $this->quadroDoSemestre('2026.2');
 
-        $this->get('/')->assertRedirect(route('registro'));
+        $this->get('/')->assertForbidden();
         $this->get("/quadros/{$quadro->id}")->assertForbidden();
-        $this->get('/registro')->assertOk();
     }
 
     public function test_conta_sem_nenhuma_area_ve_aviso_com_botao_de_sair(): void
@@ -155,11 +150,9 @@ class PermissoesTest extends TestCase
         Livewire::test(FormularioProjeto::class, ['quadro' => $quadro])->assertForbidden();
         Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])->assertForbidden();
         Livewire::test(TransferirProjeto::class, ['projeto' => $projeto])->assertForbidden();
-        Livewire::test(FormularioRegistro::class, ['projeto' => $projeto])->call('confirmar')->assertForbidden();
         // O envio é recusado antes de o arquivo chegar à pasta temporária.
         $arquivo = [['name' => 'termo.pdf', 'size' => 1000, 'type' => 'application/pdf']];
         Livewire::test(AnexosProjeto::class, ['projeto' => $projeto])->call('_startUpload', 'arquivo', $arquivo, false)->assertForbidden();
-        Livewire::test(FormularioRegistro::class, ['projeto' => $projeto])->call('_startUpload', 'arquivo', $arquivo, false)->assertForbidden();
 
         $this->assertSame(0, $projeto->recados()->where('texto', 'oi')->count());
         $this->assertSame(0, $projeto->anexos()->count());
@@ -180,7 +173,6 @@ class PermissoesTest extends TestCase
         $this->assertSeletor($html, 'a[wire\:click\.prevent=importar]', 0);
         $this->assertSeletor($html, '[aria-controls=janela-exportar]', 0);
         $this->assertSeletor($html, '#excluir-semestre', 0);
-        $this->assertSeletor($html, 'a[href="'.route('quadros.registro', $projeto->quadro_id).'"]', 0);
     }
 
     // --- Perfis prontos ---
@@ -194,39 +186,5 @@ class PermissoesTest extends TestCase
         $this->assertSame('concluido', $projeto->fresh()->status);
         Livewire::withQueryParams(['projeto' => $projeto->id])->test(QuadroProjetos::class)->call('excluir')->assertForbidden();
         $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '[role=dialog] button[wire\:click=excluir]', 0);
-    }
-
-    public function test_registro_so_muda_etapa_do_registro_com_a_permissao(): void
-    {
-        $concluido = Projeto::where('status', 'concluido')->firstOrFail();
-        $quadro = $concluido->quadro;
-
-        $this->entrarComPermissoes(['ver_registro']);
-        Livewire::test(RegistroProjetos::class, ['quadro' => $quadro])->call('moverRegistro', $concluido->id, 'registrado')->assertForbidden();
-
-        $this->entrarComo('marina.costa@cesmac.edu.br'); // Equipe de registro
-        Livewire::test(RegistroProjetos::class, ['quadro' => $quadro])->call('moverRegistro', $concluido->id, 'registrado')->assertOk();
-    }
-
-    public function test_registro_ignora_paineis_que_nao_sao_dele_ou_sem_permissao(): void
-    {
-        $this->entrarComo('marina.costa@cesmac.edu.br'); // Equipe de registro: sem editar projetos
-        $concluido = Projeto::where('status', 'concluido')->firstOrFail();
-
-        foreach (['novo', 'importar'] as $painel) {
-            Livewire::withQueryParams(['painel' => $painel])->test(RegistroProjetos::class, ['quadro' => $concluido->quadro])->assertSet('painel', '');
-        }
-        Livewire::withQueryParams(['projeto' => $concluido->id, 'painel' => 'editar'])
-            ->test(RegistroProjetos::class, ['quadro' => $concluido->quadro])->assertSet('painel', '');
-        $this->get(route('quadros.registro', ['quadro' => $concluido->quadro_id, 'painel' => 'novo']))->assertOk();
-    }
-
-    public function test_formulario_de_registro_aparece_so_para_leitura_sem_a_permissao(): void
-    {
-        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: vê o quadro, não muda o registro
-        $concluido = Projeto::where('status', 'concluido')->firstOrFail();
-
-        $html = $this->get(route('quadros.show', ['quadro' => $concluido->quadro_id, 'projeto' => $concluido->id]))->assertOk()->getContent();
-        $this->assertSeletor($html, "#registro-arquivo-{$concluido->id}", 0);
     }
 }

@@ -3,11 +3,9 @@
 @php
   $segmento = 'flex h-8 flex-1 items-center justify-center rounded px-3 text-xs font-semibold whitespace-nowrap text-slate-600 peer-not-checked:hover:bg-slate-100 peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-primary';
   $termo = trim($q);
-  $registro = $this->noRegistro();
-  $rota = $registro ? 'quadros.registro' : 'quadros.show';
 @endphp
 <div>
-  <form method="get" action="{{ route($rota, $quadro) }}" role="search" wire:submit="$refresh">
+  <form method="get" action="{{ route('quadros.show', $quadro) }}" role="search" wire:submit="$refresh">
     <input type="hidden" name="painel" value="busca">
     <label for="busca" class="sr-only">Buscar projetos</label>
     <div class="flex h-12 items-center gap-2.5 rounded-lg border border-primary bg-white pr-2 pl-3.5 text-primary ring-3 ring-primary-100">
@@ -28,8 +26,6 @@
         @endforeach
       </fieldset>
 
-      {{-- No registro todos são concluídos: o filtro de status não faz sentido. --}}
-      @unless ($registro)
       <fieldset class="flex flex-wrap gap-1.5">
         <legend class="sr-only">Filtrar por status</legend>
         @foreach (['' => 'Todos'] + \App\Models\Projeto::ROTULOS_STATUS as $valor => $rotulo)
@@ -41,7 +37,6 @@
           </label>
         @endforeach
       </fieldset>
-      @endunless
     </div>
   </form>
 
@@ -52,7 +47,7 @@
         @if ($termo !== '')
           Resultados para <strong class="text-slate-900">“{{ $termo }}”</strong>
         @else
-          {{ $registro ? 'No registro' : 'Projetos' }} {{ $escopo === 'semestre' ? "do semestre {$quadro}" : 'de todos os semestres' }}
+          Projetos {{ $escopo === 'semestre' ? "do semestre {$quadro}" : 'de todos os semestres' }}
         @endif
       </span>
       <strong id="total-busca" class="grid h-6 min-w-6 place-items-center rounded-md bg-primary-100 px-1.5 text-primary-700 tabular-nums">{{ $projetos->total() }}</strong>
@@ -69,7 +64,7 @@
             Tente outro alcance ou outro status.
           @endif
         </span>
-        @if ($status !== '' && ! $registro)
+        @if ($status !== '')
           <a href="{{ route('quadros.show', ['quadro' => $quadro, 'painel' => 'busca', 'busca' => $q, 'busca_escopo' => $escopo === 'todos' ? null : $escopo]) }}"
              wire:click.prevent="$set('status', '')" class="font-semibold text-primary underline">Buscar em todos os status</a>
         @endif
@@ -78,7 +73,7 @@
       <ul id="resultados" class="flex flex-col gap-2">
         @foreach ($projetos as $projeto)
           <li wire:key="resultado-{{ $projeto->id }}">
-            <a href="{{ $registro ? route('quadros.registro', ['quadro' => $projeto->quadro_id, 'q' => $projeto->nome]) : route('quadros.show', ['quadro' => $projeto->quadro, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
+            <a href="{{ route('quadros.show', ['quadro' => $projeto->quadro, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
                class="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <span class="flex min-w-0 flex-1 flex-col gap-1">
                 <strong class="line-clamp-2 text-sm leading-snug text-slate-900">{{ $projeto->nome }}</strong>
@@ -89,11 +84,7 @@
               </span>
               <span class="flex shrink-0 flex-col items-end gap-1.5">
                 <small class="text-xs text-slate-600"><span class="sr-only">Semestre </span><span class="semestre tabular-nums">{{ $projeto->quadro->semestre }}</span></small>
-                @if ($registro)
-                  <span class="rounded border px-1.5 text-[0.6875rem] font-bold {{ \App\Support\Cores::etapaRegistro($projeto->etapaRegistro()) }}">{{ $projeto->rotuloEtapaRegistro() }}</span>
-                @else
-                  @include('projetos.pilula-status', ['projeto' => $projeto])
-                @endif
+                @include('projetos.pilula-status', ['projeto' => $projeto])
               </span>
               <svg aria-hidden="true" class="hidden size-4 shrink-0 text-slate-500 sm:block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>
             </a>
