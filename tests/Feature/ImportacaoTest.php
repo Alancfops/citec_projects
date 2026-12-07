@@ -102,12 +102,12 @@ class ImportacaoTest extends TestCase
     {
         $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])->html();
 
-        $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 12); // CITEC: com a linha das matrículas
+        $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 13); // CITEC: com a linha das matrículas
         $this->assertMatchesRegularExpression('/Projeto.*obrigatória/su', $linhas->eq(0)->text());
         $this->assertMatchesRegularExpression('/Título/', $linhas->eq(0)->text());
         $finalidade = $linhas->reduce(fn ($linha) => str_starts_with(trim($linha->text()), 'Finalidade'))->text();
         $this->assertMatchesRegularExpression('/Categoria/', $finalidade);
-        $this->assertMatchesRegularExpression('/Categoria.*vazio fica sem finalidade/su', $finalidade);
+        $this->assertMatchesRegularExpression('/coluna Finalidade vazia vira TCC; sem essa coluna ou com o nome Categoria, fica sem finalidade/u', $finalidade);
         $this->assertMatchesRegularExpression('/Pendente, Em andamento, Em revisão ou Concluída/', $html);
     }
 
@@ -216,7 +216,7 @@ class ImportacaoTest extends TestCase
 
         $this->assertSame([], $resultado->novos);
         $this->assertSame([], $resultado->existentes);
-        $this->assertSame([['linhas' => [2, 3], 'id' => $antes->id, 'nome' => self::INCLUSAO, 'devs' => ['Thiago'], 'logins' => []]], $resultado->atualizados);
+        $this->assertSame([['linhas' => [2, 3], 'id' => $antes->id, 'nome' => self::INCLUSAO, 'devs' => ['Thiago'], 'logins' => [], 'campos' => [], 'preenchidos' => []]], $resultado->atualizados);
 
         $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($quadro, $resultado->novos, $resultado->atualizados));
         $depois = $antes->fresh();
@@ -385,11 +385,12 @@ class ImportacaoTest extends TestCase
         $this->assertStringNotContainsString('Revisão sobre IA', json_encode($resultado, JSON_UNESCAPED_UNICODE));
     }
 
-    public function test_modelo_tcc_aluno_vai_para_devs_e_finalidade_e_tcc(): void
+    // Sem coluna de finalidade, a finalidade fica vazia: a planilha da CITEC importada depois completa a categoria.
+    public function test_modelo_tcc_aluno_vai_para_devs_e_sem_coluna_de_finalidade_fica_sem_finalidade(): void
     {
         $atributos = $this->analisar([self::CABECALHO_TCC, ['Maria Souza', 'Projeto', 'App X', 'Carlos']])->novos[0]['atributos'];
 
-        $this->assertSame(['Maria Souza', null, 'tcc', 'Carlos'],
+        $this->assertSame(['Maria Souza', null, null, 'Carlos'],
             [$atributos['devs_texto'], $atributos['aluno_solicitante'], $atributos['finalidade'], $atributos['orientador']]);
     }
 
@@ -519,12 +520,12 @@ class ImportacaoTest extends TestCase
         $quadro = $this->quadroDoSemestre('2026.2');
         Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
             ->set('arquivo', $this->csv("ALUNO;TIPO;TÍTULO;ORIENTADOR\nThiago;Projeto;".self::INCLUSAO.";\nNova Dev;Projeto;App Novo;\n"))
-            ->assertSee('Vão ganhar alunos (1)')
-            ->assertSee('+ Thiago')
-            ->assertSee('Importar 1 projeto e atualizar 1')
+            ->assertSee('Vão ser completados (1)')
+            ->assertSeeText('Alunos: Thiago')
+            ->assertSee('Importar 1 projeto e completar 1')
             ->call('importar')
             ->assertSee('1 projeto importado')
-            ->assertSee('1 projeto atualizado');
+            ->assertSee('1 projeto completado');
         $this->assertContains('Thiago', $this->projetoChamado(self::INCLUSAO)->devs_responsaveis);
     }
 

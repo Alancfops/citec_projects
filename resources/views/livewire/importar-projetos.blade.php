@@ -69,7 +69,7 @@
               @endforeach
             </tbody>
           </table>
-          <p>Maiúsculas e acentos no nome da coluna não importam. Projeto que já existe no semestre só ganha os alunos que faltam. Nada é gravado antes de você conferir a prévia.</p>
+          <p>Maiúsculas e acentos no nome da coluna não importam. Projeto que já existe no semestre ganha os alunos que faltam e os campos que estão vazios nele; o que já está preenchido não muda. Nada é gravado antes de você conferir a prévia.</p>
           <p>
             Não tem a planilha pronta? Baixe o modelo:
             <a href="{{ route('importacao.modelo', 'xlsx') }}" class="font-semibold text-primary underline">Excel</a> ou
@@ -98,11 +98,11 @@
       @if ($errosGerais === [])
         <ul class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($novos) }}</span><span class="text-sm text-slate-600">{{ count($novos) === 1 ? 'projeto novo' : 'projetos novos' }}</span></li>
-          <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($atualizados) }}</span><span class="text-sm text-slate-600">{{ count($atualizados) === 1 ? 'ganha alunos' : 'ganham alunos' }}</span></li>
+          <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($atualizados) }}</span><span class="text-sm text-slate-600">{{ count($atualizados) === 1 ? 'completado' : 'completados' }}</span></li>
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-slate-700 tabular-nums">{{ count($existentes) }}</span><span class="text-sm text-slate-600">{{ count($existentes) === 1 ? 'já existe no semestre' : 'já existem no semestre' }}</span></li>
           <li class="bg-white p-3"><span class="block text-2xl font-extrabold tabular-nums {{ $erros ? 'text-red-600' : 'text-slate-700' }}">{{ count($erros) }}</span><span class="text-sm text-slate-600">{{ count($erros) === 1 ? 'linha com erro' : 'linhas com erro' }}</span></li>
         </ul>
-        <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ count($atualizados) === 1 ? '1 ganha alunos' : count($atualizados).' ganham alunos' }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
+        <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ $plural(count($atualizados), 'completado', 'completados') }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
 
         @if ($colunasLidas)
           <div id="colunas-lidas" class="text-sm text-slate-600">
@@ -137,13 +137,30 @@
         @endif
 
         @if ($atualizados)
-          <details class="rounded-lg border border-slate-200 bg-white" open>
-            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900">{{ collect($atualizados)->contains(fn ($item) => $item['logins'] ?? []) ? 'Vão ganhar alunos ou matrículas' : 'Vão ganhar alunos' }} ({{ count($atualizados) }})</summary>
-            <ul class="max-h-64 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 text-sm">
+          <details id="previa-completados" class="rounded-lg border border-slate-200 bg-white" open>
+            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900">Vão ser completados ({{ count($atualizados) }})</summary>
+            <ul class="max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 text-sm">
               @foreach ($atualizados as $atualizado)
-                <li class="flex justify-between gap-3 px-4 py-2" wire:key="atualizado-{{ $atualizado['id'] }}">
-                  <span class="min-w-0 text-slate-900"><span class="block truncate">{{ $atualizado['nome'] }}</span>@if ($atualizado['devs'])<span class="block font-semibold text-primary-700">+ {{ implode(', ', $atualizado['devs']) }}</span>@endif @if ($atualizado['logins'] ?? [])<span class="block font-semibold text-primary-700">+ acesso: {{ implode(', ', $atualizado['logins']) }}</span>@endif</span>
-                  <span class="shrink-0 text-xs text-slate-500">{{ count($atualizado['linhas']) === 1 ? 'linha' : 'linhas' }} {{ implode(', ', $atualizado['linhas']) }}</span>
+                @php
+                  // O que entra no projeto: alunos e matrículas novos e os campos que estavam vazios.
+                  $entra = array_merge(
+                    $atualizado['devs'] ? [['rotulo' => 'Alunos', 'valor' => implode(', ', $atualizado['devs'])]] : [],
+                    ($atualizado['logins'] ?? []) ? [['rotulo' => 'Matrículas', 'valor' => implode(', ', $atualizado['logins'])]] : [],
+                    $atualizado['preenchidos'] ?? [],
+                  );
+                @endphp
+                <li class="px-4 py-2.5" wire:key="atualizado-{{ $atualizado['id'] }}">
+                  <div class="flex justify-between gap-3">
+                    <span class="min-w-0 truncate font-semibold text-slate-900">{{ $atualizado['nome'] }}</span>
+                    <span class="shrink-0 text-xs text-slate-500">{{ count($atualizado['linhas']) === 1 ? 'linha' : 'linhas' }} {{ implode(', ', $atualizado['linhas']) }}</span>
+                  </div>
+                  @if ($entra)
+                    <ul class="mt-1 space-y-0.5 text-[0.8125rem]" aria-label="O que entra em {{ $atualizado['nome'] }}">
+                      @foreach ($entra as $item)
+                        <li class="break-words" wire:key="atualizado-{{ $atualizado['id'] }}-{{ $loop->index }}"><span class="text-slate-600">{{ $item['rotulo'] }}:</span> <span class="font-semibold text-primary-700">{{ $item['valor'] }}</span></li>
+                      @endforeach
+                    </ul>
+                  @endif
                 </li>
               @endforeach
             </ul>
@@ -183,11 +200,11 @@
         @if ($novos || $atualizados)
           <button type="button" wire:click="importar" wire:loading.attr="disabled" class="botao-acao flex-1 cursor-pointer py-2.5">
             @if ($novos && $atualizados)
-              Importar {{ $plural(count($novos), 'projeto', 'projetos') }} e atualizar {{ count($atualizados) }}
+              Importar {{ $plural(count($novos), 'projeto', 'projetos') }} e completar {{ count($atualizados) }}
             @elseif ($novos)
               Importar {{ $plural(count($novos), 'projeto', 'projetos') }}
             @else
-              Atualizar {{ $plural(count($atualizados), 'projeto', 'projetos') }}
+              Completar {{ $plural(count($atualizados), 'projeto', 'projetos') }}
             @endif
           </button>
         @else
@@ -201,7 +218,7 @@
     <section class="flex flex-col items-start gap-4" role="status">
       @php $outroSemestre = $destino && ! $destino->is($quadro); @endphp
       <p class="rounded-md bg-primary-100 px-4 py-3 text-sm font-semibold text-primary-700">
-        {{ $plural($importados, 'projeto importado', 'projetos importados') }}{{ $destino ? " para {$destino}" : '' }}{{ $alterados ? '; '.$plural($alterados, 'projeto atualizado', 'projetos atualizados').' com alunos novos' : '' }}.
+        {{ $plural($importados, 'projeto importado', 'projetos importados') }}{{ $destino ? " para {$destino}" : '' }}{{ $alterados ? '; '.$plural($alterados, 'projeto completado', 'projetos completados') : '' }}.
       </p>
       {{-- Em outro semestre, a ação principal é abrir aquele quadro; o aberto não muda sozinho. --}}
       <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">

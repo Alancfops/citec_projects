@@ -57,7 +57,7 @@ class PlanilhaMatriculasTest extends TestCase
 
         $resultado = $this->analisar([['Projeto', 'Matrículas'], ['Biomedcells 2.0', '2021104455, 2021108821']]);
 
-        $this->assertSame([['linhas' => [2], 'id' => $biomed->id, 'nome' => 'Biomedcells 2.0', 'devs' => [], 'logins' => ['2021108821']]], $resultado->atualizados);
+        $this->assertSame([['linhas' => [2], 'id' => $biomed->id, 'nome' => 'Biomedcells 2.0', 'devs' => [], 'logins' => ['2021108821'], 'campos' => [], 'preenchidos' => []]], $resultado->atualizados);
         (new ImportadorProjetos)->importar($quadro, $resultado->novos, $resultado->atualizados);
         $this->assertSame(['2021104455', '2021108821'], $biomed->fresh()->logins_cesmac);
     }

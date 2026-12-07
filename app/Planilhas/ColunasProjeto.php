@@ -29,6 +29,7 @@ class ColunasProjeto
     public const ROTULOS = [
         ...self::CAMPOS,
         'logins_texto' => self::MATRICULAS,
+        'nome_app' => 'Nome App',
         'finalidade' => 'Finalidade',
         'finalidade_outro' => 'Finalidade',
         'observacao' => 'Observação',
@@ -39,12 +40,13 @@ class ColunasProjeto
     // que escrever nela. Só a primeira é obrigatória. Acompanha SINONIMOS e as listas do ImportadorProjetos.
     public const GUIA = [
         ['coluna' => 'Projeto', 'obrigatoria' => true, 'tambem' => 'Nome do projeto, Título', 'valores' => 'O nome do projeto. Nome repetido em várias linhas vira um projeto só.'],
+        ['coluna' => 'Nome App', 'obrigatoria' => false, 'tambem' => 'Nome do app, App, Aplicativo', 'valores' => 'Nome curto do app; também serve para achar o projeto que já existe.'],
         ['coluna' => 'Dev(s)', 'obrigatoria' => false, 'tambem' => 'Devs, Desenvolvedores', 'valores' => 'Nomes separados por vírgula, ponto e vírgula ou “e”.'],
         ['coluna' => 'Professor(a)', 'obrigatoria' => false, 'tambem' => 'Professor, Professora responsável, Cliente', 'valores' => '“Isabele (aluno Luiz)” separa professora e aluno solicitante.'],
         ['coluna' => 'Aluno solicitante', 'obrigatoria' => false, 'tambem' => 'Aluno, Solicitante', 'valores' => 'Na planilha de TCC (com a coluna Tipo), o Aluno entra como dev.'],
         ['coluna' => 'Curso', 'obrigatoria' => false, 'tambem' => 'Setor, Curso/setor', 'valores' => 'Texto livre.'],
         ['coluna' => 'Orientador', 'obrigatoria' => false, 'tambem' => 'Orientadora', 'valores' => 'Texto livre.'],
-        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => 'Categoria', 'valores' => 'TCC, Mestrado, Doutorado, Pós-graduação ou Uso interno (ou Interno); outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC; com o nome Categoria, vazio fica sem finalidade.'],
+        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => 'Categoria', 'valores' => 'TCC, Mestrado, Doutorado, Pós-graduação ou Uso interno (ou Interno); outro texto vira “Outro”. Na planilha de TCC, a coluna Finalidade vazia vira TCC; sem essa coluna ou com o nome Categoria, fica sem finalidade.'],
         ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
         ['coluna' => 'Matrículas', 'obrigatoria' => false, 'tambem' => 'Matrícula, Login CESMAC, Acesso CESMAC', 'valores' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só esse projeto.'],
         ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
@@ -61,6 +63,8 @@ class ColunasProjeto
     // Grafias aceitas no cabeçalho (já normalizadas: minúsculas, sem acento, só letras e números).
     private const SINONIMOS = [
         'nome' => ['nome', 'nomedoprojeto', 'projeto', 'nomeprojeto', 'titulo'],
+        // Nome curto do app (planilha da CITEC): acha o projeto que já existe e é o nome quando o Projeto está vazio.
+        'nome_app' => ['nomeapp', 'nomedoapp', 'app', 'aplicativo'],
         'professor_cliente' => ['professorcliente', 'professor', 'cliente', 'professoracliente', 'professora', 'professorresponsavel', 'professoraresponsavel', 'responsavel'],
         'aluno_solicitante' => ['alunosolicitante', 'aluno', 'alunoa', 'solicitante'],
         'devs_texto' => ['devs', 'dev', 'desenvolvedor', 'desenvolvedores', 'devsresponsaveis', 'devresponsavel'],
@@ -77,7 +81,7 @@ class ColunasProjeto
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
     ];
 
-    // Na planilha de TCC, Finalidade vazia vira TCC; com o nome "Categoria", vazio fica sem finalidade
+    // Na planilha de TCC, a coluna Finalidade vazia vira TCC; com o nome "Categoria" (ou sem a coluna), vazio fica sem finalidade
     // (a categoria diz quem pediu o projeto, não que ele é de TCC).
     public static function vazioViraTcc(string $tituloDaFinalidade): bool
     {

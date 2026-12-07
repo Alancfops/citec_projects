@@ -15,6 +15,10 @@ class ImportadorProjetos
 {
     public const MAXIMO_LINHAS = 1000;
 
+    // Campos que a importação preenche num projeto que já existe, só quando estão vazios nele (nunca sobrescreve).
+    // A finalidade leva junto o texto de "Outro".
+    private const CAMPOS_COMPLETAVEIS = ['professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante', 'orientador', 'finalidade'];
+
     // Até onde procurar o cabeçalho (acima dele pode vir a linha de resumo da exportação).
     private const LINHAS_ANTES_DO_CABECALHO = 5;
 
@@ -86,9 +90,10 @@ class ImportadorProjetos
 
         // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
         $temTipo = in_array('tipo', $colunas, true);
-        // Vale a primeira coluna de finalidade (como na leitura das linhas): o nome dela decide o vazio.
+        // Vale a primeira coluna de finalidade (como na leitura das linhas): o nome dela decide o vazio. Sem a coluna,
+        // fica vazio (o modelo da professora não tem categoria; a planilha da CITEC completa depois).
         $colunaFinalidade = array_search('finalidade', $colunas, true);
-        $finalidadeVaziaViraTcc = $colunaFinalidade === false || ColunasProjeto::vazioViraTcc($titulos[$colunaFinalidade]);
+        $finalidadeVaziaViraTcc = $colunaFinalidade !== false && ColunasProjeto::vazioViraTcc($titulos[$colunaFinalidade]);
         $vistos = [];
         foreach ($colunas as $posicao => $campo) {
             // Coluna repetida: vale a primeira (como na leitura das linhas).
@@ -98,7 +103,11 @@ class ImportadorProjetos
             }
             $vistos[$campo] = true;
         }
+        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac', ...self::CAMPOS_COMPLETAVEIS, 'finalidade_outro'])
+            ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
         $grupos = [];
+        $casados = []; // chave do grupo => projeto que já existe
+        $novosPorNome = []; // nome ou Nome App normalizado => chave do grupo novo
         foreach (array_slice($linhas, $inicio + 1, null, true) as $indice => $linha) {
             $numero = $indice + 1; // número da linha na planilha
             $valores = [];
@@ -124,6 +133,12 @@ class ImportadorProjetos
                 $valores = $this->doModeloTcc($valores, $finalidadeVaziaViraTcc);
             }
 
+            // Sem Projeto, o Nome App é o nome (linhas da planilha da CITEC que só têm o app).
+            $nomeApp = $valores['nome_app'] ?? '';
+            if (($valores['nome'] ?? '') === '') {
+                $valores['nome'] = $nomeApp;
+            }
+
             [$item, $mensagens] = $this->interpretar($valores, separarPorE: ! $temTipo);
             if ($mensagens !== []) {
                 $resultado->erros[] = ['linha' => $numero, 'mensagens' => $mensagens];
@@ -131,31 +146,93 @@ class ImportadorProjetos
                 continue;
             }
 
-            // Título repetido (projeto em dupla/trio, um aluno por linha) vira um projeto só.
-            $chave = ColunasProjeto::normalizar($item['atributos']['nome']);
+            // A linha casa com um projeto do semestre pelo Projeto ou, se não, pelo Nome App. Linhas que casam com
+            // o mesmo projeto, ou títulos repetidos (dupla/trio, um aluno por linha), viram um grupo só.
+            // Projeto novo: também se junta a um grupo novo anterior cujo nome ou Nome App é o Projeto ou o Nome App da linha.
+            $nome = ColunasProjeto::normalizar($item['atributos']['nome']);
+            $app = ColunasProjeto::normalizar($nomeApp);
+            $existente = $existentes[$nome] ?? $existentes[$app] ?? null;
+            $chave = $existente ? "existente:{$existente->id}" : $novosPorNome[$nome] ?? $novosPorNome[$app] ?? "novo:{$nome}";
             $grupos[$chave] = isset($grupos[$chave]) ? $this->juntar($grupos[$chave], $numero, $item) : ['linhas' => [$numero], ...$item];
+            if ($existente) {
+                $casados[$chave] = $existente;
+            } else {
+                $novosPorNome[$nome] ??= $chave;
+                if ($app !== '') {
+                    $novosPorNome[$app] ??= $chave;
+                }
+            }
         }
 
-        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac'])
-            ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
         foreach ($grupos as $chave => $grupo) {
-            $existente = $existentes[$chave] ?? null;
+            $existente = $casados[$chave] ?? null;
             if ($existente === null) {
                 $resultado->novos[] = ['linha' => $grupo['linhas'][0], ...$grupo];
 
                 continue;
             }
-            // Projeto que já existe: só ganha os alunos que faltam em Dev(s) e as matrículas que faltam; nada mais muda.
+            // Projeto que já existe: ganha os alunos e as matrículas que faltam e os campos que estão vazios nele.
             $faltam = $this->devsQueFaltamPorCelula($existente->devs_responsaveis, $grupo['celulas_devs']);
             $loginsQueFaltam = array_values(array_diff(Projeto::loginsDoTexto($grupo['atributos']['logins_texto'] ?? null), $existente->logins_cesmac));
-            if ($faltam === [] && $loginsQueFaltam === []) {
-                $resultado->existentes[] = ['linha' => $grupo['linhas'][0], 'nome' => $grupo['atributos']['nome']];
+            $campos = $this->camposQueFaltam($existente, $grupo['atributos']);
+            if ($faltam === [] && $loginsQueFaltam === [] && $campos === []) {
+                // Casou pelo Nome App: mostra o nome que está no sistema, não o da planilha.
+                $nome = ColunasProjeto::normalizar($grupo['atributos']['nome']) === ColunasProjeto::normalizar($existente->nome) ? $grupo['atributos']['nome'] : $existente->nome;
+                $resultado->existentes[] = ['linha' => $grupo['linhas'][0], 'nome' => $nome];
             } else {
-                $resultado->atualizados[] = ['linhas' => $grupo['linhas'], 'id' => $existente->id, 'nome' => $existente->nome, 'devs' => $faltam, 'logins' => $loginsQueFaltam];
+                $resultado->atualizados[] = ['linhas' => $grupo['linhas'], 'id' => $existente->id, 'nome' => $existente->nome,
+                    'devs' => $faltam, 'logins' => $loginsQueFaltam, 'campos' => $campos, 'preenchidos' => $this->descreverCampos($campos)];
             }
         }
 
         return $resultado;
+    }
+
+    // Os campos completáveis que estão vazios no projeto e preenchidos na planilha (a finalidade leva o texto de "Outro").
+    private function camposQueFaltam(Projeto $projeto, array $atributos): array
+    {
+        $campos = [];
+        foreach (self::CAMPOS_COMPLETAVEIS as $campo) {
+            if (blank($projeto->{$campo}) && filled($atributos[$campo] ?? null)) {
+                $campos[$campo] = $atributos[$campo];
+                if ($campo === 'finalidade') {
+                    $campos['finalidade_outro'] = $atributos['finalidade_outro'] ?? null;
+                }
+            }
+        }
+
+        return $campos;
+    }
+
+    // Para a prévia: "Curso: Marketing", "Finalidade: Uso interno" (ou o texto de "Outro").
+    private function descreverCampos(array $campos): array
+    {
+        $descricao = [];
+        foreach (array_intersect_key($campos, array_flip(self::CAMPOS_COMPLETAVEIS)) as $campo => $valor) {
+            if ($campo === 'finalidade') {
+                $valor = $valor === 'outro' ? $campos['finalidade_outro'] : Projeto::ROTULOS_FINALIDADE[$valor];
+            }
+            $descricao[] = ['rotulo' => ColunasProjeto::ROTULOS[$campo], 'valor' => $valor];
+        }
+
+        return $descricao;
+    }
+
+    // Preenche no projeto os campos de $campos que ainda estão vazios nele (só os completáveis); true se mudou algum.
+    private function completar(Projeto $projeto, array $campos): bool
+    {
+        $mudou = false;
+        foreach (self::CAMPOS_COMPLETAVEIS as $campo) {
+            if (blank($projeto->{$campo}) && filled($campos[$campo] ?? null)) {
+                $projeto->{$campo} = $campos[$campo];
+                if ($campo === 'finalidade') {
+                    $projeto->finalidade_outro = $campos['finalidade_outro'] ?? null;
+                }
+                $mudou = true;
+            }
+        }
+
+        return $mudou;
     }
 
     // Cada campo fica com o primeiro valor preenchido; Dev(s) junta todos, sem repetir.
@@ -200,14 +277,16 @@ class ImportadorProjetos
         return array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== ''));
     }
 
-    // Os nomes de $novos que ainda não estão em $atuais (sem diferença de acento/maiúsculas), sem repetir.
+    // Os nomes de $novos que ainda não estão em $atuais (sem diferença de acento/maiúsculas), sem repetir. Nome
+    // abreviado de quem já está em $atuais também conta como presente (ver abreviaAlgum()).
     private function devsQueFaltam(array $atuais, array $novos): array
     {
-        $vistos = array_flip(array_map([ColunasProjeto::class, 'normalizar'], $atuais));
+        $presentes = array_map([ColunasProjeto::class, 'normalizar'], $atuais);
+        $vistos = array_flip($presentes);
         $faltam = [];
         foreach ($novos as $nome) {
             $chave = ColunasProjeto::normalizar($nome);
-            if (! isset($vistos[$chave])) {
+            if (! isset($vistos[$chave]) && ! $this->abreviaAlgum($chave, $presentes)) {
                 $vistos[$chave] = true;
                 $faltam[] = $nome;
             }
@@ -216,8 +295,34 @@ class ImportadorProjetos
         return $faltam;
     }
 
-    // Grava os projetos novos e acrescenta os alunos novos aos existentes (de uma prévia). Confere de
-    // novo: alguém pode ter cadastrado o projeto ou o aluno entre a prévia e a confirmação.
+    // "Thiago" e "Thiago Camelo" abreviam "Thiago José Camelo Nunes"; "Pedro Rosa" abrevia "Pedro Henrique Rosa
+    // Cruz": o mesmo primeiro nome e as outras palavras inteiras na mesma ordem. "Rosa" sozinho não abrevia
+    // (pode ser outra pessoa). Nomes já normalizados.
+    private function abreviaAlgum(string $nome, array $presentes): bool
+    {
+        $palavras = explode(' ', $nome);
+        foreach ($presentes as $presente) {
+            $outras = explode(' ', $presente);
+            if ($outras[0] !== $palavras[0]) {
+                continue;
+            }
+            $posicao = 1;
+            foreach (array_slice($palavras, 1) as $palavra) {
+                $achada = array_search($palavra, array_slice($outras, $posicao), true);
+                if ($achada === false) {
+                    continue 2;
+                }
+                $posicao += $achada + 1;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    // Grava os projetos novos e completa os existentes (alunos, matrículas e campos vazios) de uma prévia. Confere
+    // de novo: alguém pode ter cadastrado o projeto, o aluno ou o campo entre a prévia e a confirmação.
     public function importar(Quadro $quadro, array $novos, array $atualizados = []): array
     {
         return DB::transaction(function () use ($quadro, $novos, $atualizados) {
@@ -227,9 +332,13 @@ class ImportadorProjetos
 
             foreach ($atualizados as $atualizado) {
                 $projeto = $quadro->projetos()->whereKey($atualizado['id'])->lockForUpdate()->first();
-                $faltam = $projeto ? $this->devsQueFaltam($projeto->devs_responsaveis, $atualizado['devs']) : [];
-                $loginsQueFaltam = $projeto ? array_values(array_diff($atualizado['logins'] ?? [], $projeto->logins_cesmac)) : [];
-                if ($faltam !== [] || $loginsQueFaltam !== []) {
+                if ($projeto === null) {
+                    continue;
+                }
+                $faltam = $this->devsQueFaltam($projeto->devs_responsaveis, $atualizado['devs']);
+                $loginsQueFaltam = array_values(array_diff($atualizado['logins'] ?? [], $projeto->logins_cesmac));
+                $completou = $this->completar($projeto, $atualizado['campos'] ?? []);
+                if ($faltam !== [] || $loginsQueFaltam !== [] || $completou) {
                     $projeto->devs_responsaveis = [...$projeto->devs_responsaveis, ...$faltam];
                     $projeto->logins_cesmac = [...$projeto->logins_cesmac, ...$loginsQueFaltam];
                     $projeto->saveQuietly();
@@ -341,8 +450,8 @@ class ImportadorProjetos
         return [['atributos' => $atributos, 'observacao' => $observacao, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
     }
 
-    // No modelo TCC o aluno vai para Dev(s) e, sem finalidade, o projeto é de TCC (a não ser que a
-    // coluna seja a Categoria: aí vazio fica vazio).
+    // No modelo TCC o aluno vai para Dev(s) e, com a coluna Finalidade vazia, o projeto é de TCC (planilhas
+    // antigas). Sem a coluna, ou com o nome Categoria, vazio fica vazio.
     private function doModeloTcc(array $valores, bool $finalidadeVaziaViraTcc): array
     {
         $valores['devs_texto'] = implode(', ', array_filter([$valores['devs_texto'] ?? '', $valores['aluno_solicitante'] ?? '']));
