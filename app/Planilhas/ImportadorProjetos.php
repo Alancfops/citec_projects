@@ -86,6 +86,9 @@ class ImportadorProjetos
 
         // Modelo "TCC" do setor: tem a coluna TIPO e o ALUNO é quem desenvolve (não o solicitante).
         $temTipo = in_array('tipo', $colunas, true);
+        // Vale a primeira coluna de finalidade (como na leitura das linhas): o nome dela decide o vazio.
+        $colunaFinalidade = array_search('finalidade', $colunas, true);
+        $finalidadeVaziaViraTcc = $colunaFinalidade === false || ColunasProjeto::vazioViraTcc($titulos[$colunaFinalidade]);
         $vistos = [];
         foreach ($colunas as $posicao => $campo) {
             // Coluna repetida: vale a primeira (como na leitura das linhas).
@@ -118,7 +121,7 @@ class ImportadorProjetos
 
                     continue;
                 }
-                $valores = $this->doModeloTcc($valores);
+                $valores = $this->doModeloTcc($valores, $finalidadeVaziaViraTcc);
             }
 
             [$item, $mensagens] = $this->interpretar($valores, separarPorE: ! $temTipo);
@@ -338,12 +341,13 @@ class ImportadorProjetos
         return [['atributos' => $atributos, 'observacao' => $observacao, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
     }
 
-    // No modelo TCC o aluno vai para Dev(s) e, sem coluna de finalidade, o projeto é de TCC.
-    private function doModeloTcc(array $valores): array
+    // No modelo TCC o aluno vai para Dev(s) e, sem finalidade, o projeto é de TCC (a não ser que a
+    // coluna seja a Categoria: aí vazio fica vazio).
+    private function doModeloTcc(array $valores, bool $finalidadeVaziaViraTcc): array
     {
         $valores['devs_texto'] = implode(', ', array_filter([$valores['devs_texto'] ?? '', $valores['aluno_solicitante'] ?? '']));
         $valores['aluno_solicitante'] = '';
-        if (($valores['finalidade'] ?? '') === '') {
+        if ($finalidadeVaziaViraTcc && ($valores['finalidade'] ?? '') === '') {
             $valores['finalidade'] = 'TCC';
         }
 

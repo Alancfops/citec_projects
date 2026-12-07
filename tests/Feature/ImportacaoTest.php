@@ -70,8 +70,10 @@ class ImportacaoTest extends TestCase
         ]);
 
         $this->assertSame([], $resultado->erros);
-        $this->assertSame(['Categoria', 'Contato', 'Resumo ?'], $resultado->colunasIgnoradas);
+        $this->assertSame(['Contato', 'Resumo ?'], $resultado->colunasIgnoradas); // Categoria é a finalidade
         [$primeiro, $segundo] = array_column($resultado->novos, 'atributos');
+        $this->assertSame([['outro', 'CNPq'], [null, null]],
+            [[$primeiro['finalidade'], $primeiro['finalidade_outro']], [$segundo['finalidade'], $segundo['finalidade_outro']]]);
         $this->assertSame(['Plataforma de ensino clínico', 'Joana Prado', null, 'Arthur, Hugo', 'Odontologia'],
             [$primeiro['nome'], $primeiro['professor_cliente'], $primeiro['aluno_solicitante'], $primeiro['devs_texto'], $primeiro['curso_setor_solicitante']]);
         $this->assertSame(['Evelin', 'Thaís', 'Gabriel'], [$segundo['professor_cliente'], $segundo['aluno_solicitante'], $segundo['devs_texto']]);
@@ -103,6 +105,9 @@ class ImportacaoTest extends TestCase
         $linhas = $this->assertSeletor($html, '#guia-colunas tbody tr', 12); // CITEC: com a linha das matrículas
         $this->assertMatchesRegularExpression('/Projeto.*obrigatória/su', $linhas->eq(0)->text());
         $this->assertMatchesRegularExpression('/Título/', $linhas->eq(0)->text());
+        $finalidade = $linhas->reduce(fn ($linha) => str_starts_with(trim($linha->text()), 'Finalidade'))->text();
+        $this->assertMatchesRegularExpression('/Categoria/', $finalidade);
+        $this->assertMatchesRegularExpression('/Categoria.*vazio fica sem finalidade/su', $finalidade);
         $this->assertMatchesRegularExpression('/Pendente, Em andamento, Em revisão ou Concluída/', $html);
     }
 
@@ -386,6 +391,60 @@ class ImportacaoTest extends TestCase
 
         $this->assertSame(['Maria Souza', null, 'tcc', 'Carlos'],
             [$atributos['devs_texto'], $atributos['aluno_solicitante'], $atributos['finalidade'], $atributos['orientador']]);
+    }
+
+    // Modelo de planilha que o setor manda aos alunos de TCC: a Categoria (quem pediu o projeto) é a finalidade.
+    private const CABECALHO_TCC_COMPLETO = ['ALUNO', 'MATRÍCULA', 'TIPO', 'TÍTULO', 'ORIENTADOR', 'PROFESSOR(A) CLIENTE', 'CURSO', 'CATEGORIA', 'OBSERVAÇÃO'];
+
+    private function finalidades($resultado): array
+    {
+        return array_map(fn ($novo) => [$novo['atributos']['finalidade'], $novo['atributos']['finalidade_outro']], $resultado->novos);
+    }
+
+    public function test_coluna_categoria_e_a_finalidade_com_os_mesmos_valores(): void
+    {
+        $resultado = $this->analisar([['Título', 'Categoria'],
+            ['A', 'Interno'], ['B', 'Mestrado'], ['C', 'Doutorado'], ['D', 'Pós-graduação'], ['E', 'Extensão'], ['F', ''],
+        ]);
+
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame([], $resultado->colunasIgnoradas);
+        $this->assertSame([['uso_interno', null], ['mestrado', null], ['doutorado', null], ['pos_graduacao', null], ['outro', 'Extensão'], [null, null]],
+            $this->finalidades($resultado));
+    }
+
+    public function test_modelo_tcc_com_categoria_vazia_fica_sem_finalidade(): void
+    {
+        $resultado = $this->analisar([self::CABECALHO_TCC_COMPLETO,
+            ['Maria Souza', '', 'Projeto', 'App X', 'Carlos', 'Joana', 'Medicina', '', ''],
+            ['Pedro Reis', '', 'Projeto', 'App Y', 'Wagner', 'Lima', 'Psicologia', 'Psic', 'Começa em março'],
+            ['Ana Lins', '', 'Projeto', 'App Z', 'Wagner', 'Lima', 'Direito', 'Interno', ''],
+        ]);
+
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame([[null, null], ['outro', 'Psic'], ['uso_interno', null]], $this->finalidades($resultado));
+        $this->assertSame(['titulo' => 'CATEGORIA', 'campo' => 'Finalidade'],
+            collect($resultado->colunasLidas)->firstWhere('titulo', 'CATEGORIA'));
+    }
+
+    public function test_modelo_tcc_com_finalidade_vazia_continua_virando_tcc(): void
+    {
+        $resultado = $this->analisar([[...self::CABECALHO_TCC, 'Finalidade'], ['Maria Souza', 'Projeto', 'App X', 'Carlos', '']]);
+
+        $this->assertSame([['tcc', null]], $this->finalidades($resultado));
+    }
+
+    // Com as duas colunas vale a primeira (como em qualquer coluna repetida), inclusive para o vazio.
+    public function test_com_categoria_e_finalidade_vale_a_primeira_coluna(): void
+    {
+        $categoriaAntes = $this->analisar([[...self::CABECALHO_TCC, 'Categoria', 'Finalidade'],
+            ['Ana', 'Projeto', 'App A', '', '', 'Mestrado'], ['Bia', 'Projeto', 'App B', '', 'Extensão', 'Mestrado']]);
+        $this->assertSame([[null, null], ['outro', 'Extensão']], $this->finalidades($categoriaAntes));
+        $this->assertSame(['Categoria'], array_column(array_filter($categoriaAntes->colunasLidas, fn ($coluna) => $coluna['campo'] === 'Finalidade'), 'titulo'));
+
+        $finalidadeAntes = $this->analisar([[...self::CABECALHO_TCC, 'Finalidade', 'Categoria'],
+            ['Ana', 'Projeto', 'App A', '', '', 'Mestrado']]);
+        $this->assertSame([['tcc', null]], $this->finalidades($finalidadeAntes));
     }
 
     public function test_modelo_tcc_tipo_vazio_conta_como_projeto_e_tipo_desconhecido_e_erro(): void
