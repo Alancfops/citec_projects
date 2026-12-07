@@ -108,20 +108,27 @@ Algumas já foram implementadas, marcadas abaixo; as outras continuam em aberto.
   - **Importação (CSV/Excel), com prévia antes de gravar.** As colunas são reconhecidas pelo
     nome, em qualquer ordem, e o cabeçalho pode estar até a 5ª linha. Ela aceita os dois modelos
     de planilha do setor:
-    - "Projetos TCC 2026 - 2026.1.csv": professora com "(aluno X)", devs com "e". A Categoria
-      vira a finalidade (desde 07/12/2026); Contato e Resumo são ignoradas.
-    - "TCC 2026-2.xlsx": colunas ALUNO, TIPO, TÍTULO, ORIENTADOR. Só a primeira aba é lida; as
-      abas de banca ficam de fora. Linhas de **Artigo** nem são lidas (por enquanto). O ALUNO
-      entra como **Dev(s)** e a finalidade vazia vira TCC. Com a coluna **CATEGORIA** no lugar de
-      FINALIDADE (modelo para os alunos preencherem, desde 07/12/2026), a categoria de quem pediu o
-      projeto vira a finalidade, e vazio fica sem finalidade. Numa planilha sem a coluna TIPO, "Aluno"
+    - **Planilha da CITEC** ("Projetos TCC 2026", aba do semestre): professora com "(aluno X)",
+      devs com "e". A Categoria vira a finalidade e a coluna **Nome App** também serve para achar
+      o projeto que já existe (desde 07/12/2026); Contato, Resumo e Documentação são ignoradas.
+    - **Planilha da professora de TCC** ("TCC 2026-2.xlsx"; modelo padrão desde 07/12/2026: ALUNO, TIPO,
+      TÍTULO, ORIENTADOR, OBSERVAÇÃO, com TIPO em lista Projeto/Artigo). Só a
+      primeira aba é lida; as abas de banca ficam de fora. Linhas de **Artigo** nem são lidas (por
+      enquanto). O ALUNO entra como **Dev(s)**. A finalidade é a categoria de quem pediu o projeto,
+      não o fato de ser TCC: sem coluna de finalidade (ou com a coluna Categoria vazia) o projeto
+      fica sem finalidade, e a planilha da CITEC completa depois; só a coluna "Finalidade" vazia
+      ainda vira TCC, como nas planilhas antigas. Numa planilha sem a coluna TIPO, "Aluno"
       continua sendo o aluno solicitante, que é outra pessoa: o assistente do professor que
       pediu o sistema.
     - **Título repetido** na planilha (projeto em dupla ou trio, um aluno por linha) vira um
       projeto só, com os alunos juntos. Cada campo fica com o primeiro valor preenchido.
-    - **Projeto que já existe no semestre** só ganha os alunos que faltam em Dev(s). Nenhum
-      outro campo muda, para não desfazer correções feitas no sistema. A prévia mostra esses
-      projetos em "Vão ganhar alunos".
+    - **Projeto que já existe no semestre** (reconhecido pelo nome ou pelo Nome App) é
+      **completado** (desde 07/12/2026): ganha os alunos e matrículas que faltam e os campos vazios
+      (Professor(a), Aluno solicitante, Curso, Orientador, Finalidade). Campo preenchido nunca muda,
+      para não desfazer correções feitas no sistema. Um nome curto ("Thiago") não vira dev novo
+      quando as palavras dele já estão, em ordem, no nome de um dev do projeto ("Thiago Jose Camelo
+      Nunes"). Fluxo do semestre: importar a planilha da professora (cria os projetos) e depois a
+      da CITEC (completa). A prévia mostra esses projetos em "Vão ser completados".
   - **Exportação (CSV, Excel e PDF)** no quadro. As colunas são
     as que aparecem nos dois modelos (sem Contato): Projeto, Dev(s), Professor(a), Aluno
     solicitante, Curso, Orientador e Status. A planilha também

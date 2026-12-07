@@ -12,7 +12,7 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-// Importar planilha no painel do quadro: escolher o semestre e o arquivo → prévia (novos, que ganham alunos, já
+// Importar planilha no painel do quadro: escolher o semestre e o arquivo → prévia (novos, que vão ser completados, já
 // existentes, erros) → confirmar. Nada é gravado antes da confirmação. O semestre só pode ser um que já existe.
 class ImportarProjetos extends Component
 {
@@ -70,7 +70,7 @@ class ImportarProjetos extends Component
     #[Locked]
     public int $importados = 0;
 
-    // Projetos existentes que ganharam alunos na confirmação.
+    // Projetos existentes completados na confirmação (alunos, matrículas ou campos vazios).
     #[Locked]
     public int $alterados = 0;
 
