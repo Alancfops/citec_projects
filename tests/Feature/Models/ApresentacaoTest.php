@@ -44,7 +44,7 @@ class ApresentacaoTest extends TestCase
         $numeros = $this->quadroDoSemestre('2026.2')->numerosDaApresentacao();
 
         // 12 projetos menos o "Não finalizado"; os devs e cursos dele também não contam.
-        $this->assertSame(['projetos' => 11, 'devs' => 6, 'cursos' => 7], $numeros);
+        $this->assertSame(['projetos' => 11, 'devs' => 6, 'cursos' => 7, 'registrados' => 0], $numeros);
     }
 
     public function test_devs_e_cursos_repetidos_contam_uma_vez_ignorando_caixa_e_acento(): void
@@ -60,11 +60,19 @@ class ApresentacaoTest extends TestCase
         $this->assertSame(7, $numeros['cursos']);
     }
 
+    public function test_registrados_no_inpi_contam_so_os_concluidos_na_ultima_etapa_do_registro(): void
+    {
+        $this->projetoChamado('Identifica foto')->moverRegistroPara('registrado');
+        $this->projetoChamado('Frontend acessível p/ mulheres: formação técnica com WCAG')->moverRegistroPara('analise_inpi');
+
+        $this->assertSame(1, $this->quadroDoSemestre('2026.2')->numerosDaApresentacao()['registrados']);
+    }
+
     public function test_quadro_vazio_tem_numeros_zerados(): void
     {
         $quadro = $this->quadroDoSemestre('2026.2');
         $quadro->projetos()->delete();
 
-        $this->assertSame(['projetos' => 0, 'devs' => 0, 'cursos' => 0], $quadro->numerosDaApresentacao());
+        $this->assertSame(['projetos' => 0, 'devs' => 0, 'cursos' => 0, 'registrados' => 0], $quadro->numerosDaApresentacao());
     }
 }

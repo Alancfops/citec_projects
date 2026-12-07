@@ -62,7 +62,7 @@
     </div>
 
     <div class="relative max-w-xl">
-      <h1 class="text-[2.25rem] leading-tight font-extrabold tracking-tight text-balance">Os projetos do semestre, da ideia à entrega.</h1>
+      <h1 class="text-[2.25rem] leading-tight font-extrabold tracking-tight text-balance">Os projetos do semestre, da ideia ao registro.</h1>
       <p class="mt-3 text-lg text-white/90">Acompanhe cada projeto da CITEC pelas etapas, do pedido à publicação.</p>
     </div>
 

@@ -6,6 +6,7 @@
     'projetos' => 'projetos',
     'devs' => 'desenvolvedores',
     'cursos' => 'cursos e setores atendidos',
+    'registrados' => 'softwares registrados no INPI',
   ];
 @endphp
 {{-- Mural da TV. Tudo em "em" sobre um tamanho de letra que acompanha a largura da tela, para caber igual
@@ -117,7 +118,7 @@
     </div>
   </header>
 
-  <dl id="numeros-semestre" class="grid grid-cols-3 gap-[1em]">
+  <dl id="numeros-semestre" class="grid grid-cols-4 gap-[1em]">
     @foreach ($rotulosNumeros as $chave => $rotulo)
       <div class="flex items-baseline gap-[0.6em] rounded-[0.8em] border border-slate-200 bg-white px-[1.1em] py-[0.7em]">
         <dd class="text-[2.4em] leading-none font-extrabold text-primary tabular-nums dark:text-accent">{{ $numeros[$chave] }}</dd>

@@ -268,17 +268,10 @@ class Usuario extends Autenticavel
     public function permissoesEfetivas(): array
     {
         if ($this->perfil === PreviaAcessos::PERSONALIZADO) {
-            return $this->permissoesDoCatalogo();
+            return $this->getAttribute('permissoes') ?? [];
         }
 
         return collect(PreviaAcessos::perfis())->firstWhere('id', $this->perfil)['permissoes'] ?? [];
-    }
-
-    // As chaves gravadas no Personalizado que ainda estão no catálogo: as de áreas que saíram do sistema
-    // (o registro de software, 12/2026) ficam no banco, mas não valem nem aparecem.
-    public function permissoesDoCatalogo(): array
-    {
-        return array_values(array_intersect($this->getAttribute('permissoes') ?? [], array_keys(PreviaAcessos::PERMISSOES)));
     }
 
     // Uma permissão do catálogo (App\Support\PreviaAcessos::PERMISSOES), pelo perfil ou pelo Personalizado.

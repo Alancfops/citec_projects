@@ -1,6 +1,6 @@
 {{-- Celular: as ações do cabeçalho num menu "⋯" (Exportar, Importar, tema), como no design de
      26/10/2026. No computador elas ficam à vista no cabeçalho. Recebe, opcional, $importar (endereço
-     do painel de importar) e $exportar (false esconde o Exportar). --}}
+     do painel de importar; o registro não importa) e $exportar (false esconde o Exportar). --}}
 @php
   $item = 'flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none';
 @endphp

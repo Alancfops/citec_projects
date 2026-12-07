@@ -51,6 +51,7 @@ class QuadroVigenteTest extends TestCase
         $this->travelTo(Carbon::create(2026, 10, 26));
 
         $this->assertSeletor($this->get(route('raiz'))->assertOk()->getContent(), 'h1', 1, 'Semestre 2026.2');
+        $this->assertSeletor($this->get(route('registro'))->assertOk()->getContent(), 'a[data-dica="Semestre 2026.2 (vigente)"]', 1);
     }
 
     // O semestre vira pela hora de Maceió, não pela de Greenwich (3 horas antes).
@@ -63,10 +64,12 @@ class QuadroVigenteTest extends TestCase
     public function test_semestre_futuro_avisa_que_ainda_nao_comecou(): void
     {
         $futuro = Quadro::create(['semestre' => '2027.1']);
-        $html = $this->get(route('quadros.show', $futuro))->assertOk()->getContent();
-        $this->assertStringContainsString('ainda não começou', $html);
-        $this->assertStringContainsString('01/01/2027', $html);
-        $this->assertStringNotContainsString('já passou', $html);
+        foreach ([route('quadros.show', $futuro), route('quadros.registro', $futuro)] as $endereco) {
+            $html = $this->get($endereco)->assertOk()->getContent();
+            $this->assertStringContainsString('ainda não começou', $html);
+            $this->assertStringContainsString('01/01/2027', $html);
+            $this->assertStringNotContainsString('já passou', $html);
+        }
         $this->assertStringContainsString('já passou', $this->get(route('quadros.show', $this->quadroDoSemestre('2026.1')))->getContent());
     }
 

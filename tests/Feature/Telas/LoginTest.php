@@ -71,7 +71,7 @@ class LoginTest extends TestCase
 
     public function test_todas_as_telas_pedem_login(): void
     {
-        foreach (['/', route('usuarios'), route('quadros.show', $this->quadroDoSemestre('2026.1'))] as $endereco) {
+        foreach (['/', route('registro'), route('usuarios'), route('quadros.show', $this->quadroDoSemestre('2026.1'))] as $endereco) {
             $this->get($endereco)->assertRedirect(route('login'));
         }
     }

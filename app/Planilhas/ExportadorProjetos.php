@@ -55,9 +55,9 @@ class ExportadorProjetos
     }
 
     // A4 deitado, com "Página X de Y" no rodapé de cada folha (o cabeçalho da tabela se repete).
-    public function pdf(Collection $projetos, Quadro $quadro, string $titulo, string $resumo, string $nomeArquivo): Response
+    public function pdf(Collection $projetos, Quadro $quadro, string $titulo, string $resumo, bool $registro, string $nomeArquivo): Response
     {
-        $pdf = Pdf::loadView('exportacao.pdf', compact('projetos', 'quadro', 'titulo', 'resumo'))
+        $pdf = Pdf::loadView('exportacao.pdf', compact('projetos', 'quadro', 'titulo', 'resumo', 'registro'))
             ->setPaper('a4', 'landscape');
         $pdf->render();
         $dompdf = $pdf->getDomPDF();

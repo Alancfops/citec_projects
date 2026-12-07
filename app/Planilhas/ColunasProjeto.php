@@ -11,7 +11,7 @@ use Normalizer;
 class ColunasProjeto
 {
     // Campo => rótulo exportado, na ordem da planilha: só o que aparece nos dois modelos do setor
-    // (sem Contato). A última coluna é o Status.
+    // (sem Contato). A última coluna é o Status (quadro) ou a Etapa do registro.
     public const CAMPOS = [
         'nome' => 'Projeto',
         'devs_texto' => 'Dev(s)',
@@ -74,16 +74,18 @@ class ColunasProjeto
         // Modelo "TCC" do setor: Projeto ou Artigo.
         'tipo' => ['tipo'],
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
+        // Exportação do registro: reconhecida para não virar "coluna ignorada", mas não é importada.
+        'etapa_registro' => ['etapadoregistro', 'etapaderegistro'],
     ];
 
     // Sem semestre = modelo de importação (o semestre é o do quadro aberto).
-    public static function cabecalho(bool $comSemestre = true, bool $comMatriculas = false): array
+    public static function cabecalho(bool $comSemestre = true, string $ultima = 'Status', bool $comMatriculas = false): array
     {
-        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...($comMatriculas ? [self::MATRICULAS] : []), 'Status'];
+        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...($comMatriculas ? [self::MATRICULAS] : []), $ultima];
     }
 
-    // Uma linha da planilha para o projeto.
-    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $comMatriculas = false): array
+    // Uma linha da planilha para o projeto; no registro, a última coluna é a etapa do registro.
+    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $registro = false, bool $comMatriculas = false): array
     {
         return [
             ...($comSemestre ? [(string) $projeto->quadro?->semestre] : []),
@@ -94,7 +96,7 @@ class ColunasProjeto
             $projeto->curso_setor_solicitante,
             $projeto->orientador,
             ...($comMatriculas ? [$projeto->logins_texto] : []),
-            $projeto->rotuloStatus(),
+            $registro ? $projeto->rotuloEtapaRegistro() : $projeto->rotuloStatus(),
         ];
     }
 
@@ -155,6 +157,9 @@ class ColunasProjeto
         $finalidades = array_intersect(explode(',', (string) ($filtros['finalidade'] ?? '')), [...Projeto::FINALIDADES, Projeto::FILTRO_SEM_FINALIDADE]);
         if ($finalidades !== []) {
             $partes[] = 'Finalidade: '.implode(', ', array_map(fn ($chave) => Projeto::ROTULOS_FINALIDADE[$chave] ?? 'Não informada', $finalidades));
+        }
+        if (isset(Projeto::ROTULOS_ETAPA_REGISTRO[$filtros['etapa'] ?? ''])) {
+            $partes[] = 'Etapa: '.Projeto::ROTULOS_ETAPA_REGISTRO[$filtros['etapa']];
         }
 
         return implode('. ', $partes);

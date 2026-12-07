@@ -115,7 +115,7 @@ class ApresentacaoTest extends TestCase
         $this->assertMatchesRegularExpression('/11\s*projetos/', $numeros->text());
         $this->assertMatchesRegularExpression('/6\s*desenvolvedores/', $numeros->text());
         $this->assertMatchesRegularExpression('/7\s*cursos e setores atendidos/', $numeros->text());
-        $this->assertStringNotContainsString('registrados no INPI', $numeros->text());
+        $this->assertMatchesRegularExpression('/0\s*softwares registrados no INPI/', $numeros->text());
     }
 
     public function test_semestre_sem_projetos(): void

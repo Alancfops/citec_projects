@@ -36,8 +36,8 @@ class PermissaoEtapasTest extends TestCase
         $professora = Usuario::porEmail('ana.souza@cesmac.edu.br');
         $this->assertTrue($professora->podeMudarEtapa('publicacao'));
 
-        $cliente = new Usuario(['perfil' => 'cliente']); // não muda etapas
-        $this->assertFalse($cliente->podeMudarEtapa('requisitos'));
+        $registro = Usuario::porEmail('marina.costa@cesmac.edu.br'); // não muda etapas do desenvolvimento
+        $this->assertFalse($registro->podeMudarEtapa('requisitos'));
     }
 
     public function test_marcar_mudar_etapas_ja_marca_todas_e_desmarcar_a_ultima_tira_a_permissao(): void

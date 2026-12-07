@@ -11,7 +11,8 @@ class PreviaAcessos
 {
     public const AREAS = [
         'gerenciador' => 'Gerenciador',
-        'gerais' => 'Observações e anexos',
+        'registro' => 'Registro de software',
+        'gerais' => 'Nas duas áreas',
         'administracao' => 'Administração',
     ];
 
@@ -31,6 +32,11 @@ class PreviaAcessos
         'excluir_projetos' => ['Excluir projetos', 'gerenciador', 'editar_projetos'],
         'transferir_projetos' => ['Transferir projetos de semestre', 'gerenciador', 'editar_projetos'],
         'semestres' => ['Criar e excluir semestres', 'gerenciador', 'ver_quadro'],
+        'ver_registro' => ['Ver o registro', 'registro', null],
+        'mudar_etapas_registro' => ['Mudar etapas do registro', 'registro', 'ver_registro'],
+        'exportar_registro' => ['Exportar o registro', 'registro', 'ver_registro'],
+        // Logo e prints que a API pública entrega ao site do Hub de Aplicativos (17/11/2026). Por ora só a CITEC.
+        'fotos_hub' => ['Fotos do Hub de Aplicativos', 'registro', 'ver_registro'],
         'observacoes' => ['Escrever observações', 'gerais', null],
         'anexos' => ['Anexar arquivos', 'gerais', null],
         'usuarios' => ['Gerenciar usuários e perfis', 'administracao', null],
@@ -44,7 +50,7 @@ class PreviaAcessos
 
     public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'roxo' => 'Roxo', 'cinza' => 'Cinza'];
 
-    // Perfis ligados a projetos (aluno desenvolvedor e professora cliente): o quadro mostra só
+    // Perfis ligados a projetos (aluno desenvolvedor e professora cliente): o quadro e o registro mostram só
     // os projetos que têm o login CESMAC da pessoa (Projeto::visiveisPara). Não se editam nem se duplicam:
     // uma cópia viraria um perfil comum, que vê todos os projetos.
     public const PERFIS_LIGADOS_A_PROJETOS = ['desenvolvedor', 'cliente'];
@@ -62,10 +68,12 @@ class PreviaAcessos
                 'permissoes' => ['ver_quadro', 'mudar_etapas', ...$etapas, 'importar', 'exportar', ...$gerais]],
             ['id' => 'design', 'nome' => 'Equipe de design', 'cor' => 'verde', 'travado' => false,
                 'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', ...$gerais]],
+            ['id' => 'registro', 'nome' => 'Equipe de registro', 'cor' => 'laranja', 'travado' => false,
+                'permissoes' => ['ver_registro', 'mudar_etapas_registro', ...$gerais]],
             ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
-                'permissoes' => ['ver_quadro', ...$gerais]],
+                'permissoes' => ['ver_quadro', 'ver_registro', ...$gerais]],
             ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
-                'permissoes' => ['ver_quadro', 'observacoes']],
+                'permissoes' => ['ver_quadro', 'ver_registro', 'observacoes']],
         ];
     }
 

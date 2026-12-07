@@ -1,4 +1,4 @@
-{{-- Janela "Exportar projetos" (aberta pelo botão do cabeçalho ou pelo menu ⋯ do
+{{-- Janela "Exportar projetos" (quadro e registro; aberta pelo botão do cabeçalho ou pelo menu ⋯ do
      celular, com o estado `exportar` do x-data da página). Antes de baixar, diz o que vai sair: a
      exportação segue a busca e os filtros da tela (serve de levantamento) e, com filtro, deixa
      escolher o semestre inteiro. Recebe: $rota, $parametros (quadro + filtros da tela), $exportaveis,

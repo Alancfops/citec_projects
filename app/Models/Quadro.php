@@ -119,11 +119,13 @@ class Quadro extends Model implements Stringable
         return $usuario ? $this->projetos()->visiveisPara($usuario) : $this->projetos();
     }
 
-    // Semestres do menu, com projetos_count só dos projetos que a conta enxerga: todos; para quem vê só
-    // projetos ligados, os que têm algum deles e o aberto.
-    public static function doMenu(Usuario $usuario, self $aberto): Collection
+    // Semestres do menu, com projetos_count (e as $contagens extras) só dos projetos que a conta enxerga:
+    // todos; para quem vê só projetos ligados, os que têm algum deles e o aberto.
+    public static function doMenu(Usuario $usuario, self $aberto, array $contagens = []): Collection
     {
-        $quadros = static::recentesPrimeiro()->withCount(['projetos' => fn (Builder $projetos) => $projetos->visiveisPara($usuario)])->get();
+        $contagens = ['projetos' => fn ($projetos) => $projetos, ...$contagens];
+        $quadros = static::recentesPrimeiro()->withCount(array_map(
+            fn (\Closure $filtro) => fn (Builder $projetos) => $filtro($projetos->visiveisPara($usuario)), $contagens))->get();
 
         return $usuario->veSoProjetosLigados()
             ? $quadros->filter(fn (self $quadro) => $quadro->projetos_count > 0 || $quadro->is($aberto))->values()
@@ -166,7 +168,13 @@ class Quadro extends Model implements Stringable
             'projetos' => (int) $contagens->projetos,
             'devs' => (int) $devs,
             'cursos' => (int) $contagens->cursos,
+            'registrados' => $projetos()->registrado()->count(),
         ];
+    }
+
+    public function pendentesDeRegistro(): int
+    {
+        return $this->projetos()->pendenteDeRegistro()->count();
     }
 
     public function proximoSemestre(): string
