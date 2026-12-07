@@ -44,7 +44,7 @@ class ColunasProjeto
         ['coluna' => 'Aluno solicitante', 'obrigatoria' => false, 'tambem' => 'Aluno, Solicitante', 'valores' => 'Na planilha de TCC (com a coluna Tipo), o Aluno entra como dev.'],
         ['coluna' => 'Curso', 'obrigatoria' => false, 'tambem' => 'Setor, Curso/setor', 'valores' => 'Texto livre.'],
         ['coluna' => 'Orientador', 'obrigatoria' => false, 'tambem' => 'Orientadora', 'valores' => 'Texto livre.'],
-        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'TCC, Mestrado, Doutorado, Pós-graduação ou Uso interno; outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC.'],
+        ['coluna' => 'Finalidade', 'obrigatoria' => false, 'tambem' => 'Categoria', 'valores' => 'TCC, Mestrado, Doutorado, Pós-graduação ou Uso interno (ou Interno); outro texto vira “Outro”. Na planilha de TCC, vazio vira TCC; com o nome Categoria, vazio fica sem finalidade.'],
         ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
         ['coluna' => 'Matrículas', 'obrigatoria' => false, 'tambem' => 'Matrícula, Login CESMAC, Acesso CESMAC', 'valores' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só esse projeto.'],
         ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
@@ -65,7 +65,8 @@ class ColunasProjeto
         'aluno_solicitante' => ['alunosolicitante', 'aluno', 'alunoa', 'solicitante'],
         'devs_texto' => ['devs', 'dev', 'desenvolvedor', 'desenvolvedores', 'devsresponsaveis', 'devresponsavel'],
         'curso_setor_solicitante' => ['cursosetor', 'curso', 'setor', 'cursosetorsolicitante', 'setorsolicitante'],
-        'finalidade' => ['finalidade'],
+        // "Categoria" (modelo de TCC do setor: quem pediu o projeto) também é a finalidade; ver vazioViraTcc().
+        'finalidade' => ['finalidade', 'categoria'],
         'orientador' => ['orientador', 'orientadora', 'orientacao'],
         'observacao' => ['observacao', 'observacoes', 'obs', 'observacoesgerais', 'comentario', 'comentarios', 'nota', 'notas', 'anotacoes'],
         'status' => ['status', 'situacao'],
@@ -75,6 +76,13 @@ class ColunasProjeto
         'tipo' => ['tipo'],
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
     ];
+
+    // Na planilha de TCC, Finalidade vazia vira TCC; com o nome "Categoria", vazio fica sem finalidade
+    // (a categoria diz quem pediu o projeto, não que ele é de TCC).
+    public static function vazioViraTcc(string $tituloDaFinalidade): bool
+    {
+        return preg_replace('/[^a-z0-9]/', '', self::normalizar($tituloDaFinalidade)) !== 'categoria';
+    }
 
     // Sem semestre = modelo de importação (o semestre é o do quadro aberto).
     public static function cabecalho(bool $comSemestre = true, bool $comMatriculas = false): array

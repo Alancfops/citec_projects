@@ -108,11 +108,13 @@ Algumas já foram implementadas, marcadas abaixo; as outras continuam em aberto.
   - **Importação (CSV/Excel), com prévia antes de gravar.** As colunas são reconhecidas pelo
     nome, em qualquer ordem, e o cabeçalho pode estar até a 5ª linha. Ela aceita os dois modelos
     de planilha do setor:
-    - "Projetos TCC 2026 - 2026.1.csv": professora com "(aluno X)", devs com "e". Categoria,
-      Contato e Resumo são ignoradas.
+    - "Projetos TCC 2026 - 2026.1.csv": professora com "(aluno X)", devs com "e". A Categoria
+      vira a finalidade (desde 07/12/2026); Contato e Resumo são ignoradas.
     - "TCC 2026-2.xlsx": colunas ALUNO, TIPO, TÍTULO, ORIENTADOR. Só a primeira aba é lida; as
       abas de banca ficam de fora. Linhas de **Artigo** nem são lidas (por enquanto). O ALUNO
-      entra como **Dev(s)** e a finalidade fica TCC. Numa planilha sem a coluna TIPO, "Aluno"
+      entra como **Dev(s)** e a finalidade vazia vira TCC. Com a coluna **CATEGORIA** no lugar de
+      FINALIDADE (modelo para os alunos preencherem, desde 07/12/2026), a categoria de quem pediu o
+      projeto vira a finalidade, e vazio fica sem finalidade. Numa planilha sem a coluna TIPO, "Aluno"
       continua sendo o aluno solicitante, que é outra pessoa: o assistente do professor que
       pediu o sistema.
     - **Título repetido** na planilha (projeto em dupla ou trio, um aluno por linha) vira um
