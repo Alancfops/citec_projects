@@ -31,10 +31,6 @@
   </header>
 
   <main class="mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-4 pt-6 pb-12 md:px-8 md:pt-7">
-    <p id="aviso-previa" class="mb-5 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
-      <strong>Em construção:</strong> as contas já são de verdade (quem você cadastra recebe a senha por email), mas os perfis ainda são de exemplo: por enquanto todo mundo que entra vê o sistema inteiro, e perfis novos montados aqui não são salvos.
-    </p>
-
     <div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
       <div>
         <span class="sobretitulo">Administração</span>
@@ -125,7 +121,7 @@
     @else
       <section id="painel-perfis" role="tabpanel" aria-labelledby="aba-perfis" class="mt-5">
         <p class="mb-4 max-w-2xl text-[0.8125rem] text-slate-600">
-          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os seis primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo. Desenvolvedor e Cliente ficam como estão: eles vão ver só os projetos ligados a cada pessoa.
+          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os cinco primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo. Desenvolvedor e Cliente ficam como estão: eles vão ver só os projetos ligados a cada pessoa.
         </p>
         <ul id="lista-perfis" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           @foreach ($perfis as $perfil)
@@ -148,7 +144,7 @@
               </div>
 
               @if ($perfil['travado'])
-                <p class="mt-4 text-[0.8125rem] text-slate-700">Pode tudo, nas duas áreas e na administração. Não pode ser alterado, para a CITEC nunca perder o acesso.</p>
+                <p class="mt-4 text-[0.8125rem] text-slate-700">Pode tudo, no gerenciador e na administração. Não pode ser alterado, para a CITEC nunca perder o acesso.</p>
               @else
                 @isset($perfil['escopo'])
                   <p class="mt-4 text-[0.8125rem] text-slate-700">{{ $perfil['escopo'] }}</p>
@@ -309,7 +305,7 @@
                 <p class="text-[0.8125rem] text-slate-600">Escolha o que <strong class="text-slate-900">{{ \Illuminate\Support\Str::before(trim($formUsuario['nome'] ?? ''), ' ') ?: 'esta pessoa' }}</strong> pode fazer. Começa tudo desligado.</p>
                 @error('formUsuario.permissoes')<p role="alert" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
                 <div class="mt-2 grid gap-x-6 sm:grid-cols-2 sm:items-start">
-                  @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['registro', 'gerais', 'administracao']] as $coluna => $areas)
+                  @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['gerais', 'administracao']] as $coluna => $areas)
                     <div class="flex flex-col">
                       @foreach ($areas as $area)
                         <fieldset class="mt-3">
@@ -385,7 +381,7 @@
 
             {{-- Gerenciador (a área com mais permissões) à esquerda; as outras empilhadas à direita. --}}
             <div id="permissoes-perfil" class="mt-3 grid gap-3 sm:grid-cols-2 sm:items-start">
-              @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['registro', 'gerais', 'administracao']] as $coluna => $areas)
+              @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['gerais', 'administracao']] as $coluna => $areas)
               <div class="flex flex-col gap-3">
               @foreach ($areas as $area)
                 @php $rotuloArea = PreviaAcessos::AREAS[$area]; @endphp

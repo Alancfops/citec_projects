@@ -3,14 +3,13 @@
 use App\Http\Controllers\AnexoController;
 use App\Http\Controllers\EntrarComoController;
 use App\Http\Controllers\ExportacaoController;
-use App\Http\Controllers\FotoHubController;
 use App\Http\Controllers\LoginCesmacController;
 use App\Http\Controllers\QuadroController;
 use App\Http\Controllers\SairController;
 use App\Livewire\ApresentacaoQuadro;
 use App\Livewire\Entrar;
+use App\Livewire\PainelDados;
 use App\Livewire\QuadroProjetos;
-use App\Livewire\RegistroProjetos;
 use App\Livewire\TrocarSenha;
 use App\Livewire\UsuariosPermissoes;
 use App\Models\Projeto;
@@ -34,7 +33,7 @@ Route::post('/sair', SairController::class)->middleware('auth')->name('sair');
 Route::get('/trocar-senha', TrocarSenha::class)->middleware('auth')->name('senha.trocar');
 
 // Todo o resto pede login e conta em dia (ativa e com a senha já trocada). Cada área e ação confere a
-// permissão do perfil (can:...); a raiz manda para o registro quem só vê o registro (QuadroProjetos::mount).
+// permissão do perfil (can:...); a raiz confere o ver_quadro no QuadroProjetos::mount.
 Route::middleware(['auth', 'conta'])->group(function () {
     Route::get('/', QuadroProjetos::class)->name('raiz');
     Route::get('/quadros/{quadro}', QuadroProjetos::class)->middleware('can:ver_quadro')->name('quadros.show');
@@ -42,12 +41,11 @@ Route::middleware(['auth', 'conta'])->group(function () {
     // Modo apresentação (TV): o mural do semestre, só para o perfil CITEC.
     Route::get('/quadros/{quadro}/apresentacao', ApresentacaoQuadro::class)->middleware('can:apresentar')->name('quadros.apresentacao');
 
-    // Registro de software ("Acompanhar registro") dos projetos concluídos: o vigente e os de cada semestre.
-    Route::get('/registro', RegistroProjetos::class)->middleware('can:ver_registro')->name('registro');
+    // Painel de dados: números do sistema em gráficos, por ora só para a CITEC.
+    Route::get('/painel-dados', PainelDados::class)->middleware('can:ver_painel_dados')->name('painel-dados');
 
     // Usuários e permissões: as contas são de verdade; os perfis ainda são a prévia.
     Route::get('/usuarios', UsuariosPermissoes::class)->middleware('can:gerenciar-usuarios')->name('usuarios');
-    Route::get('/quadros/{quadro}/registro', RegistroProjetos::class)->middleware('can:ver_registro')->name('quadros.registro');
 
     // Endereço antigo da busca geral: hoje ela é o painel de busca sobre o quadro vigente.
     Route::get('/projetos', fn (Request $request) => to_route('raiz', array_filter([
@@ -57,14 +55,10 @@ Route::middleware(['auth', 'conta'])->group(function () {
     Route::get('/projetos/{projeto}', fn (Projeto $projeto) => to_route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]))
         ->name('projetos.show');
 
-    Route::get('/anexos/{anexo}', [AnexoController::class, 'show'])->middleware('can:ver_projetos')->name('anexos.show');
-    // Fotos do Hub de Aplicativos na janela do projeto (a API pública só as entrega com o projeto no Hub).
-    Route::get('/fotos-hub/{foto}', [FotoHubController::class, 'show'])->middleware('can:fotos_hub')->name('fotos-hub.show');
+    Route::get('/anexos/{anexo}', [AnexoController::class, 'show'])->middleware('can:ver_quadro')->name('anexos.show');
 
     Route::get('/quadros/{quadro}/exportar/{formato}', [ExportacaoController::class, 'projetos'])
         ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->middleware('can:exportar')->name('quadros.exportar');
-    Route::get('/quadros/{quadro}/registro/exportar/{formato}', [ExportacaoController::class, 'registro'])
-        ->whereIn('formato', ['csv', 'xlsx', 'pdf'])->middleware('can:exportar_registro')->name('quadros.registro.exportar');
     Route::get('/importacao/modelo.{formato}', [ExportacaoController::class, 'modelo'])
         ->whereIn('formato', ['csv', 'xlsx'])->middleware('can:importar')->name('importacao.modelo');
 });

@@ -4,13 +4,11 @@
      cabeçalho. O estado aberto/fechado é o `menu` do x-data em volta (ver quadro-projetos). Os
      links e o formulário funcionam sem expandir — expandir é só para ver mais.
      Embaixo, a conta: Usuários e permissões (prévia) e Sair.
-     Serve às áreas: `$area` = "registro" na de registro de software, "usuarios" na de usuários e
-     permissões (padrão: desenvolvimento). Fora do quadro, os links não usam as ações do Livewire. --}}
+     Serve às áreas: `$area` = "usuarios" na de usuários e permissões, "painel" no painel de dados (padrão: desenvolvimento). Fora
+     do quadro, os links não usam as ações do Livewire. --}}
 @php
   $area ??= 'desenvolvimento';
-  $registro = $area === 'registro';
-  $noQuadro = $area !== 'usuarios';
-  $pendentes = $quadro->pendentesDeRegistro();
+  $noQuadro = ! in_array($area, ['usuarios', 'painel'], true);
   $item = 'flex h-10 w-full items-center justify-center gap-3 rounded-md px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start';
   $cores = fn (bool $ativo = false) => $ativo ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900';
 @endphp
@@ -97,7 +95,7 @@
     <span class="hidden group-data-aberto:inline">Recolher menu</span>
   </button>
 
-  {{-- Áreas: desenvolvimento (o quadro com as etapas do projeto) e registro de software (os concluídos). --}}
+  {{-- Áreas: desenvolvimento (o quadro com as etapas do projeto). --}}
   <nav aria-label="Áreas" class="mt-2 flex flex-col gap-1">
 @can('ver_quadro')
     <a href="{{ route('quadros.show', $quadro) }}" @if ($area === 'desenvolvimento') wire:click.prevent="fecharPainel" aria-current="page" @endif data-dica="Desenvolvimento"
@@ -106,26 +104,22 @@
       <span class="sr-only group-data-aberto:not-sr-only">Desenvolvimento</span>
     </a>
 @endcan
-    {{-- O número: quantos do semestre estão no registro e ainda não foram registrados. --}}
-@can('ver_registro')
-    <a href="{{ route('quadros.registro', $quadro) }}" @if ($registro) aria-current="page" @endif data-dica="Registro de software"
-       class="relative {{ $item }} {{ $cores($registro) }}">
-      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><circle cx="8.5" cy="9.5" r="2"/><path d="m7.5 11.3-.7 2.7 1.7-.9 1.7.9-.7-2.7"/></svg>
-      <span class="sr-only group-data-aberto:not-sr-only">Registro de software</span>
-      @if ($pendentes > 0)
-        <span aria-hidden="true" class="pendentes-registro absolute top-0.5 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-bold text-white tabular-nums group-data-aberto:static group-data-aberto:ml-auto group-data-aberto:h-5 group-data-aberto:min-w-5 group-data-aberto:text-[0.6875rem]">{{ $pendentes }}</span>
-        <span class="sr-only">({{ $pendentes }} a registrar)</span>
-      @endif
+    {{-- Painel de dados: os números do sistema em gráficos (por ora só a CITEC). --}}
+@can('ver_painel_dados')
+    <a href="{{ route('painel-dados') }}" id="link-painel-dados" @if ($area === 'painel') aria-current="page" @endif data-dica="Painel de dados"
+       class="{{ $item }} {{ $cores($area === 'painel') }}">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 14.5h13"/><rect x="2.75" y="8" width="2.5" height="4.5" rx=".75"/><rect x="6.75" y="5" width="2.5" height="7.5" rx=".75"/><rect x="10.75" y="2" width="2.5" height="10.5" rx=".75"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Painel de dados</span>
     </a>
 @endcan
   </nav>
 
   <div class="mt-1 flex flex-col gap-1 border-b border-slate-200 pb-4">
-    {{-- Busca geral da área em que se está (no registro, só os concluídos), aberta sobre a própria tela. --}}
-    <a href="{{ route($registro ? 'quadros.registro' : 'quadros.show', ['quadro' => $quadro, 'painel' => 'busca']) }}" @if ($noQuadro) wire:click.prevent="buscar" x-on:click="menu = false" @endif
-       data-dica="{{ $registro ? 'Buscar no registro' : 'Buscar projetos' }}" class="{{ $item }} {{ $cores() }}">
+    {{-- Busca geral, aberta sobre a própria tela. --}}
+    <a href="{{ route('quadros.show', ['quadro' => $quadro, 'painel' => 'busca']) }}" @if ($noQuadro) wire:click.prevent="buscar" x-on:click="menu = false" @endif
+       data-dica="Buscar projetos" class="{{ $item }} {{ $cores() }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
-      <span class="sr-only group-data-aberto:not-sr-only">{{ $registro ? 'Buscar no registro' : 'Buscar projetos' }}</span>
+      <span class="sr-only group-data-aberto:not-sr-only">Buscar projetos</span>
     </a>
   </div>
 
@@ -134,8 +128,7 @@
       Semestres <span class="tabular-nums">{{ $quadros->count() }}</span>
     </p>
     {{-- Um grupo por ano (o do semestre aberto expandido, os outros recolhidos); dentro, os semestres
-         abreviados (26.1, 26.2) na faixa estreita e por extenso com o menu aberto. O link leva para a
-         mesma área em que se está. --}}
+         abreviados (26.1, 26.2) na faixa estreita e por extenso com o menu aberto. --}}
     <div class="flex flex-col gap-1">
       @foreach ($quadros->groupBy(fn ($opcao) => substr($opcao->semestre, 0, 4)) as $ano => $doAno)
         <details data-ano="{{ $ano }}" wire:key="ano-{{ $ano }}" wire:ignore.self @if ($doAno->contains(fn ($opcao) => $opcao->is($quadro))) open @endif class="group/ano">
@@ -147,7 +140,7 @@
             @foreach ($doAno as $opcao)
               @php $atual = $opcao->is($quadro); @endphp
               <li wire:key="semestre-{{ $opcao->id }}">
-                <a href="{{ $registro ? route('quadros.registro', $opcao) : route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif data-dica="Semestre {{ $opcao }}{{ $opcao->ehVigente() ? ' (vigente)' : '' }}"
+                <a href="{{ route('quadros.show', $opcao) }}" @if ($atual) aria-current="page" @endif data-dica="Semestre {{ $opcao }}{{ $opcao->ehVigente() ? ' (vigente)' : '' }}"
                    class="flex h-12 items-center justify-center gap-3 rounded-md px-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start {{ $atual ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}">
                   {{-- Bolinha: o semestre vigente (o atual do calendário), visível nos dois estados do menu. --}}
                   <span aria-hidden="true" class="relative w-8 shrink-0 text-center text-xs font-extrabold tabular-nums">
@@ -158,8 +151,7 @@
                   </span>
                   <span class="sr-only flex-col group-data-aberto:not-sr-only group-data-aberto:flex">
                     <strong class="text-xs">Semestre {{ $opcao }}@if ($opcao->ehVigente())<span class="sr-only"> (vigente)</span>@endif</strong>
-                    @php $contagem = $registro ? $opcao->registro_count : $opcao->projetos_count; @endphp
-                    <small class="mt-0.5 text-[0.6875rem] {{ $atual ? 'text-primary-700' : 'text-slate-600' }}"><span class="tabular-nums">{{ $contagem }}</span> {{ $registro ? 'no registro' : ($contagem === 1 ? 'projeto' : 'projetos') }}</small>
+                    <small class="mt-0.5 text-[0.6875rem] {{ $atual ? 'text-primary-700' : 'text-slate-600' }}"><span class="tabular-nums">{{ $opcao->projetos_count }}</span> {{ $opcao->projetos_count === 1 ? 'projeto' : 'projetos' }}</small>
                   </span>
                 </a>
               </li>

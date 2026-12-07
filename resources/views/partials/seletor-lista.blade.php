@@ -5,7 +5,8 @@
      $acao (fn ($valor) => expressão do wire:click), $classe (aparência do botão); opcionais:
      $vazio (texto sem escolha), $paraCima, $erro, $descricao (id do texto de ajuda),
      $aoEscolher (JS rodado no clique da opção, com `valor` = a opção escolhida),
-     $confirmar ([valor => ['titulo', 'mensagem', 'botao']]: a opção passa pela janela de confirmação). --}}
+     $confirmar ([valor => ['titulo', 'mensagem', 'botao']]: a opção passa pela janela de confirmação),
+     $vazioEscolhido (true quando a opção '' é uma escolha de verdade, ex. "Todos os semestres": não fica apagada). --}}
 @php
   $atual = (string) ($atual ?? '');
   $texto = $opcoes[$atual] ?? ($vazio ?? '');
@@ -19,7 +20,7 @@
           x-on:click="aberto = ! aberto; if (aberto) $nextTick(() => ($refs.opcoes.querySelector('[aria-selected=true]') ?? $refs.opcoes.firstElementChild).focus())"
           x-on:keydown.arrow-down.prevent="aberto = true; $nextTick(() => ($refs.opcoes.querySelector('[aria-selected=true]') ?? $refs.opcoes.firstElementChild).focus())"
           class="flex w-full cursor-pointer items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary {{ $classe }}">
-    <span class="min-w-0 flex-1 truncate {{ $atual === '' ? 'text-slate-500' : '' }}">{{ $texto }}</span>
+    <span class="min-w-0 flex-1 truncate {{ $atual === '' && ! ($vazioEscolhido ?? false) ? 'text-slate-500' : '' }}">{{ $texto }}</span>
     <svg aria-hidden="true" class="size-3.5 shrink-0 transition-transform" x-bind:class="aberto && 'rotate-180'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>
   </button>
 

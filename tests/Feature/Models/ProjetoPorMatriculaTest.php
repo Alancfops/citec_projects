@@ -81,7 +81,7 @@ class ProjetoPorMatriculaTest extends TestCase
         $this->assertSame(0, Projeto::visiveisPara($semLogin)->count());
     }
 
-    public function test_perfis_ligados_a_projetos_veem_quadro_e_registro(): void
+    public function test_perfis_ligados_a_projetos_veem_o_quadro(): void
     {
         $dev = $this->academico('desenvolvedor', '2021104455');
         $cliente = $this->academico('cliente', 'ana.cliente');
@@ -89,11 +89,9 @@ class ProjetoPorMatriculaTest extends TestCase
         foreach ([$dev, $cliente] as $usuario) {
             $this->assertTrue($usuario->veSoProjetosLigados());
             $this->assertTrue($usuario->pode('ver_quadro'));
-            $this->assertTrue($usuario->pode('ver_registro'));
             $this->assertTrue($usuario->pode('observacoes'));
             $this->assertFalse($usuario->pode('mudar_etapas'));
             $this->assertFalse($usuario->pode('editar_projetos'));
-            $this->assertFalse($usuario->pode('mudar_etapas_registro'));
         }
         $this->assertTrue($dev->pode('anexos'));
         $this->assertFalse($cliente->pode('anexos'));

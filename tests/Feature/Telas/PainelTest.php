@@ -87,7 +87,6 @@ class PainelTest extends TestCase
         $this->assertSame(1, $janela->filter('#confirmacao-mensagem')->count());
         $this->assertSame(1, $janela->filter('button[data-cancelar]')->count());
         $this->assertSame(1, $janela->filter('button[data-confirmar-acao]')->count());
-        $this->assertSeletor($this->pagina('/registro'), '#confirmacao', 1);
     }
 
     public function test_marcar_e_retomar_nao_finalizado_atualiza_painel_e_contadores(): void
