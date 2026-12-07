@@ -327,6 +327,74 @@ class ImportacaoCompletarTest extends TestCase
             [$senior->curso_setor_solicitante, $senior->finalidade, $senior->professor_cliente, $senior->devs_responsaveis]);
     }
 
+    // Retrato do semestre para comparar antes e depois: campos, etapas e quantos recados cada projeto tem.
+    private function fotoDoSemestre(Quadro $quadro): array
+    {
+        return $quadro->projetos()->with('etapas')->withCount('recados')->orderBy('id')->get()
+            ->mapWithKeys(fn (Projeto $projeto) => [$projeto->id => [
+                ...$projeto->only(['nome', 'devs_responsaveis', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+                    'orientador', 'finalidade', 'finalidade_outro', 'status', 'logins_cesmac']),
+                'etapas' => $projeto->etapas->pluck('estado', 'nome')->all(),
+                'recados' => $projeto->recados_count,
+            ]])->all();
+    }
+
+    // Reimportar as mesmas planilhas no mesmo semestre não duplica projeto, dev, login nem recado.
+    public function test_reimportar_as_planilhas_da_professora_e_da_citec_nao_duplica_nem_altera_nada(): void
+    {
+        $quadro = $this->quadro();
+        $professora = [
+            ['ALUNO', 'TIPO', 'TÍTULO', 'ORIENTADOR', 'OBSERVAÇÃO'],
+            ['Thiago Jose Camelo Nunes', 'Projeto', 'Fotomac', 'Wagner', 'Começa em março'],
+            ['Ana Lins', 'Projeto', 'Interpretarte', 'Mozart', ''],
+            ['Davi Souza', 'Projeto', 'Interpretarte', 'Mozart', ''],
+            ['Caio Reis', 'Artigo', 'Revisão sobre IA', 'Mozart', ''],
+        ];
+        $citec = [
+            ['Nome do Projeto', 'Nome App', 'Curso', 'Categoria', 'Professora Responsável', 'Contato', 'Devs', 'Documentação'],
+            ['Identificador de foto', 'Fotomac', 'Marketing', 'Interno', 'MOA', '', 'Thiago', 'False'],
+            ['Interpretarte', '', 'Artes', 'CNPq', 'Joana (aluna Bia)', '(82) 0000-0000', 'Ana Lins, Davi Souza', 'True'],
+            ['Sênior teste funcional', '', 'Fisioterapia', '', 'Erika', '', 'Lucas', 'False'],
+        ];
+
+        // 1ª rodada: a professora cria Fotomac e Interpretarte; a CITEC completa os dois e cria o Sênior.
+        Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->set('arquivo', $this->csv($professora, 'professora.csv'))
+            ->assertCount('novos', 2)
+            ->call('importar')
+            ->assertSet('importados', 2);
+        Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->set('arquivo', $this->csv($citec, 'citec.csv'))
+            ->assertCount('novos', 1)
+            ->assertCount('atualizados', 2)
+            ->call('importar')
+            ->assertSet('importados', 1)
+            ->assertSet('alterados', 2);
+        $foto = $this->fotoDoSemestre($quadro);
+        $total = $quadro->projetos()->count();
+        $porNome = array_column($foto, null, 'nome');
+        $this->assertSame([['Thiago Jose Camelo Nunes'], 1, ['Ana Lins', 'Davi Souza'], ['Lucas']],
+            [$porNome['Fotomac']['devs_responsaveis'], $porNome['Fotomac']['recados'], $porNome['Interpretarte']['devs_responsaveis'],
+                $porNome['Sênior teste funcional']['devs_responsaveis']], 'a foto guarda o resultado da 1ª rodada');
+
+        // 2ª rodada: as mesmas planilhas, na mesma ordem.
+
+        foreach (['professora' => $professora, 'citec' => $citec] as $planilha => $linhas) {
+            Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+                ->set('arquivo', $this->csv($linhas, "{$planilha}.csv"))
+                ->assertSet('erros', [])
+                ->assertSet('novos', [])
+                ->assertSet('atualizados', [])
+                ->assertCount('existentes', $planilha === 'professora' ? 2 : 3)
+                ->call('importar')
+                ->assertSet('importados', 0)
+                ->assertSet('alterados', 0);
+        }
+
+        $this->assertSame($total, $quadro->projetos()->count(), 'nenhum projeto duplicado');
+        $this->assertSame($foto, $this->fotoDoSemestre($quadro), 'a segunda rodada não muda nada');
+    }
+
     // --- Tela: prévia e mensagem final ---
 
     public function test_previa_mostra_os_campos_de_projeto_que_so_tem_campos_a_completar(): void
