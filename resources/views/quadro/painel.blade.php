@@ -47,7 +47,7 @@
         @elseif ($painel === 'novo')
           <p class="mt-1 text-[0.8125rem] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>
         @elseif ($painel === 'importar')
-          <p class="mt-1 text-[0.8125rem] text-slate-600">Selecione a planilha com os projetos. Eles entram no semestre {{ $quadro }}.</p>
+          <p class="mt-1 text-[0.8125rem] text-slate-600">Selecione a planilha com os projetos e o semestre em que eles entram.</p>
         @endif
       </div>
 

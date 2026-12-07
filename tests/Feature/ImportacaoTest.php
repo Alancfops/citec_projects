@@ -5,8 +5,11 @@ namespace Tests\Feature;
 use App\Livewire\ImportarProjetos;
 use App\Livewire\QuadroProjetos;
 use App\Models\Projeto;
+use App\Models\Quadro;
 use App\Planilhas\ImportadorProjetos;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
@@ -490,5 +493,281 @@ class ImportacaoTest extends TestCase
             ->call('recomecar')
             ->assertSet('etapa', 'escolher')
             ->assertSet('novos', []);
+    }
+
+    // --- Escolher o semestre de destino ---
+
+    public function test_semestre_comeca_com_o_quadro_aberto_e_a_lista_tem_todos_os_semestres(): void
+    {
+        Quadro::create(['semestre' => '2027.1']);
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->assertSet('semestre', $quadro->id)
+            ->assertSet('destinoId', null);
+
+        $this->assertSame(['2027.1', '2026.2', '2026.1'], $tela->viewData('semestres')->pluck('semestre')->all());
+        $this->assertTrue($tela->viewData('destino')->is($quadro));
+    }
+
+    public function test_escolher_outro_semestre_compara_com_ele_e_grava_nele(): void
+    {
+        $aberto = $this->quadroDoSemestre('2026.2');
+        $anterior = $this->quadroDoSemestre('2026.1');
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $aberto])
+            ->set('semestre', $anterior->id);
+        $this->assertTrue($tela->viewData('destino')->is($anterior), 'o destino acompanha a escolha antes da prévia');
+
+        $tela->set('arquivo', $this->csv("Nome\nIdentifica foto\nAgilPlack\n"))
+            ->assertHasNoErrors()
+            ->assertSet('etapa', 'previa')
+            ->assertSet('destinoId', $anterior->id)
+            ->assertCount('novos', 1)
+            ->assertCount('existentes', 1);
+        $this->assertTrue($tela->viewData('destino')->is($anterior));
+
+        // O quadro aberto não muda: não há o que recarregar nele.
+        $tela->call('importar')->assertSet('etapa', 'concluida')->assertNotDispatched('projetos-importados');
+        $this->assertSame(5, $anterior->projetos()->count());
+        $this->assertSame(12, $aberto->projetos()->count());
+        $this->assertSame(1, $anterior->projetos()->where('nome', 'Identifica foto')->count());
+    }
+
+    public function test_trocar_o_semestre_depois_da_previa_nao_muda_o_destino(): void
+    {
+        $aberto = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $aberto])
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->set('semestre', $this->quadroDoSemestre('2026.1')->id);
+        $this->assertTrue($tela->viewData('destino')->is($aberto), 'a prévia mostra o semestre em que vai gravar');
+
+        $tela->call('importar')->assertSet('etapa', 'concluida');
+        $this->assertSame($aberto->id, Projeto::where('nome', 'Novo Z')->sole()->quadro_id);
+    }
+
+    public function test_destino_da_previa_nao_pode_ser_trocado_pelo_navegador(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('destinoId', $this->quadroDoSemestre('2026.1')->id);
+    }
+
+    public function test_semestre_que_nao_existe_ou_vazio_da_erro_de_validacao(): void
+    {
+        foreach ([999999, null] as $semestre) {
+            $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+                ->set('semestre', $semestre)
+                ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+                ->assertHasErrors(['semestre'])
+                ->assertSet('etapa', 'escolher')
+                ->assertSet('destinoId', null);
+            $this->assertSame('Escolha um dos semestres da lista.', $tela->errors()->first('semestre'));
+        }
+    }
+
+    public function test_semestre_apagado_entre_a_previa_e_a_confirmacao_nao_grava_nada(): void
+    {
+        $futuro = Quadro::create(['semestre' => '2027.1']);
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $futuro->id)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->assertSet('etapa', 'previa');
+        $futuro->delete();
+
+        $tela->call('importar')
+            ->assertSet('etapa', 'escolher')
+            ->assertSet('novos', [])
+            ->assertSet('destinoId', null)
+            ->assertHasErrors(['semestre'])
+            ->assertNotDispatched('projetos-importados');
+        $this->assertSame('Escolha um dos semestres da lista.', $tela->errors()->first('semestre'));
+        $this->assertSame(0, Projeto::where('nome', 'Novo Z')->count());
+    }
+
+    public function test_semestre_que_nao_e_numero_da_erro_de_validacao_e_nao_excecao(): void
+    {
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', 'abc')
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->assertHasErrors(['semestre'])
+            ->assertSet('etapa', 'escolher');
+    }
+
+    public function test_corrigir_o_semestre_depois_do_erro_analisa_o_arquivo_ja_enviado(): void
+    {
+        $anterior = $this->quadroDoSemestre('2026.1');
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', 999999)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->assertHasErrors(['semestre'])
+            ->set('semestre', $anterior->id)
+            ->assertHasNoErrors()
+            ->assertSet('etapa', 'previa')
+            ->assertSet('destinoId', $anterior->id)
+            ->assertCount('novos', 1);
+    }
+
+    public function test_importar_no_quadro_aberto_avisa_o_quadro_para_recarregar(): void
+    {
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->call('importar')
+            ->assertSet('etapa', 'concluida')
+            ->assertDispatched('projetos-importados');
+    }
+
+    // Apagado logo depois da validação (exists) e antes de carregar o quadro: erro no campo, não 404.
+    public function test_semestre_apagado_logo_depois_da_validacao_da_erro_no_campo(): void
+    {
+        $futuro = Quadro::create(['semestre' => '2027.1']);
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $futuro->id);
+
+        $apagado = false;
+        DB::listen(function ($consulta) use ($futuro, &$apagado) {
+            if (! $apagado && str_contains($consulta->sql, 'count(*)') && str_contains($consulta->sql, '"quadros"')) {
+                $apagado = true;
+                $futuro->delete();
+            }
+        });
+
+        $tela->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->assertSet('etapa', 'escolher')
+            ->assertSet('destinoId', null)
+            ->assertHasErrors(['semestre']);
+        $this->assertTrue($apagado, 'o quadro foi apagado entre a validação e a busca');
+        $this->assertSame('Escolha um dos semestres da lista.', $tela->errors()->first('semestre'));
+    }
+
+    // Apagado entre a busca em importar() e a gravação: a chave estrangeira recusa, o usuário vê o erro e nada fica gravado.
+    public function test_semestre_apagado_durante_a_gravacao_nao_grava_nada_e_mostra_o_erro(): void
+    {
+        $futuro = Quadro::create(['semestre' => '2027.1']);
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $futuro->id)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\nNovo Y\n"))
+            ->assertSet('etapa', 'previa');
+
+        $this->app->instance(ImportadorProjetos::class, new class extends ImportadorProjetos
+        {
+            public function importar(Quadro $quadro, array $novos, array $atualizados = []): array
+            {
+                Quadro::whereKey($quadro->id)->delete();
+
+                return parent::importar($quadro, $novos, $atualizados);
+            }
+        });
+
+        $tela->call('importar')
+            ->assertSet('etapa', 'escolher')
+            ->assertSet('novos', [])
+            ->assertHasErrors(['semestre'])
+            ->assertNotDispatched('projetos-importados');
+        $this->assertSame('Escolha um dos semestres da lista.', $tela->errors()->first('semestre'));
+        $this->assertSame(0, Projeto::whereIn('nome', ['Novo Z', 'Novo Y'])->count());
+    }
+
+    public function test_escolher_outro_semestre_apaga_o_erro_mesmo_sem_arquivo(): void
+    {
+        $futuro = Quadro::create(['semestre' => '2027.1']);
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $futuro->id)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"));
+        $futuro->delete();
+
+        $tela->call('importar')
+            ->assertHasErrors(['semestre'])
+            ->set('semestre', $this->quadroDoSemestre('2026.1')->id)
+            ->assertHasNoErrors();
+    }
+
+    public function test_semestre_enviado_como_lista_da_erro_de_validacao_e_nao_excecao(): void
+    {
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', [1])
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->assertHasErrors(['semestre'])
+            ->assertSet('etapa', 'escolher');
+    }
+
+    public function test_recomecar_mantem_o_semestre_escolhido(): void
+    {
+        $anterior = $this->quadroDoSemestre('2026.1');
+        Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $anterior->id)
+            ->set('arquivo', $this->csv("Nome\nX\n"))
+            ->call('recomecar')
+            ->assertSet('etapa', 'escolher')
+            ->assertSet('semestre', $anterior->id)
+            ->assertSet('destinoId', null);
+    }
+
+    // --- Tela: escolher o semestre ---
+
+    public function test_tela_tem_o_seletor_de_semestre_com_rotulo_e_o_aberto_escolhido(): void
+    {
+        $futuro = Quadro::create(['semestre' => '2027.1']);
+        $aberto = $this->quadroDoSemestre('2026.2');
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $aberto])->html();
+
+        $this->assertSeletor($html, 'label[for=importar-semestre]', 1, 'Semestre');
+        $this->assertSeletor($html, 'button#importar-semestre[aria-haspopup=listbox]', 1, '/^\s*2026\.2/');
+        $opcoes = $this->assertSeletor($html, '#importar-semestre-opcoes[role=listbox] [role=option]', 3);
+        $this->assertSame([(string) $futuro->id, (string) $aberto->id, (string) $this->quadroDoSemestre('2026.1')->id], $opcoes->each(fn ($opcao) => $opcao->attr('data-valor')));
+        $this->assertSame(['2027.1', '2026.2', '2026.1'], $opcoes->each(fn ($opcao) => preg_replace('/\s*\(vigente\)$/', '', trim($opcao->text()))));
+        $this->assertSeletor($html, "#importar-semestre-opcoes [role=option][aria-selected=true][data-valor=\"{$aberto->id}\"]", 1);
+        $this->assertSame("\$set('semestre', '{$futuro->id}')", $opcoes->eq(0)->attr('wire:click'));
+        $this->assertSeletor($html, '#semestre_ajuda', 0);
+
+        // O seletor vem antes da área do arquivo.
+        $this->assertLessThan(strpos($html, 'id="arquivo"'), strpos($html, 'id="importar-semestre"'));
+    }
+
+    public function test_erro_do_semestre_aparece_ligado_ao_seletor(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', 999999)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->html();
+
+        $this->assertSeletor($html, '#semestre_ajuda', 1, 'Escolha um dos semestres da lista.');
+        $botao = $this->assertSeletor($html, 'button#importar-semestre[aria-invalid=true][aria-describedby=semestre_ajuda]', 1);
+        $this->assertMatchesRegularExpression('/Escolha o semestre/', $botao->text());
+    }
+
+    public function test_previa_diz_o_semestre_em_que_os_projetos_entram(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $this->quadroDoSemestre('2026.1')->id)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->html();
+
+        $this->assertSeletor($html, '#previa-destino', 1, 'Os projetos entram no semestre 2026.1.');
+    }
+
+    public function test_concluido_em_outro_semestre_tem_link_para_abrir_o_semestre(): void
+    {
+        $anterior = $this->quadroDoSemestre('2026.1');
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('semestre', $anterior->id)
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->call('importar')
+            ->assertSee('1 projeto importado para 2026.1')
+            ->html();
+
+        $link = $this->assertSeletor($html, 'a#abrir-semestre-destino', 1, 'Abrir semestre 2026.1');
+        $this->assertSame(route('quadros.show', $anterior), $link->attr('href'));
+        $this->assertSeletor($html, 'button', 0, 'Ver no quadro');
+    }
+
+    public function test_concluido_no_semestre_aberto_nao_tem_link_para_outro_semestre(): void
+    {
+        $html = Livewire::test(ImportarProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
+            ->set('arquivo', $this->csv("Nome\nNovo Z\n"))
+            ->call('importar')
+            ->assertSee('1 projeto importado para 2026.2')
+            ->html();
+
+        $this->assertSeletor($html, '#abrir-semestre-destino', 0);
+        $this->assertSeletor($html, 'button', 1, 'Ver no quadro');
     }
 }

@@ -4,6 +4,25 @@
 <div class="flex flex-col gap-6">
   @if ($etapa === 'escolher')
     <section class="flex flex-col gap-4">
+      {{-- Semestre de destino: lista de seleção do sistema (partials/seletor-lista). O $set dispara o
+           updatedSemestre, que reanalisa o arquivo já enviado quando o erro era o semestre. --}}
+      @php $erroSemestre = $errors->first('semestre'); @endphp
+      <div class="space-y-1.5">
+        <label for="importar-semestre" class="rotulo-campo {{ $erroSemestre ? 'text-red-600' : '' }}">Semestre</label>
+        @include('partials.seletor-lista', [
+          'id' => 'importar-semestre', 'rotulo' => 'Semestre',
+          'opcoes' => $semestres->mapWithKeys(fn ($opcao) => [$opcao->id => $opcao.($opcao->ehVigente() ? ' (vigente)' : '')])->all(),
+          'atual' => $destino?->id ?? '',
+          'vazio' => 'Escolha o semestre…',
+          'acao' => fn ($valor) => "\$set('semestre', '{$valor}')",
+          'erro' => (bool) $erroSemestre, 'descricao' => $erroSemestre ? 'semestre_ajuda' : null,
+          'classe' => 'campo font-semibold '.($erroSemestre ? 'campo-com-erro' : ''),
+        ])
+        @if ($erroSemestre)
+          <p id="semestre_ajuda" class="text-sm font-medium text-red-600">{{ $erroSemestre }}</p>
+        @endif
+      </div>
+
       <label for="arquivo"
              class="relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center hover:border-primary hover:bg-primary-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {{ $errors->has('arquivo') ? 'border-red-600 bg-red-50' : 'border-primary-200 bg-white' }}">
         <svg aria-hidden="true" class="size-8 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M12 18v-6m0 0-2.5 2.5M12 12l2.5 2.5"/></svg>
@@ -67,6 +86,9 @@
       <div>
         <h3 id="previa-titulo" class="text-lg font-bold text-slate-900">Confira antes de importar</h3>
         <p class="text-sm text-slate-600">{{ $nomeArquivo }}</p>
+        @if ($destino)
+          <p id="previa-destino" class="mt-2 text-sm text-slate-700">Os projetos entram no semestre <strong class="font-semibold text-slate-900 tabular-nums">{{ $destino }}</strong>.</p>
+        @endif
       </div>
 
       @foreach ($errosGerais as $erro)
@@ -177,11 +199,18 @@
 
   @else
     <section class="flex flex-col items-start gap-4" role="status">
+      @php $outroSemestre = $destino && ! $destino->is($quadro); @endphp
       <p class="rounded-md bg-primary-100 px-4 py-3 text-sm font-semibold text-primary-700">
-        {{ $plural($importados, 'projeto importado', 'projetos importados') }} para {{ $quadro }}{{ $alterados ? '; '.$plural($alterados, 'projeto atualizado', 'projetos atualizados').' com alunos novos' : '' }}.
+        {{ $plural($importados, 'projeto importado', 'projetos importados') }}{{ $destino ? " para {$destino}" : '' }}{{ $alterados ? '; '.$plural($alterados, 'projeto atualizado', 'projetos atualizados').' com alunos novos' : '' }}.
       </p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" wire:click="$parent.fecharPainel()" class="botao-acao cursor-pointer">Ver no quadro</button>
+      {{-- Em outro semestre, a ação principal é abrir aquele quadro; o aberto não muda sozinho. --}}
+      <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+        @if ($outroSemestre)
+          <a href="{{ route('quadros.show', $destino) }}" id="abrir-semestre-destino" class="botao-acao">Abrir semestre {{ $destino }}</a>
+          <button type="button" wire:click="$parent.fecharPainel()" class="botao-secundario cursor-pointer">Fechar</button>
+        @else
+          <button type="button" wire:click="$parent.fecharPainel()" class="botao-acao cursor-pointer">Ver no quadro</button>
+        @endif
         <button type="button" wire:click="recomecar" class="botao-secundario cursor-pointer">Importar outra planilha</button>
       </div>
     </section>

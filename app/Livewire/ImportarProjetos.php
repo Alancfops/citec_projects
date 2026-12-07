@@ -5,14 +5,15 @@ namespace App\Livewire;
 use App\Models\Quadro;
 use App\Planilhas\ImportadorProjetos;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-// Importar planilha no painel do quadro: escolher o arquivo → prévia (novos, que ganham alunos, já existentes, erros) →
-// confirmar. Nada é gravado antes da confirmação.
+// Importar planilha no painel do quadro: escolher o semestre e o arquivo → prévia (novos, que ganham alunos, já
+// existentes, erros) → confirmar. Nada é gravado antes da confirmação. O semestre só pode ser um que já existe.
 class ImportarProjetos extends Component
 {
     use WithFileUploads;
@@ -23,8 +24,17 @@ class ImportarProjetos extends Component
         $this->authorize('importar');
     }
 
+    // O quadro aberto (de onde o painel veio); o destino pode ser outro semestre.
     #[Locked]
     public Quadro $quadro;
+
+    // Id do semestre escolhido no select; começa com o quadro aberto. Tipo mixed para que um valor adulterado
+    // ("abc", uma lista) caia na validação, não num TypeError.
+    public mixed $semestre = null;
+
+    // Semestre da prévia, travado: é o único que importar() usa, mesmo que o select mude depois.
+    #[Locked]
+    public ?int $destinoId = null;
 
     /** @var TemporaryUploadedFile|null */
     public $arquivo = null;
@@ -64,17 +74,42 @@ class ImportarProjetos extends Component
     #[Locked]
     public int $alterados = 0;
 
+    private const SEMESTRE_INVALIDO = 'Escolha um dos semestres da lista.';
+
+    private const VIOLACAO_DE_CHAVE_ESTRANGEIRA = '23503'; // SQLSTATE do Postgres
+
+    public function mount(): void
+    {
+        $this->semestre = $this->quadro->id;
+    }
+
     public function updatedArquivo(ImportadorProjetos $importador): void
     {
         $this->validate(
-            ['arquivo' => ['required', 'file', 'max:5120', 'extensions:csv,txt,xlsx']],
-            ['arquivo.max' => 'O arquivo pode ter no máximo 5 MB.', 'arquivo.*' => 'Envie uma planilha .xlsx ou .csv.'],
+            [
+                'semestre' => ['required', 'integer', 'exists:quadros,id'],
+                'arquivo' => ['required', 'file', 'max:5120', 'extensions:csv,txt,xlsx'],
+            ],
+            [
+                'semestre.*' => self::SEMESTRE_INVALIDO,
+                'arquivo.max' => 'O arquivo pode ter no máximo 5 MB.',
+                'arquivo.*' => 'Envie uma planilha .xlsx ou .csv.',
+            ],
         );
 
+        // Pode ter sido apagado logo depois da validação.
+        $destino = Quadro::find($this->semestre);
+        if ($destino === null) {
+            $this->addError('semestre', self::SEMESTRE_INVALIDO);
+
+            return;
+        }
+
         $extensao = strtolower($this->arquivo->getClientOriginalExtension());
-        $resultado = $importador->analisar($this->quadro, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao),
+        $resultado = $importador->analisar($destino, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao),
             comMatriculas: Gate::allows('editar_projetos'));
 
+        $this->destinoId = $destino->id;
         $this->nomeArquivo = $this->arquivo->getClientOriginalName();
         $this->novos = $resultado->novos;
         $this->atualizados = $resultado->atualizados;
@@ -88,26 +123,71 @@ class ImportarProjetos extends Component
         $this->arquivo = null;
     }
 
+    // Trocar o semestre apaga o erro dele. Arquivo já enviado mas recusado por semestre inválido: corrigir o
+    // semestre analisa de novo, sem reenviar.
+    public function updatedSemestre(ImportadorProjetos $importador): void
+    {
+        $this->resetValidation('semestre');
+        if ($this->arquivo !== null && $this->etapa === 'escolher') {
+            $this->updatedArquivo($importador);
+        }
+    }
+
     public function importar(ImportadorProjetos $importador): void
     {
         if ($this->etapa !== 'previa' || ($this->novos === [] && $this->atualizados === [])) {
             return;
         }
 
-        ['importados' => $this->importados, 'atualizados' => $this->alterados] = $importador->importar($this->quadro, $this->novos, $this->atualizados);
+        // O semestre pode ter sido apagado depois da prévia (antes da busca, ou entre ela e a gravação, quando a
+        // chave estrangeira recusa e a transação do importador desfaz tudo): volta para a escolha sem gravar nada.
+        $destino = Quadro::find($this->destinoId);
+        if ($destino === null) {
+            $this->semestreSumiu();
+
+            return;
+        }
+
+        try {
+            ['importados' => $this->importados, 'atualizados' => $this->alterados] = $importador->importar($destino, $this->novos, $this->atualizados);
+        } catch (QueryException $erro) {
+            if (($erro->errorInfo[0] ?? null) !== self::VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
+                throw $erro;
+            }
+            $this->semestreSumiu();
+
+            return;
+        }
+
         $this->etapa = 'concluida';
-        $this->dispatch('projetos-importados');
+        // Só o quadro aberto está na tela; importar para outro semestre não tem o que recarregar.
+        if ($destino->is($this->quadro)) {
+            $this->dispatch('projetos-importados');
+        }
     }
 
+    private function semestreSumiu(): void
+    {
+        $this->recomecar();
+        $this->addError('semestre', self::SEMESTRE_INVALIDO);
+    }
+
+    // Mantém o semestre escolhido: quem recomeça costuma importar outra planilha para o mesmo semestre.
     public function recomecar(): void
     {
-        $this->reset('arquivo', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'colunasLidas', 'importados', 'alterados');
+        $this->reset('arquivo', 'destinoId', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'colunasLidas', 'importados', 'alterados');
         $this->etapa = 'escolher';
         $this->resetValidation();
     }
 
     public function render(): View
     {
-        return view('livewire.importar-projetos');
+        $semestres = Quadro::recentesPrimeiro()->get();
+
+        return view('livewire.importar-projetos', [
+            'semestres' => $semestres,
+            // Na prévia e no concluído, o semestre travado; antes disso, o escolhido no select (null se inválido).
+            'destino' => $semestres->firstWhere('id', $this->destinoId ?? $this->semestre),
+        ]);
     }
 }
