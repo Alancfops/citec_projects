@@ -4,6 +4,7 @@ namespace Tests\Feature\Telas;
 
 use App\Livewire\FormularioProjeto;
 use App\Livewire\QuadroProjetos;
+use App\Models\Etapa;
 use App\Models\Projeto;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -51,7 +52,7 @@ class PainelTest extends TestCase
         $projeto = $this->projetoChamado('Biomedcells 2.0');
         $html = $this->pagina("/?projeto={$projeto->id}&q=bio");
         $this->assertSeletor($html, "#status-projeto-{$projeto->id} button", 1, 'Marcar como não finalizado');
-        $this->assertSeletor($html, "[role=dialog] [role=progressbar][aria-valuenow='0'][aria-valuemax='5']", 1);
+        $this->assertSeletor($html, "[role=dialog] [role=progressbar][aria-valuenow='0'][aria-valuemax='".count(Etapa::NOMES)."']", 1);
         $this->assertSeletor($html, '[role=dialog]', 1, '/Etapa atual: Requisitos/');
         $this->assertSeletor($html, "#etapas-resumo-{$projeto->id} button[aria-haspopup=listbox]", 4);
         $this->assertSeletor($html, '[role=dialog] [data-cartao-projeto]', 0);

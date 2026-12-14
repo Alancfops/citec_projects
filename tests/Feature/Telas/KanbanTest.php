@@ -72,7 +72,7 @@ class KanbanTest extends TestCase
         $this->assertStringContainsString('visao=etapas', $cartao->attr('href'));
         $texto = preg_replace('/\s+/', ' ', $cartao->text());
         $this->assertStringContainsString('Inclusão digital', $texto);
-        foreach (['TCC', 'Tacy', '0 de 5', 'João Lima'] as $trecho) {
+        foreach (['TCC', 'Tacy', '0 de '.count(Etapa::NOMES), 'João Lima'] as $trecho) {
             $this->assertStringNotContainsString($trecho, $texto, 'o resto só na etapa expandida');
         }
         $this->assertSame(4, $cartao->filter('[data-etapa]')->count());
@@ -93,7 +93,7 @@ class KanbanTest extends TestCase
         $cartao = $this->assertSeletor($html, "a#cartao-projeto-{$projeto->id}", 1);
         $this->assertStringContainsString('coluna=requisitos', $cartao->attr('href'));
         $texto = preg_replace('/\s+/', ' ', $cartao->text());
-        foreach (['TCC', 'Tacy', '0 de 5', 'João Lima, Rafa Torres'] as $trecho) {
+        foreach (['TCC', 'Tacy', '0 de '.count(Etapa::NOMES), 'João Lima, Rafa Torres'] as $trecho) {
             $this->assertStringContainsString($trecho, $texto);
         }
         $this->assertSame(4, $cartao->filter('[data-etapa]')->count());

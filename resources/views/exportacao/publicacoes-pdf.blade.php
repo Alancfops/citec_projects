@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <title>{{ $titulo }}</title>
-  {{-- PDF da aba Publicações (dompdf): mesmo cabeçalho do PDF do quadro (exportacao/pdf.blade.php), CESMAC à
-       esquerda, CITEC à direita. Marcação provisória da Task 2; o acabamento é da Task 3. --}}
+  {{-- PDF da aba Publicações (dompdf, paisagem): mesmo cabeçalho do PDF do quadro (exportacao/cabecalho). Cada
+       situação vira uma pílula com as cores dos grupos da tela (publicado verde, problema laranja, o resto
+       cinza) e o mesmo texto do Excel (rotuloCompleto): "Recusado (motivo)"; no registro, o número quando
+       registrado. --}}
   <style>
     @page { margin: 22px 26px 34px; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #18181b; }
@@ -21,20 +23,16 @@
     .projetos tbody tr:nth-child(even) td { background: #F5F7FC; }
     .nome { font-weight: bold; }
     .vazio { color: #a1a1aa; }
+    .semestre { white-space: nowrap; }
+    .pilula { border-radius: 4px; padding: 1px 4px; font-weight: bold; font-size: 8px; line-height: 1.6; }
+    .publicado { background: #f0fdf4; color: #15803d; }
+    .problema { background: #fff7ed; color: #c2410c; }
+    .neutro { background: #f4f4f5; color: #52525b; }
     .rodape { position: fixed; bottom: -20px; left: 0; font-size: 7px; color: #71717a; }
   </style>
 </head>
 <body>
-  <table class="cabecalho">
-    <tr>
-      <td style="width: 25%"><img class="cesmac" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('logo-cesmac.png'))) }}" alt="CESMAC"></td>
-      <td>
-        <h1>{{ $titulo }}</h1>
-        <div class="sub">CITEC · Centro de Inovação e Tecnologia · {{ $resumo }}</div>
-      </td>
-      <td style="width: 25%; text-align: right"><img class="citec" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('logo-citec-pdf.png'))) }}" alt="CITEC"></td>
-    </tr>
-  </table>
+  @include('exportacao.cabecalho')
 
   <table class="projetos">
     <thead>
@@ -51,10 +49,24 @@
       @foreach ($projetos as $projeto)
         <tr>
           <td class="nome">{{ $projeto->nome }}</td>
-          <td>{{ $projeto->quadro->semestre }}</td>
+          <td class="semestre">{{ $projeto->quadro->semestre }}</td>
           @foreach (['android', 'ios', 'web', 'registro'] as $campo)
-            @php($valor = $projeto->publicacao?->rotuloCompleto($campo))
-            <td>@if (filled($valor)){{ $valor }}@else<span class="vazio">—</span>@endif</td>
+            @php
+              $publicacao = $projeto->publicacao;
+              $valor = $publicacao?->{$campo};
+              $grupo = match ($valor) {
+                  'sim', 'registrado' => 'publicado',
+                  'recusado', 'incompativel', 'suspenso', 'abandonado' => 'problema',
+                  default => 'neutro',
+              };
+            @endphp
+            <td>
+              @if ($valor === null)
+                <span class="vazio">—</span>
+              @else
+                <span class="pilula {{ $grupo }}">{{ $publicacao->rotuloCompleto($campo) }}</span>
+              @endif
+            </td>
           @endforeach
         </tr>
       @endforeach

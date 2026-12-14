@@ -32,7 +32,7 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
 
 ### Projeto
 - Clicar num projeto abre uma janela com dados, etapas, recados, anexos e confirmações do cliente.
-- **Etapas:** Requisitos → Prototipagem → Desenvolvimento → Validação → Publicação. Cada uma pode estar Pendente, Em andamento, Em revisão ou Concluída.
+- **Etapas:** Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma pode estar Pendente, Em andamento, Em revisão ou Concluída. A publicação deixou de ser etapa (14/12/2026) e é acompanhada na aba Publicações.
   - O status do projeto é **calculado pelas etapas**: Não iniciado, Em andamento ou Concluído. "Não finalizado" é marcado à mão.
   - Concluir uma etapa conclui as anteriores. Reabrir uma etapa reabre as seguintes.
 - **Recados (observações):** cada recado mostra o autor, a data e a equipe, com uma etiqueta na cor do perfil. Recado não se edita. Quem escreveu pode remover, e a CITEC remove qualquer um.
@@ -49,6 +49,12 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
 - **Importação** das planilhas do setor (CSV ou Excel), com prévia antes de gravar. Linhas do mesmo projeto viram um projeto só, e um projeto que já existe ganha só os alunos e as matrículas que faltam.
 - **Exportação** em CSV, Excel ou PDF (com as logos do CESMAC e do CITEC) do que está na tela, com a busca e os filtros aplicados. O sistema avisa quantos projetos vão sair antes de baixar.
 - Coluna **"Matrículas":** só aparece para quem pode editar projetos, porque matrícula é dado pessoal.
+
+### Publicações
+- Aba só do perfil CITEC com os projetos **concluídos** de todos os semestres: como cada um saiu no **Android**, no **iOS** e na **Web** (Sim, Não, Não publicável, Recusado com motivo, Incompatível com motivo, Suspenso, Abandonado, Doado, Aguardando teste) e o **registro no INPI** (Solicitado, Registrado com o número, Não registrável).
+- Filtro por semestre e busca pelo nome. Exportação em Excel e em PDF com as logos do CESMAC e da CITEC.
+- Projeto reaberto sai da aba, mas os dados ficam guardados e voltam quando ele concluir de novo.
+- **Hash:** projeto concluído ganha um campo de hash (consulta interna), e o filtro "Concluídos sem hash" do quadro mostra os que ainda faltam.
 
 ### Modo apresentação
 - Um mural do semestre para a TV da CITEC: só leitura, com troca automática de páginas e recarga ao fim de cada volta. Só o perfil CITEC abre.
