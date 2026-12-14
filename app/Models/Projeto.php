@@ -57,7 +57,7 @@ class Projeto extends Model
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
     protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
-        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
+        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto', 'hash'];
 
     protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
 

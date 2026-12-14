@@ -31,9 +31,10 @@ class ExportacaoController extends Controller
                 "{$nome}.pdf");
         }
 
-        $comMatriculas = Gate::allows('editar_projetos');
-        $linhas = [ColunasProjeto::cabecalho(comMatriculas: $comMatriculas),
-            ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto, comMatriculas: $comMatriculas))];
+        // Matrículas (dado pessoal) e Hash (balanço interno): só para quem edita projetos.
+        $editaProjetos = Gate::allows('editar_projetos');
+        $linhas = [ColunasProjeto::cabecalho(comMatriculas: $editaProjetos, comHash: $editaProjetos),
+            ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto, comMatriculas: $editaProjetos, comHash: $editaProjetos))];
         $resumo = "Projetos do semestre {$quadro}. ".$this->resumo($projetos->count(), $total, $descricao, '. ').($descricao === '' ? '.' : '');
 
         return $formato === 'xlsx'

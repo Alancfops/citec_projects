@@ -161,6 +161,28 @@ class ImportacaoTest extends TestCase
         }
     }
 
+    // O hash não se importa: a coluna Hash (do arquivo exportado) não grava nada, não completa o projeto que já
+    // existe e não aparece entre as ignoradas nem entre as lidas.
+    public function test_coluna_hash_e_ignorada_sem_erro(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->set('arquivo', $this->csv("Projeto;Hash\nApp com hash;abc123\nIdentifica foto;def456\n"))
+            ->assertHasNoErrors()
+            ->assertSet('errosGerais', [])
+            ->assertSet('erros', [])
+            ->assertSet('colunasIgnoradas', [])
+            ->assertSet('atualizados', [])
+            ->assertCount('novos', 1)
+            ->assertCount('existentes', 1);
+        $this->assertNotContains('Hash', array_column($tela->get('colunasLidas'), 'titulo'));
+
+        $tela->call('importar')->assertHasNoErrors();
+
+        $this->assertNull($quadro->projetos()->where('nome', 'App com hash')->firstOrFail()->hash);
+        $this->assertNull($this->projetoChamado('Identifica foto')->hash);
+    }
+
     public function test_linhas_vazias_sao_puladas_e_linha_sem_nome_e_erro_com_o_numero_da_linha(): void
     {
         $resultado = $this->analisar([['Nome', 'Orientador'], ['', ''], ['', 'Tacy'], ['Ok', '']]);

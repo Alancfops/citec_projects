@@ -25,6 +25,10 @@ class ColunasProjeto
     // antes da última coluna.
     public const MATRICULAS = 'Matrículas';
 
+    // Hash do projeto: na exportação de quem edita projetos, logo depois das Matrículas. Não entra no modelo
+    // de importação e a importação não lê (ver SINONIMOS).
+    public const HASH = 'Hash';
+
     // Rótulos das mensagens de erro da importação (inclui os campos que a planilha ainda pode trazer).
     public const ROTULOS = [
         ...self::CAMPOS,
@@ -79,6 +83,8 @@ class ColunasProjeto
         // Modelo "TCC" do setor: Projeto ou Artigo.
         'tipo' => ['tipo'],
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
+        // Vem no arquivo exportado: reconhecida para não aparecer entre as ignoradas, mas não é importada.
+        'hash' => ['hash'],
     ];
 
     // Na planilha de TCC, a coluna Finalidade vazia vira TCC; com o nome "Categoria" (ou sem a coluna), vazio fica sem finalidade
@@ -88,14 +94,15 @@ class ColunasProjeto
         return preg_replace('/[^a-z0-9]/', '', self::normalizar($tituloDaFinalidade)) !== 'categoria';
     }
 
-    // Sem semestre = modelo de importação (o semestre é o do quadro aberto).
-    public static function cabecalho(bool $comSemestre = true, bool $comMatriculas = false): array
+    // Sem semestre = modelo de importação (o semestre é o do quadro aberto). O Hash vai depois das Matrículas.
+    public static function cabecalho(bool $comSemestre = true, bool $comMatriculas = false, bool $comHash = false): array
     {
-        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...($comMatriculas ? [self::MATRICULAS] : []), 'Status'];
+        return [...($comSemestre ? ['Semestre'] : []), ...array_values(self::CAMPOS), ...($comMatriculas ? [self::MATRICULAS] : []),
+            ...($comHash ? [self::HASH] : []), 'Status'];
     }
 
     // Uma linha da planilha para o projeto.
-    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $comMatriculas = false): array
+    public static function linha(Projeto $projeto, bool $comSemestre = true, bool $comMatriculas = false, bool $comHash = false): array
     {
         return [
             ...($comSemestre ? [(string) $projeto->quadro?->semestre] : []),
@@ -106,6 +113,7 @@ class ColunasProjeto
             $projeto->curso_setor_solicitante,
             $projeto->orientador,
             ...($comMatriculas ? [$projeto->logins_texto] : []),
+            ...($comHash ? [$projeto->hash] : []),
             $projeto->rotuloStatus(),
         ];
     }

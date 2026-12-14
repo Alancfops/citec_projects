@@ -30,5 +30,6 @@ trait AlternaNaoFinalizado
 
         $projeto->definirNaoFinalizado(! $projeto->naoFinalizado());
         $projeto->save();
+        $this->dispatch('status-alterado'); // partes da janela que dependem do status (ex.: HashProjeto)
     }
 }
