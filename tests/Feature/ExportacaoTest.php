@@ -8,9 +8,12 @@ use Tests\TestCase;
 // Exportar os projetos de um semestre (com os filtros da tela) em CSV, Excel e PDF.
 class ExportacaoTest extends TestCase
 {
-    // As colunas que aparecem nos dois modelos de planilha do setor (sem Contato), mais as Matrículas: os
-    // testes exportam como CITEC, que edita projetos (PlanilhaMatriculasTest cobre quem não edita).
-    private const CABECALHO = ['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Status'];
+    // As colunas que aparecem nos dois modelos de planilha do setor (sem Contato), mais as Matrículas e o Hash:
+    // os testes exportam como CITEC, que edita projetos (PlanilhaMatriculasTest cobre quem não edita).
+    private const CABECALHO = ['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Hash', 'Status'];
+
+    // O modelo de importação: sem Semestre e sem Hash (o hash não se importa).
+    private const CABECALHO_MODELO = ['Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Status'];
 
     private function linhasCsv(string $conteudo): array
     {
@@ -34,7 +37,7 @@ class ExportacaoTest extends TestCase
         $this->assertCount(14, $linhas);
 
         $inclusao = collect($linhas)->first(fn ($linha) => str_starts_with($linha[1] ?? '', 'Inclusão digital'));
-        $this->assertSame(['2026.2', 'João Lima, Rafa Torres', 'Tacy', 'Carlos Silva', 'Sistemas de Informação', 'Tacy', '', 'Em andamento'],
+        $this->assertSame(['2026.2', 'João Lima, Rafa Torres', 'Tacy', 'Carlos Silva', 'Sistemas de Informação', 'Tacy', '', '', 'Em andamento'],
             [$inclusao[0], ...array_slice($inclusao, 2)]);
     }
 
@@ -137,6 +140,28 @@ class ExportacaoTest extends TestCase
             ->assertOk()->assertDownload('projetos-2026.2.pdf');
     }
 
+    public function test_coluna_hash_traz_o_hash_do_projeto_para_quem_edita(): void
+    {
+        $this->projetoChamado('Identifica foto')->update(['hash' => 'a3f5c9e1d2b4']);
+        $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $this->quadroDoSemestre('2026.2'), 'formato' => 'csv']))->streamedContent());
+
+        $coluna = array_search('Hash', $linhas[1], true);
+        $this->assertSame(array_search('Matrículas', $linhas[1], true) + 1, $coluna, 'logo depois de Matrículas');
+        $valores = array_column(array_slice($linhas, 2), $coluna, 1);
+        $this->assertSame('a3f5c9e1d2b4', $valores['Identifica foto']);
+        $this->assertSame('', $valores['Biomedcells 2.0'], 'vazia sem hash');
+    }
+
+    public function test_quem_nao_edita_projetos_nao_ve_a_coluna_hash(): void
+    {
+        $this->projetoChamado('Identifica foto')->update(['hash' => 'a3f5c9e1d2b4']);
+        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: exporta, não edita
+
+        $conteudo = $this->get(route('quadros.exportar', ['quadro' => $this->quadroDoSemestre('2026.2'), 'formato' => 'csv']))->streamedContent();
+        $this->assertNotContains('Hash', $this->linhasCsv($conteudo)[1]);
+        $this->assertStringNotContainsString('a3f5c9e1d2b4', $conteudo);
+    }
+
     public function test_formato_desconhecido_responde_404(): void
     {
         $this->get('/quadros/'.$this->quadroDoSemestre('2026.2')->id.'/exportar/doc')->assertNotFound();
@@ -145,7 +170,7 @@ class ExportacaoTest extends TestCase
     public function test_modelo_de_importacao_em_csv_e_excel(): void
     {
         $linhas = $this->linhasCsv($this->get(route('importacao.modelo', 'csv'))->assertOk()->streamedContent());
-        $this->assertSame(array_slice(self::CABECALHO, 1), $linhas[0]); // sem Semestre e sem linha de resumo
+        $this->assertSame(self::CABECALHO_MODELO, $linhas[0]); // sem Semestre, sem Hash e sem linha de resumo
         $this->assertCount(2, $linhas, 'cabeçalho + uma linha de exemplo');
 
         $this->get(route('importacao.modelo', 'xlsx'))->assertOk();

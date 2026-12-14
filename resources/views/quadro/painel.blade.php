@@ -73,6 +73,7 @@
               @include('projetos.campos', ['projeto' => $aberto])
               <livewire:anexos-projeto :projeto="$aberto" :key="'anexos-'.$aberto->id" />
               <livewire:confirmacoes-cliente :projeto="$aberto" :key="'confirmacoes-'.$aberto->id" />
+              <livewire:hash-projeto :projeto="$aberto" :key="'hash-'.$aberto->id" />
               @canany(['editar_projetos', 'transferir_projetos'])
                 <div class="mt-auto flex flex-col gap-2 sm:flex-row sm:items-start">
                   @can('editar_projetos')
