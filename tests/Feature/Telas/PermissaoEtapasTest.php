@@ -34,7 +34,8 @@ class PermissaoEtapasTest extends TestCase
         $this->assertFalse($design->podeMudarEtapa('desenvolvimento'));
 
         $professora = Usuario::porEmail('ana.souza@cesmac.edu.br');
-        $this->assertTrue($professora->podeMudarEtapa('publicacao'));
+        $this->assertTrue($professora->podeMudarEtapa('validacao'));
+        $this->assertFalse($professora->podeMudarEtapa('publicacao'), 'a etapa Publicação saiu em 14/12/2026');
 
         $cliente = new Usuario(['perfil' => 'cliente']); // não muda etapas
         $this->assertFalse($cliente->podeMudarEtapa('requisitos'));
@@ -42,7 +43,7 @@ class PermissaoEtapasTest extends TestCase
 
     public function test_marcar_mudar_etapas_ja_marca_todas_e_desmarcar_a_ultima_tira_a_permissao(): void
     {
-        $todas = ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', 'etapa_desenvolvimento', 'etapa_validacao', 'etapa_publicacao'];
+        $todas = ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', 'etapa_desenvolvimento', 'etapa_validacao'];
         $this->assertEqualsCanonicalizing($todas, PreviaAcessos::ajustarDependencias(['ver_quadro'], ['ver_quadro', 'mudar_etapas']));
 
         $this->assertEqualsCanonicalizing(['ver_quadro'],
@@ -149,8 +150,41 @@ class PermissaoEtapasTest extends TestCase
         $projeto = $this->projetoNovo();
 
         Livewire::test(QuadroProjetos::class)->call('moverProjeto', $projeto->id, 'concluido')
-            ->assertSet('aviso', 'Você não tem permissão para mexer nas etapas Desenvolvimento, Validação e Publicação.');
+            ->assertSet('aviso', 'Você não tem permissão para mexer nas etapas Desenvolvimento e Validação.');
         $this->assertNotSame('concluido', $projeto->fresh()->status);
+    }
+
+    // Sem a Publicação (14/12/2026), a última etapa é a Validação: quem mexe nela conclui o projeto.
+    private function equipeDeValidacao(): void
+    {
+        $conta = new Usuario(['nome' => 'Validação', 'email' => 'valida@parceiro.com.br', 'perfil' => PreviaAcessos::PERSONALIZADO,
+            'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_validacao']]);
+        $conta->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
+        $this->entrarComo('valida@parceiro.com.br');
+    }
+
+    public function test_quem_muda_a_validacao_conclui_pelo_kanban(): void
+    {
+        $projeto = $this->projetoNovo();
+        $projeto->moverPara('validacao');
+        $this->equipeDeValidacao();
+
+        Livewire::test(QuadroProjetos::class)->call('moverProjeto', $projeto->id, 'concluido')->assertSet('aviso', '');
+
+        $this->assertSame('concluido', $projeto->fresh()->status);
+    }
+
+    public function test_quem_muda_a_validacao_conclui_pela_janela(): void
+    {
+        $projeto = $this->projetoNovo();
+        $projeto->moverPara('validacao');
+        $this->equipeDeValidacao();
+
+        Livewire::test(EtapasProjeto::class, ['projeto' => $projeto])
+            ->call('mudarEstado', $this->etapa($projeto, 'validacao')->id, 'concluida')
+            ->assertHasNoErrors()->assertDispatched('etapas-alteradas');
+
+        $this->assertSame('concluido', $projeto->fresh()->status);
     }
 
     public function test_aviso_com_uma_etapa_so(): void

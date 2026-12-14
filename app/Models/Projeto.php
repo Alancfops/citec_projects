@@ -514,7 +514,7 @@ class Projeto extends Model
         foreach (Etapa::estadosIniciais($this->status) as $nome => $estado) {
             $linhas[] = ['projeto_id' => $this->id, 'nome' => $nome, 'estado' => $estado, 'created_at' => $agora, 'updated_at' => $agora];
         }
-        Etapa::insert($linhas); // sem eventos: não recalcula o status 5 vezes
+        Etapa::insert($linhas); // sem eventos: não recalcula o status a cada etapa
         $this->unsetRelation('etapas');
     }
 

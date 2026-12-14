@@ -58,7 +58,7 @@ class EtapasTest extends TestCase
         $projeto->moverPara(null); // todas concluídas
         $this->etapas()->call('mudarEstado', $this->etapa('desenvolvimento')->id, 'em_andamento')->assertDispatched('etapas-alteradas');
 
-        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_andamento', 'publicacao' => 'em_andamento'],
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_andamento'],
             $projeto->etapas()->pluck('estado', 'nome')->all());
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
@@ -67,10 +67,10 @@ class EtapasTest extends TestCase
     {
         $projeto = $this->projeto();
         $projeto->moverPara(null);
-        $this->etapa('validacao')->update(['estado' => 'em_revisao']);
-        $this->etapa('publicacao')->update(['estado' => 'pendente']);
+        $this->etapa('desenvolvimento')->update(['estado' => 'em_revisao']);
+        $this->etapa('validacao')->update(['estado' => 'pendente']);
         $this->etapas()->call('mudarEstado', $this->etapa('design')->id, 'em_andamento');
-        $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_andamento', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_revisao', 'publicacao' => 'pendente'],
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_andamento', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente'],
             $projeto->etapas()->pluck('estado', 'nome')->all());
 
         $projeto->moverPara(null);
@@ -84,7 +84,7 @@ class EtapasTest extends TestCase
         $this->etapas()->call('mudarEstado', $this->etapa('desenvolvimento')->id, 'em_revisao')
             ->assertHasNoErrors()->assertDispatched('etapas-alteradas');
 
-        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente', 'publicacao' => 'pendente'],
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente'],
             $this->projeto()->etapas()->pluck('estado', 'nome')->all());
     }
 
@@ -110,8 +110,8 @@ class EtapasTest extends TestCase
         $html = Livewire::test(EtapasProjeto::class, ['projeto' => $this->projeto()])
             ->call('mudarEstado', $requisitos->id, 'concluida')->html();
 
-        $this->assertSeletor($html, 'section', 1, '/1 de 5 concluídas/'); // a barra de progresso fica na faixa da gaveta
-        $this->assertSame(array_values(Etapa::ROTULOS_NOME), $this->assertSeletor($html, 'ol > li .nome-etapa', 5)->each(fn ($l) => trim($l->text())));
+        $this->assertSeletor($html, 'section', 1, '/1 de 4 concluídas/'); // a barra de progresso fica na faixa da gaveta
+        $this->assertSame(array_values(Etapa::ROTULOS_NOME), $this->assertSeletor($html, 'ol > li .nome-etapa', 4)->each(fn ($l) => trim($l->text())));
         $this->assertSeletor($html, "button#etapa-{$requisitos->id}-estado", 1, '/Concluída/');
         $this->assertSeletor($html, "#etapa-{$requisitos->id}-opcoes [role=option][aria-selected=true]", 1, 'Concluída');
         $this->assertSeletor($html, '[data-cartao-projeto]', 0);
@@ -136,11 +136,11 @@ class EtapasTest extends TestCase
     {
         $this->assertSeletor($this->etapas()->html(), '[role=option][data-confirmar]', 0, 'com várias pendentes, troca direto');
 
-        $this->projeto()->moverPara('publicacao');
-        $publicacao = $this->etapa('publicacao');
+        $this->projeto()->moverPara('validacao');
+        $validacao = $this->etapa('validacao');
         $html = $this->etapas()->html();
         $opcao = $this->assertSeletor($html, '[role=option][data-confirmar]', 1);
-        $this->assertSame("mudarEstado({$publicacao->id}, 'concluida')", $opcao->attr('wire:click'));
+        $this->assertSame("mudarEstado({$validacao->id}, 'concluida')", $opcao->attr('wire:click'));
         $this->assertSame('Concluir projeto?', $opcao->attr('data-confirmar-titulo'));
         $this->assertStringContainsString('S/N', $opcao->attr('data-confirmar'));
 

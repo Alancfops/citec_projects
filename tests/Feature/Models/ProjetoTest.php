@@ -343,7 +343,7 @@ class ProjetoTest extends TestCase
     {
         $projeto = $this->projetoChamado('Identifica foto');
         DB::table('projetos')->where('id', $projeto->id)->update(['finalidade' => 'outro', 'finalidade_outro' => null]);
-        $projeto->etapas()->where('nome', 'publicacao')->first()->update(['estado' => 'em_revisao']);
+        $projeto->etapas()->where('nome', 'validacao')->first()->update(['estado' => 'em_revisao']);
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
 
@@ -352,12 +352,12 @@ class ProjetoTest extends TestCase
         $projeto = $this->quadro->projetos()->create(['nome' => 'Some']);
         $antes = Etapa::count();
         Projeto::where('id', $projeto->id)->delete();
-        $this->assertSame($antes - 5, Etapa::count());
+        $this->assertSame($antes - count(Etapa::NOMES), Etapa::count());
     }
 
     public function test_etapas_concluidas_conta_as_etapas_concluidas(): void
     {
-        $this->assertSame(5, $this->projetoChamado('Identifica foto')->etapasConcluidas());
+        $this->assertSame(4, $this->projetoChamado('Identifica foto')->etapasConcluidas());
         $this->assertSame(0, $this->projetoChamado('Biomedcells 2.0')->etapasConcluidas());
     }
 
@@ -396,7 +396,7 @@ class ProjetoTest extends TestCase
         $projeto->moverPara('desenvolvimento');
 
         $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_andamento',
-            'validacao' => 'pendente', 'publicacao' => 'pendente'], $this->estados($projeto));
+            'validacao' => 'pendente'], $this->estados($projeto));
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
 
@@ -406,7 +406,7 @@ class ProjetoTest extends TestCase
         $projeto->moverPara('design');
 
         $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_andamento', 'desenvolvimento' => 'pendente',
-            'validacao' => 'pendente', 'publicacao' => 'pendente'], $this->estados($projeto));
+            'validacao' => 'pendente'], $this->estados($projeto));
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
 

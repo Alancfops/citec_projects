@@ -43,14 +43,14 @@ class KanbanTest extends TestCase
     public function test_uma_coluna_por_etapa_e_concluidos_com_cada_projeto_na_etapa_atual(): void
     {
         $html = $this->pagina();
-        $colunas = $this->assertSeletor($html, '[data-coluna-kanban]', 6);
+        $colunas = $this->assertSeletor($html, '[data-coluna-kanban]', 5);
         $this->assertSame([...Etapa::NOMES, 'concluido'], $colunas->each(fn ($coluna) => $coluna->attr('data-coluna-kanban')));
 
         $sn = $this->projetoChamado('S/N');
         $this->assertSame(1, $this->coluna($html, 'requisitos')->filter("a#cartao-projeto-{$sn->id}")->count());
         $this->assertSame('10', trim($this->coluna($html, 'requisitos')->filter('.contagem')->text()));
         $this->assertSame('2', trim($this->coluna($html, 'concluido')->filter('.contagem')->text()));
-        $this->assertStringContainsString('Nenhum projeto nesta etapa', $this->coluna($html, 'publicacao')->text());
+        $this->assertStringContainsString('Nenhum projeto nesta etapa', $this->coluna($html, 'validacao')->text());
     }
 
     public function test_colunas_rolam_por_dentro_em_vez_de_esticar_a_pagina(): void
@@ -58,7 +58,7 @@ class KanbanTest extends TestCase
         $html = $this->pagina();
         $quadro = $this->assertSeletor($html, '#kanban', 1);
         $this->assertStringContainsString('h-[', $quadro->attr('class'), 'altura fixa do quadro');
-        $listas = $this->assertSeletor($html, '[data-coluna-kanban] [data-lista]', 6);
+        $listas = $this->assertSeletor($html, '[data-coluna-kanban] [data-lista]', 5);
         $listas->each(fn ($lista) => $this->assertStringContainsString('overflow-y-auto', $lista->attr('class')));
     }
 
@@ -75,7 +75,7 @@ class KanbanTest extends TestCase
         foreach (['TCC', 'Tacy', '0 de 5', 'João Lima'] as $trecho) {
             $this->assertStringNotContainsString($trecho, $texto, 'o resto só na etapa expandida');
         }
-        $this->assertSame(5, $cartao->filter('[data-etapa]')->count());
+        $this->assertSame(4, $cartao->filter('[data-etapa]')->count());
     }
 
     // Drill-down: clicar no título da etapa abre só ela, em grade, com os cartões completos.
@@ -96,10 +96,10 @@ class KanbanTest extends TestCase
         foreach (['TCC', 'Tacy', '0 de 5', 'João Lima, Rafa Torres'] as $trecho) {
             $this->assertStringContainsString($trecho, $texto);
         }
-        $this->assertSame(5, $cartao->filter('[data-etapa]')->count());
+        $this->assertSame(4, $cartao->filter('[data-etapa]')->count());
 
         // Abas para trocar de etapa (a atual marcada) e o voltar para o quadro inteiro.
-        $abas = $this->assertSeletor($html, 'a[data-aba-coluna]', 6);
+        $abas = $this->assertSeletor($html, 'a[data-aba-coluna]', 5);
         $this->assertSame([...Etapa::NOMES, 'concluido'], $abas->each(fn ($aba) => $aba->attr('data-aba-coluna')));
         $this->assertSeletor($html, 'a[data-aba-coluna=requisitos][aria-current=true]', 1);
         $voltar = $this->assertSeletor($html, 'a#voltar-quadro', 1);
@@ -109,7 +109,7 @@ class KanbanTest extends TestCase
 
     public function test_expandir_ignora_etapa_invalida_e_trocar_de_visao_fecha(): void
     {
-        $this->assertSeletor($this->pagina('/?visao=etapas&coluna=outra'), '[data-coluna-kanban]', 6);
+        $this->assertSeletor($this->pagina('/?visao=etapas&coluna=outra'), '[data-coluna-kanban]', 5);
 
         Livewire::withQueryParams(['visao' => 'etapas'])->test(QuadroProjetos::class)
             ->call('expandirColuna', 'concluido')->assertSet('coluna', 'concluido')
@@ -121,7 +121,7 @@ class KanbanTest extends TestCase
     public function test_cada_etapa_tem_o_mais_para_projeto_novo_nela(): void
     {
         $html = $this->pagina();
-        $this->assertSeletor($html, '[data-coluna-kanban] a[data-novo-na-etapa]', 5);
+        $this->assertSeletor($html, '[data-coluna-kanban] a[data-novo-na-etapa]', 4);
         $this->assertSame("novo('design')", $this->coluna($html, 'design')->filter('a[data-novo-na-etapa]')->attr('wire:click.prevent'));
         $this->assertStringContainsString('etapa=design', $this->coluna($html, 'design')->filter('a[data-novo-na-etapa]')->attr('href'));
         $this->assertSame(0, $this->coluna($html, 'concluido')->filter('a[data-novo-na-etapa]')->count());
@@ -138,7 +138,7 @@ class KanbanTest extends TestCase
         $sn = $this->projetoChamado('S/N');
         $tela = Livewire::withQueryParams(['visao' => 'etapas'])->test(QuadroProjetos::class)->call('moverProjeto', $sn->id, 'desenvolvimento');
 
-        $this->assertSame(['concluida', 'concluida', 'em_andamento', 'pendente', 'pendente'], $sn->fresh()->etapas->pluck('estado')->all());
+        $this->assertSame(['concluida', 'concluida', 'em_andamento', 'pendente'], $sn->fresh()->etapas->pluck('estado')->all());
         $this->assertSeletor($tela->html(), "[data-coluna-kanban=desenvolvimento] #cartao-projeto-{$sn->id}", 1);
         $this->assertSeletor($tela->html(), '#contador_em_andamento', 1, '5');
     }

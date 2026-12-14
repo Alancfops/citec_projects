@@ -53,7 +53,7 @@ class PainelTest extends TestCase
         $this->assertSeletor($html, "#status-projeto-{$projeto->id} button", 1, 'Marcar como não finalizado');
         $this->assertSeletor($html, "[role=dialog] [role=progressbar][aria-valuenow='0'][aria-valuemax='5']", 1);
         $this->assertSeletor($html, '[role=dialog]', 1, '/Etapa atual: Requisitos/');
-        $this->assertSeletor($html, "#etapas-resumo-{$projeto->id} button[aria-haspopup=listbox]", 5);
+        $this->assertSeletor($html, "#etapas-resumo-{$projeto->id} button[aria-haspopup=listbox]", 4);
         $this->assertSeletor($html, '[role=dialog] [data-cartao-projeto]', 0);
         $this->assertSeletor($html, '[role=dialog] a', 0, 'Abrir projeto');
     }
