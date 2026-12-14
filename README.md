@@ -2,7 +2,7 @@
 
 Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CESMAC**. Ela substitui o quadro físico (whiteboard) e a planilha usados para acompanhar os projetos de software feitos a cada semestre pelos alunos, em sua maioria trabalhos de conclusão de curso (TCC).
 
-**Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL, sem Docker. Hospedado no servidor da faculdade.
+**Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL. Em produção, um container no Coolify atrás da Cloudflare ([`docs/deploy.md`](docs/deploy.md)); no desenvolvimento, sem Docker.
 
 **Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Falta a TI da CESMAC liberar o envio de e-mail pela conta da CITEC em produção.
 
@@ -157,12 +157,12 @@ classDiagram
 | Camada | Escolha | Por quê |
 |---|---|---|
 | Backend | Laravel 13 (PHP 8.4) | Sistema interno de cadastro e acompanhamento, com poucos usuários ao mesmo tempo. O Eloquent atende bem o modelo relacional. |
-| Banco de dados | PostgreSQL próprio | Instalado direto na máquina e no servidor, sem Docker nem serviço externo. Backup diário com `pg_dump`. |
+| Banco de dados | PostgreSQL próprio | Instalado direto na máquina de desenvolvimento; em produção, um banco PostgreSQL do Coolify, com backup agendado. |
 | Telas | Blade + Livewire 4 (com Alpine.js) | Telas renderizadas no servidor e interativas, sem um frontend separado (React ou Vue). |
 | CSS | Tailwind (via Vite) | Padrão do Laravel. Node e npm entram só para compilar. |
 | Login | SSO CESMAC (OAuth2 + PKCE, JWT RS256) e e-mail/senha | O pessoal da CESMAC usa a conta institucional. Os parceiros e a CITEC usam senha. |
 | Testes | PHPUnit, TDD | Padrão do Laravel. Roda em paralelo. |
-| Hospedagem | Servidor da faculdade | nginx + PHP-FPM, sem Docker. |
+| Hospedagem | Coolify + Cloudflare | Um container (nginx + PHP-FPM, `Dockerfile` da raiz) e um PostgreSQL; deploy a cada push em `main`. |
 
 As justificativas completas, incluindo as alternativas descartadas, estão em [`docs/prd.md`](docs/prd.md#10-stack-técnica).
 
@@ -172,6 +172,7 @@ As justificativas completas, incluindo as alternativas descartadas, estão em [`
 |---|---|
 | [`docs/requisitos.md`](docs/requisitos.md) | Requisitos e histórico de decisões |
 | [`docs/prd.md`](docs/prd.md) | Documento de produto e justificativas da stack |
+| [`docs/deploy.md`](docs/deploy.md) | Arquitetura (backend e frontend) e deploy no Coolify com Cloudflare |
 | [`docs/superpowers/specs/`](docs/superpowers/specs/) | Desenho de cada funcionalidade |
 | [`docs/superpowers/plans/`](docs/superpowers/plans/) | Planos de implementação |
 | [`docs/figma/`](docs/figma/) | Telas de referência |
