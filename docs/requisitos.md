@@ -36,8 +36,10 @@ semestre.
   todo projeto), cada uma com o próprio estado (Pendente, Em andamento, Em revisão,
   Concluída) e a data da última alteração. A janela do projeto mostra as etapas com
   barra de progresso e troca rápida.
-  - Desde 16/11/2026, **concluir uma etapa conclui as anteriores**, e voltar uma
-    etapa para Em andamento reabre as seguintes que estavam concluídas.
+  - Desde 14/12/2026, **pôr uma etapa em Em andamento, Em revisão ou Concluída conclui
+    as anteriores**, e Em andamento ou Em revisão reabre as seguintes que estavam
+    concluídas (Pendente não mexe nas outras); a conta precisa poder mudar todas as
+    etapas alteradas.
 - O quadro tem duas visões: **tabela** e **kanban** (uma coluna por etapa atual, mais
   a de concluídos). Arrastar o cartão no kanban muda as etapas, se a conta puder
   mexer em todas as etapas envolvidas.

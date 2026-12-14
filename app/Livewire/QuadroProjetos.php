@@ -168,23 +168,12 @@ class QuadroProjetos extends Component
         // Todos arrastam, mas só mexendo nas etapas da sua equipe: fora delas o cartão volta e a tela explica.
         $bloqueadas = array_filter($projeto->etapasAlteradasAoMover($destino), fn (string $etapa) => Gate::denies('mudar-etapa', $etapa));
         if ($bloqueadas !== []) {
-            $this->aviso = self::avisoSemPermissao($bloqueadas);
+            $this->aviso = Etapa::semPermissaoPara($bloqueadas).'.';
 
             return;
         }
 
         $projeto->moverPara($destino);
-    }
-
-    private static function avisoSemPermissao(array $etapas): string
-    {
-        $rotulos = array_map(fn (string $etapa) => Etapa::ROTULOS_NOME[$etapa], array_values($etapas));
-        if (count($rotulos) === 1) {
-            return "Você não tem permissão para mexer na etapa {$rotulos[0]}.";
-        }
-        $ultima = array_pop($rotulos);
-
-        return 'Você não tem permissão para mexer nas etapas '.implode(', ', $rotulos)." e {$ultima}.";
     }
 
     // Painel de busca geral (busca-projetos) sobre o quadro, levando o termo já digitado aqui.

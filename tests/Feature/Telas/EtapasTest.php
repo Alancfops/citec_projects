@@ -74,8 +74,18 @@ class EtapasTest extends TestCase
             $projeto->etapas()->pluck('estado', 'nome')->all());
 
         $projeto->moverPara(null);
-        $this->etapas()->call('mudarEstado', $this->etapa('design')->id, 'em_revisao');
+        $this->etapas()->call('mudarEstado', $this->etapa('design')->id, 'pendente');
         $this->assertSame('concluida', $this->etapa('desenvolvimento')->estado);
+    }
+
+    // Caso relatado (14/12/2026): Desenvolvimento em revisão, pela janela, conclui Requisitos e Prototipagem.
+    public function test_em_revisao_conclui_as_anteriores_pela_janela(): void
+    {
+        $this->etapas()->call('mudarEstado', $this->etapa('desenvolvimento')->id, 'em_revisao')
+            ->assertHasNoErrors()->assertDispatched('etapas-alteradas');
+
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente', 'publicacao' => 'pendente'],
+            $this->projeto()->etapas()->pluck('estado', 'nome')->all());
     }
 
     public function test_estado_invalido_mostra_o_erro_e_nao_muda_nada(): void
