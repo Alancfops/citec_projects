@@ -41,7 +41,7 @@ Consequências para o deploy:
                                                                          container PostgreSQL 16 (Coolify)
 
  volume persistente "storage" ── montado em /var/www/html/storage (anexos, sessões, logs)
- SSO CESMAC (sso.cesmac.edu.br) e SMTP do Microsoft 365 ── chamados de dentro do container "app"
+ SSO CESMAC (sso.cesmac.edu.br) e API do Resend (e-mail) ── chamados de dentro do container "app"
 ```
 
 São **dois recursos no Coolify**: a aplicação (construída pelo `Dockerfile` da raiz do repositório) e um banco
@@ -56,7 +56,7 @@ poucos usuários ao mesmo tempo, e tudo roda no mesmo container.
 | Telas interativas | Livewire 4 (componentes PHP em `app/Livewire`, renderizados no servidor) |
 | Banco | PostgreSQL 16 (usa a extensão `unaccent` para busca sem acento, criada pela primeira migração) |
 | Login | SSO CESMAC (OAuth2 com PKCE, token JWT RS256 via `firebase/php-jwt`) e e-mail/senha para a CITEC e parceiros |
-| E-mail | SMTP da conta da CITEC no Microsoft 365 (senha temporária e código de "esqueci a senha") |
+| E-mail | Resend (API), remetente no domínio do sistema (senha temporária e código de "esqueci a senha") |
 | Planilhas | `openspout/openspout` (CSV/Excel) e `barryvdh/laravel-dompdf` (PDF, usa a extensão `gd`) |
 | Sessão, cache, fila | Sessão e cache em arquivo (`storage/`), fila `sync` (nada roda em segundo plano) |
 
@@ -178,7 +178,7 @@ docker build -t citec-projetos .
 5. **Health check:** caminho `/up`, porta `8080`.
 6. **Persistent Storage:** volume com destino `/var/www/html/storage`. Guarda os anexos, as sessões e os logs entre
    um deploy e outro. Sem ele, cada deploy apaga os anexos e desloga todo mundo.
-7. **Variáveis de ambiente** (seção 8). Marque `APP_KEY`, `DB_PASSWORD` e `MAIL_PASSWORD` como segredos. Desmarque
+7. **Variáveis de ambiente** (seção 8). Marque `APP_KEY`, `DB_PASSWORD` e `RESEND_API_KEY` como segredos. Desmarque
    "Build Variable" nelas: a imagem não precisa delas no build, só na execução.
 8. *Deploy*. Acompanhe em *Deployments* (build) e *Logs* (subida: migrações e caches).
 
@@ -235,13 +235,9 @@ CACHE_STORE=file
 QUEUE_CONNECTION=sync
 FILESYSTEM_DISK=local
 
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.office365.com
-MAIL_PORT=587
-MAIL_SCHEME=smtp
-MAIL_USERNAME=citec@cesmac.edu.br
-MAIL_PASSWORD=
-MAIL_FROM_ADDRESS=citec@cesmac.edu.br
+MAIL_MAILER=resend
+RESEND_API_KEY=re_...         # chave de API do Resend (só permissão de envio)
+MAIL_FROM_ADDRESS=nao-responda@<domínio do sistema>
 MAIL_FROM_NAME="CITEC · Gerenciador de Projetos"
 
 SSO_CESMAC_BASE_URL=https://sso.cesmac.edu.br
@@ -264,17 +260,22 @@ SSO_CESMAC_ISSUER=https://sso.citeccesmac.com.br
 - **Emissor:** `SSO_CESMAC_ISSUER` é o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration`.
 - Só entra quem já tem conta acadêmica criada pela CITEC. O "Entrar como" do ambiente local responde 404 em produção.
 
-### Envio de e-mail (pendente com a TI da CESMAC)
+### Envio de e-mail (Resend)
 
-O e-mail da CESMAC é Microsoft 365. A TI precisa liberar **um** destes caminhos para a conta da CITEC:
+Os e-mails saem pelo **Resend** (resend.com), de um endereço do **domínio do sistema** (ex.:
+`nao-responda@<domínio>`), que está na Cloudflare. Não depende da TI da CESMAC.
 
-- **SMTP com senha (SMTP AUTH)** só na caixa da CITEC — é o que as variáveis acima usam; a Microsoft vem desligando
-  esse caminho, então pode não estar disponível.
-- **Aplicativo no Entra ID** com `Mail.Send` restrito à caixa da CITEC (Microsoft Graph) — o recomendado; exige um
-  transporte de e-mail a mais no Laravel, a fazer quando a TI liberar.
+1. No Resend, *Domains → Add domain*: o domínio do sistema (ou um subdomínio só para e-mail, ex.: `mail.<domínio>`).
+2. O Resend mostra os registros de DNS (SPF/`TXT`, DKIM/`TXT` e um `MX` de retorno). Crie cada um na Cloudflare
+   **sem proxy** (nuvem cinza) e espere o domínio ficar *Verified*.
+3. *API Keys → Create*: permissão **Sending access**, restrita a esse domínio. Vai em `RESEND_API_KEY`.
+4. `MAIL_FROM_ADDRESS` precisa ser desse domínio verificado; senão o Resend recusa o envio.
+5. Recomendado: um registro `TXT` de DMARC em `_dmarc.<domínio>` (ex.: `v=DMARC1; p=none;`), para os e-mails não
+   caírem no spam dos endereços da CESMAC.
 
-Sem e-mail, ninguém recebe senha temporária nem código. Teste com `php artisan usuarios:criar-citec` usando um e-mail
-de teste.
+Sem e-mail, ninguém recebe senha temporária nem código. Para testar depois de configurar:
+`php artisan usuarios:criar-citec` (seção 7.3) com um e-mail de teste; os envios aparecem em *Emails* no painel do
+Resend.
 
 ## 9. Atualizações (o dia a dia)
 
