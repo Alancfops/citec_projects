@@ -70,6 +70,55 @@ class PermissaoEtapasTest extends TestCase
         $this->assertSame('pendente', $desenvolvimento->fresh()->estado);
     }
 
+    // A cascata da janela (concluir as anteriores, reabrir as seguintes) também pede permissão em cada etapa alterada.
+    public function test_painel_nao_muda_se_a_cascata_mexeria_em_etapa_fora_da_equipe(): void
+    {
+        $so = new Usuario(['nome' => 'Só desenvolvimento', 'email' => 'so.dev@parceiro.com.br', 'perfil' => PreviaAcessos::PERSONALIZADO,
+            'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_desenvolvimento']]);
+        $so->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
+        $this->entrarComo('so.dev@parceiro.com.br');
+        $projeto = $this->projetoNovo();
+        $desenvolvimento = $this->etapa($projeto, 'desenvolvimento');
+
+        $tela = Livewire::test(EtapasProjeto::class, ['projeto' => $projeto])
+            ->call('mudarEstado', $desenvolvimento->id, 'em_revisao')
+            ->assertHasErrors(["estado.{$desenvolvimento->id}"])->assertNotDispatched('etapas-alteradas');
+
+        $this->assertSame('Você não tem permissão para mexer nas etapas Requisitos e Prototipagem, que essa mudança também alteraria.',
+            $tela->errors()->first("estado.{$desenvolvimento->id}"));
+        foreach ($projeto->etapas()->get() as $etapa) {
+            $this->assertSame('pendente', $etapa->estado, $etapa->nome);
+        }
+    }
+
+    public function test_painel_avisa_com_uma_etapa_so_na_cascata(): void
+    {
+        $this->entrarComo('lucas.pereira@cesmac.edu.br');
+        $projeto = $this->projetoNovo();
+        $projeto->moverPara('validacao'); // Desenvolvimento concluída
+        $prototipagem = $this->etapa($projeto, 'design');
+
+        $tela = Livewire::test(EtapasProjeto::class, ['projeto' => $projeto])->call('mudarEstado', $prototipagem->id, 'em_revisao');
+
+        $this->assertSame('Você não tem permissão para mexer na etapa Desenvolvimento, que essa mudança também alteraria.',
+            $tela->errors()->first("estado.{$prototipagem->id}"));
+        $this->assertSame('concluida', $prototipagem->fresh()->estado);
+        $this->assertSame('concluida', $this->etapa($projeto, 'desenvolvimento')->estado);
+    }
+
+    public function test_painel_muda_quando_a_cascata_fica_nas_etapas_da_equipe(): void
+    {
+        $this->entrarComo('lucas.pereira@cesmac.edu.br');
+        $projeto = $this->projetoNovo();
+
+        Livewire::test(EtapasProjeto::class, ['projeto' => $projeto])
+            ->call('mudarEstado', $this->etapa($projeto, 'design')->id, 'em_revisao')
+            ->assertHasNoErrors()->assertDispatched('etapas-alteradas');
+
+        $this->assertSame('concluida', $this->etapa($projeto, 'requisitos')->estado);
+        $this->assertSame('em_revisao', $this->etapa($projeto, 'design')->estado);
+    }
+
     public function test_arrastar_dentro_das_etapas_da_equipe_move(): void
     {
         $this->entrarComo('lucas.pereira@cesmac.edu.br');

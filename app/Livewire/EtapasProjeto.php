@@ -5,12 +5,14 @@ namespace App\Livewire;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 // Etapas de um projeto na janela do quadro: uma lista de estado por etapa. Trocar o estado recalcula
-// o status do projeto e avisa a tela ('etapas-alteradas'); concluir conclui as anteriores e em andamento
-// reabre as seguintes concluídas.
+// o status do projeto e avisa a tela ('etapas-alteradas'). Em andamento, em revisão ou concluída conclui as
+// anteriores; em andamento ou em revisão reabre as seguintes concluídas (Etapa::mudarPara). A conta precisa
+// poder mudar todas as etapas que a troca alteraria; senão nada muda e a etapa mostra o motivo.
 class EtapasProjeto extends Component
 {
     #[Locked]
@@ -25,6 +27,13 @@ class EtapasProjeto extends Component
 
         if (! in_array($estado, Etapa::ESTADOS, true)) {
             $this->addError("estado.{$etapaId}", 'não é válido');
+
+            return;
+        }
+
+        $bloqueadas = array_filter($etapa->etapasAlteradasAoMudar($estado), fn (string $nome) => Gate::denies('mudar-etapa', $nome));
+        if ($bloqueadas !== []) {
+            $this->addError("estado.{$etapaId}", Etapa::semPermissaoPara($bloqueadas).', que essa mudança também alteraria.');
 
             return;
         }
