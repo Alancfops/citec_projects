@@ -9,7 +9,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-// Hash do projeto (janela do projeto, coluna da direita): texto livre, editável no lugar, para consulta interna
+// Hash do projeto (janela do projeto, coluna da esquerda): texto livre, editável no lugar, para consulta interna
 // e para o balanço de quais projetos concluídos já geraram hash. Só aparece com o status Concluído e só para
 // quem edita projetos; reaberto, o hash continua gravado e só fica escondido.
 class HashProjeto extends Component

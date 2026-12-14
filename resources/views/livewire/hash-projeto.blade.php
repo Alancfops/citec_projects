@@ -1,4 +1,4 @@
-{{-- Hash do projeto (janela do projeto, coluna da direita). Só com o status Concluído e para quem edita projetos;
+{{-- Hash do projeto (janela do projeto, coluna da esquerda). Só com o status Concluído e para quem edita projetos;
      fora disso fica só o wrapper raiz (o Livewire precisa dele), com "contents" para não abrir vão no gap-5 da
      coluna. Editável no lugar: "Adicionar hash"/"Editar" abre o campo, Esc cancela. --}}
 <div class="contents">
