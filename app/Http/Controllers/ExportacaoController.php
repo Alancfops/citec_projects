@@ -16,6 +16,7 @@ class ExportacaoController extends Controller
     public function projetos(Request $request, Quadro $quadro, string $formato, ExportadorProjetos $exportador): Response
     {
         $filtros = array_map(fn ($valor) => is_string($valor) ? $valor : null, $request->only(['q', 'status', 'sort', 'dir', 'finalidade']));
+        $filtros['status'] = Projeto::filtroDeStatusPara($filtros['status'] ?? null, $request->user());
         $finalidades = array_filter(explode(',', (string) ($filtros['finalidade'] ?? '')));
         $projetos = $quadro->projetosVisiveisPara($request->user())->getQuery()
             ->filtrar($filtros['q'] ?? null, $filtros['status'] ?? null, $filtros['sort'] ?? null, $filtros['dir'] ?? null, $finalidades)

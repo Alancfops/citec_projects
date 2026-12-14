@@ -77,7 +77,7 @@ class BuscaProjetos extends Component
 
     public function render(): View
     {
-        $consulta = Projeto::buscaGeral(trim($this->q), $this->status)
+        $consulta = Projeto::buscaGeral(trim($this->q), Projeto::filtroDeStatusPara($this->status, auth()->user()))
             ->visiveisPara(auth()->user())
             ->when($this->escopo === 'semestre', fn ($consulta) => $consulta->where('projetos.quadro_id', $this->quadro->id));
         $parametros = array_filter([

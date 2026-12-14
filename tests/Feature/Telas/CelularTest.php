@@ -42,7 +42,8 @@ class CelularTest extends TestCase
         $this->assertSame('2', trim($botao->filter('.quantidade')->text()), 'status + uma finalidade');
 
         $janela = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
-        $this->assertSame(5, $janela->filter('input[type=radio][wire\\:model\\.live=status]')->count());
+        // Todos + um por status + "Concluídos sem hash" (o usuário dos testes edita projetos; ver FiltroSemHashTest).
+        $this->assertSame(count(Projeto::STATUS) + 2, $janela->filter('input[type=radio][wire\\:model\\.live=status]')->count());
         $this->assertSame(count(Projeto::FINALIDADES) + 1, $janela->filter('input[type=checkbox][wire\\:model\\.live=finalidades]')->count());
         $this->assertMatchesRegularExpression('/Ver \d+ projetos?/', $janela->filter('#ver-projetos')->text());
     }
