@@ -9,6 +9,7 @@ use App\Http\Controllers\SairController;
 use App\Livewire\ApresentacaoQuadro;
 use App\Livewire\Entrar;
 use App\Livewire\PainelDados;
+use App\Livewire\Publicacoes;
 use App\Livewire\QuadroProjetos;
 use App\Livewire\TrocarSenha;
 use App\Livewire\UsuariosPermissoes;
@@ -43,6 +44,13 @@ Route::middleware(['auth', 'conta'])->group(function () {
 
     // Painel de dados: números do sistema em gráficos, por ora só para a CITEC.
     Route::get('/painel-dados', PainelDados::class)->middleware('can:ver_painel_dados')->name('painel-dados');
+
+    // Publicações: os projetos concluídos e como cada um foi publicado/registrado; só a CITEC.
+    Route::middleware('can:ver_publicacoes')->group(function () {
+        Route::get('/publicacoes', Publicacoes::class)->name('publicacoes');
+        Route::get('/publicacoes/exportar/{formato}', [ExportacaoController::class, 'publicacoes'])
+            ->whereIn('formato', ['xlsx', 'pdf'])->name('publicacoes.exportar');
+    });
 
     // Usuários e permissões: as contas são de verdade; os perfis ainda são a prévia.
     Route::get('/usuarios', UsuariosPermissoes::class)->middleware('can:gerenciar-usuarios')->name('usuarios');

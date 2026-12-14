@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -105,6 +106,12 @@ class Projeto extends Model
         $ordem = implode(', ', array_map(fn ($nome) => "'{$nome}'", Etapa::NOMES));
 
         return $this->hasMany(Etapa::class)->orderByRaw("array_position(ARRAY[{$ordem}]::varchar[], etapas.nome)");
+    }
+
+    // Publicação nas lojas/web e registro no INPI (aba Publicações, só dos concluídos); null = nada preenchido.
+    public function publicacao(): HasOne
+    {
+        return $this->hasOne(Publicacao::class);
     }
 
     // Em ordem de chegada.
@@ -309,14 +316,26 @@ class Projeto extends Model
     // Ignora caixa e acento; %, _ e \ digitados valem como texto literal.
     public function scopeBuscar(Builder $query, ?string $termo): void
     {
+        self::ondeAlgumContem($query, self::TEXTO_BUSCAVEL_SQL, $termo);
+    }
+
+    // A mesma busca, só no nome do projeto (aba Publicações).
+    public function scopeBuscarNoNome(Builder $query, ?string $termo): void
+    {
+        self::ondeAlgumContem($query, ['projetos.nome'], $termo);
+    }
+
+    // $expressoes: SQL fixo do próprio modelo, nunca vindo do usuário.
+    private static function ondeAlgumContem(Builder $query, array $expressoes, ?string $termo): void
+    {
         $termo = trim((string) $termo);
         if ($termo === '') {
             return;
         }
 
         $padrao = '%'.addcslashes($termo, '%_\\').'%';
-        $query->where(function (Builder $query) use ($padrao) {
-            foreach (self::TEXTO_BUSCAVEL_SQL as $expressao) {
+        $query->where(function (Builder $query) use ($padrao, $expressoes) {
+            foreach ($expressoes as $expressao) {
                 $query->orWhereRaw("lower(unaccent(coalesce({$expressao}, ''))) LIKE lower(unaccent(?))", [$padrao]);
             }
         });
