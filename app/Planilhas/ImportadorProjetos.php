@@ -354,7 +354,7 @@ class ImportadorProjetos
                 $existentes[$chave] = true;
 
                 $projeto = new Projeto($novo['atributos']);
-                $quadro->projetos()->save($projeto); // nasce com as 5 etapas pendentes
+                $quadro->projetos()->save($projeto); // nasce com as etapas pendentes
 
                 foreach ($novo['etapas'] as $nome => $estado) {
                     Etapa::where('projeto_id', $projeto->id)->where('nome', $nome)->update(['estado' => $estado]);

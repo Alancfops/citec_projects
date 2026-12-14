@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Projeto;
+use App\Models\Publicacao;
 use App\Models\Quadro;
 use App\Planilhas\ColunasProjeto;
 use App\Planilhas\ExportadorProjetos;
@@ -28,7 +29,7 @@ class ExportacaoController extends Controller
         $total = $quadro->projetosVisiveisPara($request->user())->count();
 
         if ($formato === 'pdf') {
-            return $exportador->pdf($projetos, $quadro, "Projetos do semestre {$quadro}", $this->resumo($projetos->count(), $total, $descricao, ' · '),
+            return $exportador->pdf($projetos, $quadro, "Projetos do semestre {$quadro}", $this->resumo($projetos->count(), $this->contagem($total), $descricao, ' · '),
                 "{$nome}.pdf");
         }
 
@@ -36,11 +37,43 @@ class ExportacaoController extends Controller
         $editaProjetos = Gate::allows('editar_projetos');
         $linhas = [ColunasProjeto::cabecalho(comMatriculas: $editaProjetos, comHash: $editaProjetos),
             ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto, comMatriculas: $editaProjetos, comHash: $editaProjetos))];
-        $resumo = "Projetos do semestre {$quadro}. ".$this->resumo($projetos->count(), $total, $descricao, '. ').($descricao === '' ? '.' : '');
+        $resumo = "Projetos do semestre {$quadro}. ".$this->resumo($projetos->count(), $this->contagem($total), $descricao, '. ').($descricao === '' ? '.' : '');
 
         return $formato === 'xlsx'
             ? $exportador->xlsx($linhas, "{$nome}.xlsx", "Projetos {$quadro}", $resumo)
             : $exportador->csv($linhas, "{$nome}.csv", $resumo);
+    }
+
+    // A aba Publicações com os filtros da tela (semestre = id do quadro, q = busca no nome).
+    public function publicacoes(Request $request, string $formato, ExportadorProjetos $exportador): Response
+    {
+        $texto = fn (string $parametro) => is_string($valor = $request->query($parametro)) ? trim($valor) : '';
+        $quadro = Publicacao::quadroDoFiltro($texto('semestre'));
+        $busca = $texto('q');
+        $projetos = Publicacao::projetosConcluidos($quadro, $busca)->get();
+
+        $filtros = implode(' · ', array_filter([
+            $quadro ? "Semestre: {$quadro->semestre}" : null,
+            $busca !== '' ? "Busca: {$busca}" : null,
+        ]));
+        $total = $filtros === '' ? $projetos->count() : Publicacao::projetosConcluidos()->count();
+        $contagem = $this->contagem($total, ' concluído', ' concluídos');
+
+        if ($formato === 'pdf') {
+            return $exportador->pdfDaView('exportacao.publicacoes-pdf', [
+                'projetos' => $projetos,
+                'titulo' => 'Publicações',
+                'resumo' => $this->resumo($projetos->count(), $contagem, $filtros, ' · '),
+            ], 'publicacoes.pdf');
+        }
+
+        $campos = ['android', 'ios', 'web', 'registro'];
+        $linhas = [['Projeto', 'Semestre', 'Android', 'iOS', 'Web', 'Registro'],
+            ...$projetos->map(fn (Projeto $projeto) => [$projeto->nome, $projeto->quadro->semestre,
+                ...array_map(fn ($campo) => $projeto->publicacao?->rotuloCompleto($campo) ?? '', $campos)])];
+        $resumo = 'Publicações. '.$this->resumo($projetos->count(), $contagem, $filtros, '. ').($filtros === '' ? '.' : '');
+
+        return $exportador->xlsx($linhas, 'publicacoes.xlsx', 'Publicações', $resumo, [1 => 48, 2 => 10, 3 => 30, 4 => 30, 5 => 30, 6 => 26]);
     }
 
     // Planilha vazia (cabeçalho + um exemplo) para preencher e importar.
@@ -59,10 +92,13 @@ class ExportacaoController extends Controller
     }
 
     // "4 de 19 projetos<separador>Status: Concluído" (com filtro) ou "19 projetos" (sem).
-    private function resumo(int $exportados, int $total, string $filtros, string $separador): string
+    private function resumo(int $exportados, string $contagem, string $filtros, string $separador): string
     {
-        $contagem = $total === 1 ? '1 projeto' : "{$total} projetos";
-
         return $filtros === '' ? $contagem : "{$exportados} de {$contagem}{$separador}{$filtros}";
+    }
+
+    private function contagem(int $total, string $singular = '', string $plural = ''): string
+    {
+        return $total === 1 ? "1 projeto{$singular}" : "{$total} projetos{$plural}";
     }
 }

@@ -32,8 +32,9 @@ semestre.
 - Cadastrar novo projeto (sem limite de quantidade por semestre).
 - Clicar em um projeto específico para ver/editar seus dados.
 - Acompanhar o projeto por **etapas**: Requisitos → Prototipagem (antes "Design",
-  renomeada em 08/10/2026) → Desenvolvimento → Validação → Publicação (fixas para
-  todo projeto), cada uma com o próprio estado (Pendente, Em andamento, Em revisão,
+  renomeada em 08/10/2026) → Desenvolvimento → Validação (fixas para todo projeto;
+  a etapa Publicação saiu em 14/12/2026, e quem conclui a Validação conclui o
+  projeto), cada uma com o próprio estado (Pendente, Em andamento, Em revisão,
   Concluída) e a data da última alteração. A janela do projeto mostra as etapas com
   barra de progresso e troca rápida.
   - Desde 14/12/2026, **pôr uma etapa em Em andamento, Em revisão ou Concluída conclui

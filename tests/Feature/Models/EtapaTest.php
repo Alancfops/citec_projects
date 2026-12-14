@@ -74,10 +74,10 @@ class EtapaTest extends TestCase
         $etapa = fn (string $nome) => $projeto->etapas()->where('nome', $nome)->first();
         $etapa('design')->mudarPara('em_revisao');
 
-        $etapa('validacao')->mudarPara('concluida');
+        $etapa('desenvolvimento')->mudarPara('concluida');
 
         $this->assertSame(
-            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'concluida', 'publicacao' => 'pendente'],
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'pendente'],
             $projeto->etapas()->pluck('estado', 'nome')->all(),
         );
         $this->assertSame('em_andamento', $projeto->fresh()->status);
@@ -101,7 +101,7 @@ class EtapaTest extends TestCase
         $projeto->etapas()->where('nome', 'desenvolvimento')->first()->mudarPara('em_revisao');
 
         $this->assertSame(
-            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente', 'publicacao' => 'pendente'],
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente'],
             $this->estados($projeto),
         );
         $this->assertSame('em_andamento', $projeto->fresh()->status);
@@ -114,7 +114,7 @@ class EtapaTest extends TestCase
         $projeto->etapas()->where('nome', 'validacao')->first()->mudarPara('em_andamento');
 
         $this->assertSame(
-            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'em_andamento', 'publicacao' => 'pendente'],
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'em_andamento'],
             $this->estados($projeto),
         );
         $this->assertSame('em_andamento', $projeto->fresh()->status);
@@ -129,7 +129,7 @@ class EtapaTest extends TestCase
         $projeto->etapas()->where('nome', 'design')->first()->mudarPara('em_revisao');
 
         $this->assertSame(
-            ['requisitos' => 'concluida', 'design' => 'em_revisao', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_andamento', 'publicacao' => 'em_andamento'],
+            ['requisitos' => 'concluida', 'design' => 'em_revisao', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_andamento'],
             $this->estados($projeto),
         );
         $this->assertSame('em_andamento', $projeto->fresh()->status);
@@ -143,7 +143,7 @@ class EtapaTest extends TestCase
         $projeto->etapas()->where('nome', 'desenvolvimento')->first()->mudarPara('pendente');
 
         $this->assertSame(
-            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'pendente', 'validacao' => 'em_andamento', 'publicacao' => 'pendente'],
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'pendente', 'validacao' => 'em_andamento'],
             $this->estados($projeto),
         );
     }
@@ -158,7 +158,7 @@ class EtapaTest extends TestCase
         $this->assertSame(['desenvolvimento'], $etapa('desenvolvimento')->etapasAlteradasAoMudar('em_revisao')); // validação já não estava concluída
         $this->assertSame(['design'], $etapa('design')->etapasAlteradasAoMudar('pendente'));
         $this->assertSame([], $etapa('validacao')->etapasAlteradasAoMudar('em_andamento'));
-        $this->assertSame(['validacao', 'publicacao'], $etapa('publicacao')->etapasAlteradasAoMudar('concluida'));
+        $this->assertSame(['validacao'], $etapa('validacao')->etapasAlteradasAoMudar('concluida')); // a última: conclui o projeto
         $this->assertSame(['requisitos', 'design', 'desenvolvimento'], $this->projetoNovo()->etapas()->where('nome', 'desenvolvimento')->first()->etapasAlteradasAoMudar('em_revisao'));
         $this->assertSame('em_andamento', $etapa('validacao')->estado, 'só consulta, não muda nada');
     }

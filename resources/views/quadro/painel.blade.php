@@ -37,12 +37,12 @@
         @if ($detalhe)
           <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span class="shrink-0 text-[0.8125rem] font-semibold text-slate-700">{{ $atual ? "Etapa atual: {$atual->rotuloNome()}" : 'Todas as etapas concluídas' }}</span>
-            <div class="flex h-1.5 flex-1 gap-1" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuenow="{{ $concluidas }}" aria-valuemax="5">
+            <div class="flex h-1.5 flex-1 gap-1" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuenow="{{ $concluidas }}" aria-valuemax="{{ count(\App\Models\Etapa::NOMES) }}">
               @foreach ($aberto->etapas as $etapa)
                 <span class="flex-1 rounded-full {{ $etapa->estado === 'pendente' ? 'bg-slate-200' : \App\Support\Cores::ponto($etapa->estado) }}"></span>
               @endforeach
             </div>
-            <span class="shrink-0 text-[0.8125rem] text-slate-600 tabular-nums">{{ $concluidas }} de 5 concluídas</span>
+            <span class="shrink-0 text-[0.8125rem] text-slate-600 tabular-nums">{{ $concluidas }} de {{ count(\App\Models\Etapa::NOMES) }} concluídas</span>
           </div>
         @elseif ($painel === 'novo')
           <p class="mt-1 text-[0.8125rem] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>

@@ -14,10 +14,10 @@ class Etapa extends Model
         'design' => 'Prototipagem', // chave antiga "design"; rótulo trocado a pedido em 08/10/2026
         'desenvolvimento' => 'Desenvolvimento',
         'validacao' => 'Validação',
-        'publicacao' => 'Publicação',
     ];
 
-    public const NOMES = ['requisitos', 'design', 'desenvolvimento', 'validacao', 'publicacao'];
+    // A etapa Publicação saiu em 14/12/2026: a Validação é a última, e concluí-la conclui o projeto.
+    public const NOMES = ['requisitos', 'design', 'desenvolvimento', 'validacao'];
 
     // Destino de um projeto no fluxo: uma etapa ou "concluido" (todas concluídas).
     public static function destinoValido(string $destino): bool

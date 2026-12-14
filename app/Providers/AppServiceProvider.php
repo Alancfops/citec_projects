@@ -35,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('apresentar', fn (Usuario $usuario) => $usuario->ehCitec());
         // Painel de dados: por ora só o perfil CITEC; a sidebar usa @can('ver_painel_dados').
         Gate::define('ver_painel_dados', fn (Usuario $usuario) => $usuario->ehCitec());
+        // Publicações (lojas, web e registro no INPI dos concluídos): só o perfil CITEC, inclusive a exportação.
+        Gate::define('ver_publicacoes', fn (Usuario $usuario) => $usuario->ehCitec());
 
         // As ações do Livewire passam pela mesma verificação da conta que a página.
         Livewire::addPersistentMiddleware([VerificarConta::class]);

@@ -102,7 +102,7 @@ class HashProjetoTest extends TestCase
         $tela = $this->tela($projeto);
         $this->assertSeletor($tela->html(), self::SECAO, 0);
 
-        $projeto->etapas()->where('nome', 'publicacao')->firstOrFail()->mudarPara('concluida');
+        $projeto->etapas()->where('nome', 'validacao')->firstOrFail()->mudarPara('concluida');
         $this->assertSame('concluido', $projeto->fresh()->status);
 
         $tela->dispatch('etapas-alteradas');
@@ -116,7 +116,7 @@ class HashProjetoTest extends TestCase
         $tela = $this->tela($projeto);
         $this->assertSeletor($tela->html(), self::SECAO, 1, '/guardado/');
 
-        $projeto->etapas()->where('nome', 'publicacao')->firstOrFail()->mudarPara('em_andamento');
+        $projeto->etapas()->where('nome', 'validacao')->firstOrFail()->mudarPara('em_andamento');
         $tela->dispatch('etapas-alteradas');
 
         $this->assertSeletor($tela->html(), self::SECAO, 0);

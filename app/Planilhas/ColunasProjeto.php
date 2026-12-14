@@ -54,7 +54,7 @@ class ColunasProjeto
         ['coluna' => 'Observação', 'obrigatoria' => false, 'tambem' => 'Obs, Observações, Comentários', 'valores' => 'Texto livre.'],
         ['coluna' => 'Matrículas', 'obrigatoria' => false, 'tambem' => 'Matrícula, Login CESMAC, Acesso CESMAC', 'valores' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só esse projeto.'],
         ['coluna' => 'Status', 'obrigatoria' => false, 'tambem' => 'Situação', 'valores' => 'Não iniciado, Em andamento, Concluído ou Não finalizado.'],
-        ['coluna' => 'Requisitos, Prototipagem, Desenvolvimento, Validação, Publicação', 'obrigatoria' => false, 'tambem' => 'Design (no lugar de Prototipagem)', 'valores' => 'Uma coluna por etapa: Pendente, Em andamento, Em revisão ou Concluída.'],
+        ['coluna' => 'Requisitos, Prototipagem, Desenvolvimento, Validação', 'obrigatoria' => false, 'tambem' => 'Design (no lugar de Prototipagem)', 'valores' => 'Uma coluna por etapa: Pendente, Em andamento, Em revisão ou Concluída.'],
         ['coluna' => 'Tipo', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'Planilha de TCC: Projeto ou Artigo; os artigos ficam de fora.'],
     ];
 
@@ -85,6 +85,8 @@ class ColunasProjeto
         'transferido_de' => ['transferidode', 'semestredeorigem', 'origem'],
         // Vem no arquivo exportado: reconhecida para não aparecer entre as ignoradas, mas não é importada.
         'hash' => ['hash'],
+        // Etapa que saiu do fluxo em 14/12/2026: planilha antiga com a coluna importa sem erro, ignorando-a.
+        'publicacao' => ['publicacao'],
     ];
 
     // Na planilha de TCC, a coluna Finalidade vazia vira TCC; com o nome "Categoria" (ou sem a coluna), vazio fica sem finalidade

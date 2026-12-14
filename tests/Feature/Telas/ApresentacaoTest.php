@@ -94,7 +94,7 @@ class ApresentacaoTest extends TestCase
     {
         $cartao = $this->assertSeletor($this->pagina(), '[data-cartao]', 1, '/Identifica foto/');
         $this->assertMatchesRegularExpression('/Concluído/', $cartao->filter('[data-etapa-atual]')->text());
-        $this->assertSame(5, $cartao->filter('[data-barra] .concluida')->count());
+        $this->assertSame(4, $cartao->filter('[data-barra] .concluida')->count());
     }
 
     public function test_nunca_mostra_aluno_solicitante_nem_recados(): void

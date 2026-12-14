@@ -30,12 +30,15 @@ class ExportadorProjetos
         }, $nomeArquivo, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function xlsx(array $linhas, string $nomeArquivo, string $nomeAba = 'Projetos', ?string $resumo = null): StreamedResponse
+    // Larguras padrão: as colunas da planilha de projetos. Com as Matrículas (planilha de quem edita projetos)
+    // são 9 colunas; sem elas, 8. Outra planilha (ex.: Publicações) passa as suas, coluna (1 em diante) => largura.
+    private const LARGURAS_PROJETOS = [1 => 10, 2 => 48, 3 => 28, 4 => 22, 5 => 22, 6 => 26, 7 => 20, 8 => 24, 9 => 20];
+
+    public function xlsx(array $linhas, string $nomeArquivo, string $nomeAba = 'Projetos', ?string $resumo = null, array $larguras = self::LARGURAS_PROJETOS): StreamedResponse
     {
-        return response()->streamDownload(function () use ($linhas, $nomeAba, $resumo) {
+        return response()->streamDownload(function () use ($linhas, $nomeAba, $resumo, $larguras) {
             $opcoes = new Options;
-            // Com as Matrículas (planilha de quem edita projetos) são 9 colunas; sem elas, 8.
-            foreach ([1 => 10, 2 => 48, 3 => 28, 4 => 22, 5 => 22, 6 => 26, 7 => 20, 8 => 24, 9 => 20] as $coluna => $largura) {
+            foreach ($larguras as $coluna => $largura) {
                 $opcoes->setColumnWidth($largura, $coluna);
             }
             $escritor = new Writer($opcoes);
@@ -57,8 +60,13 @@ class ExportadorProjetos
     // A4 deitado, com "Página X de Y" no rodapé de cada folha (o cabeçalho da tabela se repete).
     public function pdf(Collection $projetos, Quadro $quadro, string $titulo, string $resumo, string $nomeArquivo): Response
     {
-        $pdf = Pdf::loadView('exportacao.pdf', compact('projetos', 'quadro', 'titulo', 'resumo'))
-            ->setPaper('a4', 'landscape');
+        return $this->pdfDaView('exportacao.pdf', compact('projetos', 'quadro', 'titulo', 'resumo'), $nomeArquivo);
+    }
+
+    // Qualquer view de PDF (ex.: exportacao.publicacoes-pdf) no mesmo papel e com o mesmo rodapé.
+    public function pdfDaView(string $view, array $dados, string $nomeArquivo): Response
+    {
+        $pdf = Pdf::loadView($view, $dados)->setPaper('a4', 'landscape');
         $pdf->render();
         $dompdf = $pdf->getDomPDF();
         $canvas = $dompdf->getCanvas();

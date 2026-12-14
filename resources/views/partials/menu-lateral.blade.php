@@ -4,11 +4,12 @@
      cabeçalho. O estado aberto/fechado é o `menu` do x-data em volta (ver quadro-projetos). Os
      links e o formulário funcionam sem expandir — expandir é só para ver mais.
      Embaixo, a conta: Usuários e permissões (prévia) e Sair.
-     Serve às áreas: `$area` = "usuarios" na de usuários e permissões, "painel" no painel de dados (padrão: desenvolvimento). Fora
+     Serve às áreas: `$area` = "usuarios" na de usuários e permissões, "painel" no painel de dados, "publicacoes" nas
+     publicações (padrão: desenvolvimento). Fora
      do quadro, os links não usam as ações do Livewire. --}}
 @php
   $area ??= 'desenvolvimento';
-  $noQuadro = ! in_array($area, ['usuarios', 'painel'], true);
+  $noQuadro = ! in_array($area, ['usuarios', 'painel', 'publicacoes'], true);
   $item = 'flex h-10 w-full items-center justify-center gap-3 rounded-md px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-aberto:justify-start';
   $cores = fn (bool $ativo = false) => $ativo ? 'bg-primary-100 text-primary-700' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900';
 @endphp
@@ -110,6 +111,14 @@
        class="{{ $item }} {{ $cores($area === 'painel') }}">
       <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 14.5h13"/><rect x="2.75" y="8" width="2.5" height="4.5" rx=".75"/><rect x="6.75" y="5" width="2.5" height="7.5" rx=".75"/><rect x="10.75" y="2" width="2.5" height="10.5" rx=".75"/></svg>
       <span class="sr-only group-data-aberto:not-sr-only">Painel de dados</span>
+    </a>
+@endcan
+    {{-- Publicações: como os projetos concluídos saíram nas lojas e na web e o registro no INPI (só a CITEC). --}}
+@can('ver_publicacoes')
+    <a href="{{ route('publicacoes') }}" id="link-publicacoes" @if ($area === 'publicacoes') aria-current="page" @endif data-dica="Publicações"
+       class="{{ $item }} {{ $cores($area === 'publicacoes') }}">
+      <svg aria-hidden="true" class="size-[1.125rem] shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.75" y="1.5" width="8.5" height="13" rx="1.5"/><path d="M8 10.5V5m0 0L5.75 7.25M8 5l2.25 2.25M7 12.5h2"/></svg>
+      <span class="sr-only group-data-aberto:not-sr-only">Publicações</span>
     </a>
 @endcan
   </nav>

@@ -109,6 +109,8 @@ class ImportacaoTest extends TestCase
         $this->assertMatchesRegularExpression('/Categoria/', $finalidade);
         $this->assertMatchesRegularExpression('/coluna Finalidade vazia vira TCC; sem essa coluna ou com o nome Categoria, fica sem finalidade/u', $finalidade);
         $this->assertMatchesRegularExpression('/Pendente, Em andamento, Em revisão ou Concluída/', $html);
+        $this->assertMatchesRegularExpression('/Requisitos, Prototipagem, Desenvolvimento, Validação/', $html);
+        $this->assertStringNotContainsString('Publicação', $html);
     }
 
     public function test_previa_mostra_as_colunas_lidas(): void
@@ -181,6 +183,27 @@ class ImportacaoTest extends TestCase
 
         $this->assertNull($quadro->projetos()->where('nome', 'App com hash')->firstOrFail()->hash);
         $this->assertNull($this->projetoChamado('Identifica foto')->hash);
+    }
+
+    // A etapa Publicação saiu em 14/12/2026: planilha antiga com a coluna importa sem erro, e a coluna não aparece
+    // entre as ignoradas nem entre as lidas (como o Hash).
+    public function test_coluna_publicacao_de_planilha_antiga_e_ignorada_sem_erro(): void
+    {
+        $quadro = $this->quadroDoSemestre('2026.2');
+        $tela = Livewire::test(ImportarProjetos::class, ['quadro' => $quadro])
+            ->set('arquivo', $this->csv("Projeto;Validação;Publicação\nApp publicado;Concluída;Em andamento\n"))
+            ->assertHasNoErrors()
+            ->assertSet('errosGerais', [])
+            ->assertSet('erros', [])
+            ->assertSet('colunasIgnoradas', [])
+            ->assertCount('novos', 1);
+        $this->assertNotContains('Publicação', array_column($tela->get('colunasLidas'), 'titulo'));
+
+        $tela->call('importar')->assertHasNoErrors();
+
+        $projeto = $quadro->projetos()->where('nome', 'App publicado')->firstOrFail();
+        $this->assertSame(['requisitos' => 'pendente', 'design' => 'pendente', 'desenvolvimento' => 'pendente', 'validacao' => 'concluida'],
+            $projeto->etapas()->pluck('estado', 'nome')->all());
     }
 
     public function test_linhas_vazias_sao_puladas_e_linha_sem_nome_e_erro_com_o_numero_da_linha(): void
@@ -289,15 +312,15 @@ class ImportacaoTest extends TestCase
     public function test_estados_das_etapas_e_status(): void
     {
         $resultado = $this->analisar([
-            ['Nome', 'Status', 'Requisitos', 'Design', 'Desenvolvimento', 'Validação', 'Publicação'],
-            ['Com etapas', '', 'Concluída', 'em revisão', 'Em andamento', '', 'pendente'],
-            ['Só status', 'Concluído', '', '', '', '', ''],
-            ['Pausado', 'Não finalizado', 'Concluída', '', '', '', ''],
-            ['Errado', 'Talvez', 'quase', '', '', '', ''],
+            ['Nome', 'Status', 'Requisitos', 'Design', 'Desenvolvimento', 'Validação'],
+            ['Com etapas', '', 'Concluída', 'em revisão', 'Em andamento', 'pendente'],
+            ['Só status', 'Concluído', '', '', '', ''],
+            ['Pausado', 'Não finalizado', 'Concluída', '', '', ''],
+            ['Errado', 'Talvez', 'quase', '', '', ''],
         ]);
 
-        $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_revisao', 'desenvolvimento' => 'em_andamento', 'publicacao' => 'pendente'], $resultado->novos[0]['etapas']);
-        $this->assertSame(array_fill_keys(['requisitos', 'design', 'desenvolvimento', 'validacao', 'publicacao'], 'concluida'), $resultado->novos[1]['etapas']);
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_revisao', 'desenvolvimento' => 'em_andamento', 'validacao' => 'pendente'], $resultado->novos[0]['etapas']);
+        $this->assertSame(array_fill_keys(['requisitos', 'design', 'desenvolvimento', 'validacao'], 'concluida'), $resultado->novos[1]['etapas']);
         $this->assertTrue($resultado->novos[2]['nao_finalizado']);
         $this->assertSame(5, $resultado->erros[0]['linha']);
         $this->assertSame(['Status: “Talvez” não é um status válido', 'Requisitos: “quase” não é um estado válido (use Pendente, Em andamento, Em revisão ou Concluída)'], $resultado->erros[0]['mensagens']);
@@ -331,7 +354,7 @@ class ImportacaoTest extends TestCase
 
         $primeiro = Projeto::where('nome', 'Importado 1')->sole();
         $this->assertSame([$quadro->id, ['Ana', 'Bia'], 'em_andamento'], [$primeiro->quadro_id, $primeiro->devs_responsaveis, $primeiro->status]);
-        $this->assertSame(['concluida', 'em_revisao', 'pendente', 'pendente', 'pendente'], $primeiro->etapas->pluck('estado')->all());
+        $this->assertSame(['concluida', 'em_revisao', 'pendente', 'pendente'], $primeiro->etapas->pluck('estado')->all());
         $this->assertSame('nao_finalizado', Projeto::where('nome', 'Importado 2')->value('status'));
     }
 

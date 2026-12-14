@@ -24,7 +24,6 @@ class PreviaAcessos
         'etapa_design' => ['Etapa '.Etapa::ROTULOS_NOME['design'], 'gerenciador', 'mudar_etapas'],
         'etapa_desenvolvimento' => ['Etapa '.Etapa::ROTULOS_NOME['desenvolvimento'], 'gerenciador', 'mudar_etapas'],
         'etapa_validacao' => ['Etapa '.Etapa::ROTULOS_NOME['validacao'], 'gerenciador', 'mudar_etapas'],
-        'etapa_publicacao' => ['Etapa '.Etapa::ROTULOS_NOME['publicacao'], 'gerenciador', 'mudar_etapas'],
         'importar' => ['Importar projetos', 'gerenciador', 'ver_quadro'],
         'exportar' => ['Exportar projetos', 'gerenciador', 'ver_quadro'],
         'editar_projetos' => ['Criar e editar projetos', 'gerenciador', 'ver_quadro'],
@@ -37,7 +36,7 @@ class PreviaAcessos
     ];
 
     // Permissão que é uma lista de itens: marcá-la sem nenhum item marca todos; desmarcar o último item a tira.
-    public const LISTAS = ['mudar_etapas' => ['etapa_requisitos', 'etapa_design', 'etapa_desenvolvimento', 'etapa_validacao', 'etapa_publicacao']];
+    public const LISTAS = ['mudar_etapas' => ['etapa_requisitos', 'etapa_design', 'etapa_desenvolvimento', 'etapa_validacao']];
 
     // Quem não se encaixa nos perfis: as permissões ficam no próprio usuário, ligadas uma a uma.
     public const PERSONALIZADO = 'personalizado';

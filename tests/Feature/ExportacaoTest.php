@@ -52,7 +52,7 @@ class ExportacaoTest extends TestCase
     public function test_exportacao_nao_tem_contato_finalidade_observacao_nem_etapas(): void
     {
         $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $this->quadroDoSemestre('2026.2'), 'formato' => 'csv']))->streamedContent());
-        $this->assertSame([], array_intersect(['Contato', 'Finalidade', 'Observação', 'Requisitos', 'Transferido de'], $linhas[1]));
+        $this->assertSame([], array_intersect(['Contato', 'Finalidade', 'Observação', 'Requisitos', 'Publicação', 'Transferido de'], $linhas[1]));
     }
 
     public function test_exportacao_respeita_busca_filtro_e_ordem(): void
@@ -172,6 +172,7 @@ class ExportacaoTest extends TestCase
         $linhas = $this->linhasCsv($this->get(route('importacao.modelo', 'csv'))->assertOk()->streamedContent());
         $this->assertSame(self::CABECALHO_MODELO, $linhas[0]); // sem Semestre, sem Hash e sem linha de resumo
         $this->assertCount(2, $linhas, 'cabeçalho + uma linha de exemplo');
+        $this->assertNotContains('Publicação', array_merge(...$linhas));
 
         $this->get(route('importacao.modelo', 'xlsx'))->assertOk();
         $this->get('/importacao/modelo.pdf')->assertNotFound();
