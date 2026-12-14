@@ -4,7 +4,7 @@ Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CES
 
 **Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL. Em produção, um container no Coolify atrás da Cloudflare ([`docs/deploy.md`](docs/deploy.md)); no desenvolvimento, sem Docker.
 
-**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Falta a TI da CESMAC liberar o envio de e-mail pela conta da CITEC em produção.
+**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Em produção, os e-mails saem pelo Resend, de um endereço do domínio do sistema.
 
 ## Sumário
 
