@@ -148,7 +148,11 @@ docker build -t citec-projetos .
 - **Limite de upload:** o plano gratuito aceita até 100 MB por requisição, acima dos 26 MB usados aqui.
 - **IP real e limites de tentativas:** o login tem limites por IP (`throttle`) e o campus inteiro sai por poucos IPs.
   O nginx do container já troca o IP da Cloudflare pelo do visitante (`TRUSTED_PROXY=cloudflare`), e o Laravel confia
-  nos cabeçalhos do proxy só para protocolo, host e porta (`bootstrap/app.php`), nunca para o IP.
+  no cabeçalho do proxy só para o protocolo (`X-Forwarded-Proto`, em `bootstrap/app.php`), nunca para IP, host ou
+  porta.
+- **Links sempre no `APP_URL`:** em produção, todas as URLs geradas (links dos e-mails, retorno do SSO) saem do
+  `APP_URL` (`AppServiceProvider`), nunca do `Host` da requisição. O `APP_URL` precisa ser exatamente o domínio
+  público, com `https://`.
 - **Origem fechada (recomendado):** no firewall do servidor, aceitar 80/443 só das faixas da Cloudflare
   (<https://www.cloudflare.com/ips/>). Sem isso, quem descobrir o IP do servidor pode falar direto com ele e
   forjar o `CF-Connecting-IP`. Alternativa mais simples: *Cloudflare Tunnel*, que o Coolify suporta, sem abrir

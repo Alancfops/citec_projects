@@ -6,6 +6,7 @@ use App\Http\Middleware\VerificarConta;
 use App\Models\Usuario;
 use App\Support\PreviaAcessos;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -37,5 +38,14 @@ class AppServiceProvider extends ServiceProvider
 
         // As ações do Livewire passam pela mesma verificação da conta que a página.
         Livewire::addPersistentMiddleware([VerificarConta::class]);
+
+        // Em produção as URLs geradas (links dos e-mails, retorno do SSO) saem do APP_URL, nunca do Host da
+        // requisição, que pode ser forjado (host header poisoning).
+        if ($this->app->isProduction()) {
+            URL::forceRootUrl(config('app.url'));
+            if (str_starts_with(config('app.url'), 'https://')) {
+                URL::forceScheme('https');
+            }
+        }
     }
 }
