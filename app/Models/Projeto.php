@@ -69,6 +69,11 @@ class Projeto extends Model
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
     public const FILTRO_SEM_FINALIDADE = 'nenhuma';
 
+    // Valor extra do filtro de status: concluídos ainda sem hash (o balanço). Só para quem edita projetos.
+    public const FILTRO_SEM_HASH = 'concluido_sem_hash';
+
+    public const ROTULO_FILTRO_SEM_HASH = 'Concluídos sem hash';
+
     protected static function booted(): void
     {
         // O texto livre só faz sentido com "Outro"; trocar a finalidade descarta o que foi digitado.
@@ -272,7 +277,15 @@ class Projeto extends Model
     {
         if (in_array($status, self::STATUS, true)) {
             $query->where('projetos.status', $status);
+        } elseif ($status === self::FILTRO_SEM_HASH) {
+            $query->where('projetos.status', 'concluido')->whereNull('projetos.hash');
         }
+    }
+
+    // O status do filtro que a conta pode usar: sem editar projetos, "concluídos sem hash" vira nenhum (mostra todos).
+    public static function filtroDeStatusPara(?string $status, ?Usuario $usuario): ?string
+    {
+        return $status === self::FILTRO_SEM_HASH && ! $usuario?->can('editar_projetos') ? null : $status;
     }
 
     public function scopeComFinalidades(Builder $query, ?array $finalidades): void

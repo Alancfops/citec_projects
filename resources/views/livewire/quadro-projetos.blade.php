@@ -183,6 +183,18 @@
                 </span>
               </label>
             @endforeach
+
+            {{-- Balanço de hash (só quem edita projetos): separado dos status por um fio, mesmo estilo de chip. --}}
+            @if ($concluidosSemHash !== null)
+              <span aria-hidden="true" class="mx-0.5 h-5 w-px self-center bg-slate-200"></span>
+              <label class="group relative shrink-0">
+                <input type="radio" name="status" value="{{ \App\Models\Projeto::FILTRO_SEM_HASH }}" wire:model.live="status" @checked($status === \App\Models\Projeto::FILTRO_SEM_HASH) class="peer sr-only">
+                <span class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 peer-not-checked:hover:border-primary-300 peer-checked:border-transparent peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                  {{ \App\Models\Projeto::ROTULO_FILTRO_SEM_HASH }}
+                  <span id="contador_sem_hash" class="rounded bg-slate-100 px-1.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums group-has-checked:bg-primary-50 group-has-checked:text-primary-700">{{ $concluidosSemHash }}</span>
+                </span>
+              </label>
+            @endif
           </fieldset>
 
           {{-- Finalidade: várias de uma vez, num menu para não alongar a barra de filtros. --}}
@@ -235,6 +247,18 @@
                       </span>
                     </label>
                   @endforeach
+
+                  {{-- Balanço de hash: numa linha própria, depois de um fio. --}}
+                  @if ($concluidosSemHash !== null)
+                    <span aria-hidden="true" class="h-px basis-full bg-slate-200"></span>
+                    <label class="group relative shrink-0">
+                      <input type="radio" name="status_movel" value="{{ \App\Models\Projeto::FILTRO_SEM_HASH }}" wire:model.live="status" @checked($status === \App\Models\Projeto::FILTRO_SEM_HASH) class="peer sr-only">
+                      <span class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 peer-checked:border-primary peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                        {{ \App\Models\Projeto::ROTULO_FILTRO_SEM_HASH }}
+                        <span class="rounded bg-slate-100 px-1.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums group-has-checked:bg-primary-50 group-has-checked:text-primary-700">{{ $concluidosSemHash }}</span>
+                      </span>
+                    </label>
+                  @endif
                 </div>
               </fieldset>
 

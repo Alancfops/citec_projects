@@ -171,6 +171,8 @@ class ColunasProjeto
         }
         if (in_array($filtros['status'] ?? null, Projeto::STATUS, true)) {
             $partes[] = 'Status: '.Projeto::rotuloDoStatus($filtros['status']);
+        } elseif (($filtros['status'] ?? null) === Projeto::FILTRO_SEM_HASH) {
+            $partes[] = 'Status: '.Projeto::ROTULO_FILTRO_SEM_HASH;
         }
         $finalidades = array_intersect(explode(',', (string) ($filtros['finalidade'] ?? '')), [...Projeto::FINALIDADES, Projeto::FILTRO_SEM_FINALIDADE]);
         if ($finalidades !== []) {

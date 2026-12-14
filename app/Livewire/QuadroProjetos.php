@@ -329,7 +329,7 @@ class QuadroProjetos extends Component
     public function render(): View
     {
         $consulta = $this->projetosVisiveis()->getQuery()
-            ->filtrar($this->q, $this->status, $this->sort, $this->dir, $this->finalidades)
+            ->filtrar($this->q, Projeto::filtroDeStatusPara($this->status, auth()->user()), $this->sort, $this->dir, $this->finalidades)
             ->with('quadroOrigem');
 
         // Tabela: paginada. Etapas: o semestre inteiro (filtrado) agrupado pela etapa atual.
@@ -354,6 +354,7 @@ class QuadroProjetos extends Component
             'projetos' => $projetos,
             'colunas' => $colunas,
             'contagens' => $this->quadro->contagensPorStatus(auth()->user()),
+            'concluidosSemHash' => $this->quadro->concluidosSemHash(auth()->user()),
             // Quantos o Exportar vai baixar (os filtros da tela, sem a paginação).
             'exportaveis' => (clone $consulta)->reorder()->count(),
             'quadros' => Quadro::doMenu(auth()->user(), $this->quadro),

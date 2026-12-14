@@ -152,6 +152,16 @@ class Quadro extends Model implements Stringable
         return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
     }
 
+    // Para o botão "Concluídos sem hash"; null para quem não edita projetos (não vê hash).
+    public function concluidosSemHash(?Usuario $usuario): ?int
+    {
+        if (! $usuario?->can('editar_projetos')) {
+            return null;
+        }
+
+        return $this->projetosVisiveisPara($usuario)->comStatus(Projeto::FILTRO_SEM_HASH)->count();
+    }
+
     // Números do topo do modo apresentação, com as mesmas regras dos cartões (Projeto::apresentavel).
     // Devs e cursos repetidos contam uma vez (sem diferenciar caixa, acento e espaços nas pontas; vazio não conta).
     public function numerosDaApresentacao(): array

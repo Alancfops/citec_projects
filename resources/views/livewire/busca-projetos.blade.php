@@ -28,7 +28,7 @@
 
       <fieldset class="flex flex-wrap gap-1.5">
         <legend class="sr-only">Filtrar por status</legend>
-        @foreach (['' => 'Todos'] + \App\Models\Projeto::ROTULOS_STATUS as $valor => $rotulo)
+        @foreach (['' => 'Todos'] + \App\Models\Projeto::ROTULOS_STATUS + (auth()->user()?->can('editar_projetos') ? [\App\Models\Projeto::FILTRO_SEM_HASH => \App\Models\Projeto::ROTULO_FILTRO_SEM_HASH] : []) as $valor => $rotulo)
           <label class="relative shrink-0">
             <input type="radio" name="busca_status" value="{{ $valor }}" wire:model.live="status" @checked($status === (string) $valor) class="peer sr-only">
             <span class="inline-flex h-7 cursor-pointer items-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 peer-not-checked:hover:border-primary-300 peer-checked:border-transparent peer-checked:bg-primary-100 peer-checked:text-primary-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
