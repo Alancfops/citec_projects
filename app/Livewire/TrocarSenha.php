@@ -70,7 +70,16 @@ class TrocarSenha extends Component
         }
 
         $usuario->definirSenha($this->senha);
+        $this->continuarNaSessao($usuario);
         $this->redirectRoute('raiz');
+    }
+
+    // As outras sessões da conta caem com a senha nova (AuthenticateSession, bootstrap/app.php); esta continua:
+    // passa a guardar a marca da senha nova (a mesma que o middleware guardaria).
+    private function continuarNaSessao(Usuario $usuario): void
+    {
+        Auth::setUser($usuario);
+        session()->put('password_hash_'.Auth::getDefaultDriver(), Auth::guard()->hashPasswordForCookie($usuario->getAuthPassword()));
     }
 
     public function render(): View

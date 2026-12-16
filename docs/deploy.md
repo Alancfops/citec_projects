@@ -1,313 +1,225 @@
-# Deploy — servidor da faculdade (sem Docker)
+# Deploy — Coolify (Railpack) + Cloudflare + Resend
 
-Processo escolhido: **nginx servindo `public/` e repassando o PHP para o PHP-FPM**, os dois
-gerenciados pelo systemd, com o PostgreSQL instalado no mesmo servidor. Sem Docker, sem ferramenta de
-deploy: `git pull` + targets do Makefile.
+Como o Gerenciador de Projetos da CITEC sobe em produção: **Coolify** construindo direto do código com o build pack
+**Railpack** (sem Dockerfile), domínio atrás da **Cloudflare** e e-mails pelo **Resend**.
 
-```
-navegador ──HTTPS──> nginx (TLS, arquivos de public/) ──FastCGI/socket──> PHP-FPM ──socket──> PostgreSQL (citec_production)
-```
+> **Estado (16/12/2026):** configuração pronta e testada localmente com o Railpack (build, migrações na subida, login,
+> upload de 20 MB, IP real). Ainda não foi executado no servidor. A branch de produção é a `main`, **sem** os arquivos
+> do Docker (`Dockerfile`, `.dockerignore`, `docker/`), que ficam só na `develop` (seção 9).
 
-> Nada neste documento foi executado no servidor ainda. Antes do primeiro deploy, confira cada passo.
+---
 
-## 1. Pré-requisitos no servidor
+## 1. Visão por parte
 
-- Linux com `git`, `nginx`, `unzip` e o servidor `postgresql` (16 ou mais novo).
-- **PHP 8.4** com FPM e as extensões `pdo_pgsql`, `mbstring`, `intl`, `bcmath`, `curl`, `xml`,
-  `zip` (importar/exportar Excel) e `gd` (logo no PDF exportado). Em Debian/Ubuntu, pelos pacotes do sistema (ou do PPA `ondrej/php` se a versão da
-  distribuição for mais antiga):
-  `sudo apt install php8.4-fpm php8.4-pgsql php8.4-mbstring php8.4-intl php8.4-bcmath php8.4-curl php8.4-xml php8.4-zip php8.4-gd`
-  A versão usada no desenvolvimento está em `.tool-versions`.
-- **Composer** (https://getcomposer.org/download/) e **Node.js** (versão em `.tool-versions`) — o
-  Node só é usado para compilar o CSS (`npm run build`), não roda em produção.
-- Um usuário de sistema próprio para a aplicação, ex.: `citec`
-  (`sudo adduser --system --group --home /home/citec --shell /bin/bash citec`).
-- **Banco:** um papel no Postgres com o mesmo nome do usuário `citec` (autenticação *peer* pelo
-  socket — sem senha, sem porta aberta na rede) e o banco `citec_production`, dono `citec`:
-  ```
-  sudo -u postgres createuser citec
-  sudo -u postgres createdb -O citec citec_production
-  ```
-  Como o PHP-FPM do site roda como `citec` (seção 4), a conexão pelo socket entra como esse papel.
-  A extensão `unaccent` (busca sem acento) é criada pela primeira migração; se o papel `citec` não
-  puder criá-la, rode uma vez `sudo -u postgres psql citec_production -c 'CREATE EXTENSION unaccent'`.
+| Parte | O que é | Onde roda |
+|---|---|---|
+| Sistema (telas + backend) | Laravel 13 + Livewire 4, PHP 8.4 | Aplicação no Coolify, build pack **Railpack** (FrankenPHP/Caddy na porta 80) |
+| Assets (JS/CSS) | Vite + Tailwind | Compilados no build pelo próprio Railpack (`npm run build` → `public/build`) |
+| Banco | PostgreSQL 16 | Recurso PostgreSQL do Coolify, mesma rede interna |
+| Arquivos (anexos, sessões, cache, logs) | `storage/` | **Volume persistente** montado em `/app/storage` |
+| E-mail | Senha temporária e código de recuperação | API do Resend, remetente no domínio do sistema |
+| Login institucional | SSO CESMAC (OAuth2 + PKCE) | `sso.cesmac.edu.br`, chamado de dentro da aplicação |
+| DNS, HTTPS, proteção | Cloudflare | Proxy na frente do Traefik do Coolify |
 
-## 2. Arquivo .env de produção
+Não há fila, worker, agendador (cron) nem Redis: `QUEUE_CONNECTION=sync`, sessão e cache em arquivo. Fora da v1
+(guardados na branch `feat/registro`): API do Hub de Aplicativos, Fotos do Hub e registro de software. As tabelas deles
+continuam no banco, sem uso.
 
-`/srv/citec_projetos/.env` (dono `citec`, `chmod 600`), a partir do `.env.example`:
+## 2. Caminho de uma atualização
 
-```
-APP_NAME="Projetos CITEC"
-APP_ENV=production
-APP_KEY=                 # gerado na primeira instalação (php artisan key:generate)
-APP_DEBUG=false
-APP_URL=https://projetos.exemplo.edu.br
+```mermaid
+flowchart LR
+    DEV["develop\n(validada e testada)"]
+    MAIN["main\n(sem arquivos Docker)"]
+    COOLIFY["Coolify\nRailpack build"]
+    START["Subida do container\nmigrate --force + optimize"]
+    CF["Cloudflare\n(HTTPS, proxy)"]
+    USER["Navegador"]
 
-APP_LOCALE=pt_BR
-APP_FALLBACK_LOCALE=pt_BR
-
-LOG_CHANNEL=daily
-LOG_LEVEL=warning
-
-DB_CONNECTION=pgsql
-DB_HOST=/var/run/postgresql
-DB_PORT=5432
-DB_DATABASE=citec_production
-DB_USERNAME=citec
-DB_PASSWORD=
-
-SESSION_DRIVER=file
-SESSION_SECURE_COOKIE=true
-CACHE_STORE=file
-QUEUE_CONNECTION=sync
-
-# Email da CITEC (senha temporária e código de "esqueci a senha"). Ver "Envio de email" abaixo.
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.office365.com
-MAIL_PORT=587
-MAIL_SCHEME=smtp
-MAIL_USERNAME=citec@cesmac.edu.br
-MAIL_PASSWORD=
-MAIL_FROM_ADDRESS=citec@cesmac.edu.br
-MAIL_FROM_NAME="CITEC · Gerenciador de Projetos"
-
-# Botão "Entrar com CESMAC" (SSO da instituição). Ver "Login com a conta CESMAC" abaixo.
-SSO_CESMAC_BASE_URL=https://sso.cesmac.edu.br
-SSO_CESMAC_CLIENT_ID=
-SSO_CESMAC_REDIRECT_URI=https://projetos.exemplo.edu.br/login/cesmac/retorno
-SSO_CESMAC_ISSUER=https://sso.citeccesmac.com.br
-```
-
-### Login com a conta CESMAC (SSO)
-
-As contas acadêmicas (professores, equipes, alunos desenvolvedores e professoras clientes) entram pelo botão
-**"Entrar com CESMAC"**, que usa o SSO da instituição (OAuth2 com código de autorização, PKCE S256 e `state`). Para
-funcionar em produção:
-
-- **Client ID:** o SSO emite um `client_id` para este sistema. Coloque-o em `SSO_CESMAC_CLIENT_ID`. Sem ele, o botão
-  não aparece.
-- **Endereço de retorno:** `https://<endereço do sistema>/login/cesmac/retorno` precisa estar **cadastrado no SSO
-  exatamente igual** ao `SSO_CESMAC_REDIRECT_URI`, com o mesmo protocolo, domínio e caminho. Sem o
-  `SSO_CESMAC_REDIRECT_URI`, o sistema usa o endereço dessa rota, montado a partir do `APP_URL`.
-- **Emissor:** `SSO_CESMAC_ISSUER` é o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration`.
-  O token só é aceito se vier dele, para este `client_id` (`aud`) e com assinatura RS256 válida.
-
-Só entra quem já tem conta acadêmica criada pela CITEC na tela de Usuários. O "Entrar como" do ambiente local
-não existe em produção (a rota responde 404). Falhas do SSO ficam em `storage/logs`, com a linha
-`SSO CESMAC: ...`.
-
-### Envio de email (pendente com a TI da CESMAC)
-
-O email da CESMAC é Microsoft 365 (Outlook). Para o sistema mandar email pela conta institucional da
-CITEC, a TI precisa liberar **um** destes caminhos:
-
-- **SMTP com senha (SMTP AUTH)** habilitado só na caixa da CITEC. É o que o `.env` acima usa; a
-  Microsoft está desligando esse caminho aos poucos, então pode não estar disponível.
-- **Aplicativo registrado no Microsoft 365 (Entra ID)** com permissão só de enviar email por essa conta
-  (Microsoft Graph, `Mail.Send` restrita à caixa da CITEC). É o caminho recomendado; exige um transporte
-  de email a mais no Laravel, a ser feito quando a TI liberar.
-
-Sem email funcionando, ninguém recebe a senha temporária nem o código. Para testar o envio depois de
-configurar: `php artisan usuarios:criar-citec` (seção 3) com um email de teste.
-
-O `APP_KEY` assina sessões e o estado das telas do Livewire: guarde-o fora do servidor também e não
-troque depois de publicado (trocar desloga quem estiver usando, sem perder dados). Os logs ficam em
-`storage/logs/laravel-AAAA-MM-DD.log`.
-
-## 3. Primeira instalação
-
-Como usuário `citec`:
-
-```
-git clone git@github.com:Alancfops/citec_projects.git /srv/citec_projetos
-cd /srv/citec_projetos
-cp .env.example .env   # e edite como na seção 2
-php artisan key:generate
-make assets            # composer sem pacotes de dev, CSS em public/build e caches do Laravel
-make migrate-prod      # cria as tabelas no citec_production
-```
-
-Depois, a primeira conta da CITEC (ela recebe a senha temporária por email e cadastra as outras pela
-tela de Usuários e permissões):
-
-```
-php artisan usuarios:criar-citec nome.sobrenome@cesmac.edu.br "Equipe CITEC"
-```
-
-Não rode `db:seed`/`make db-setup` em produção: os dados de exemplo só existem para desenvolvimento
-(e o `DatabaseSeeder` já se recusa a rodar com `APP_ENV=production`).
-
-## 4. PHP-FPM
-
-Um pool próprio, rodando como `citec`, em `/etc/php/8.4/fpm/pool.d/citec.conf`:
-
-```ini
-[citec]
-user = citec
-group = citec
-listen = /run/php/citec.sock
-listen.owner = www-data
-listen.group = www-data
-pm = ondemand
-pm.max_children = 10
-pm.process_idle_timeout = 30s
-; Anexos dos projetos até 20 MB (com folga para o resto do formulário). O nginx tem o mesmo limite (seção 5).
-php_admin_value[upload_max_filesize] = 25M
-php_admin_value[post_max_size] = 26M
+    DEV -->|"merge + push"| MAIN -->|"webhook Auto Deploy"| COOLIFY --> START
+    USER --> CF --> START
 ```
 
 ```
-sudo systemctl reload php8.4-fpm
-sudo systemctl status php8.4-fpm
+ navegador ──HTTPS──> Cloudflare ──HTTPS──> Traefik (Coolify) ──HTTP──> container app (FrankenPHP :80, Laravel)
+                                                                              │
+                                                    rede interna ─────────────┴──> PostgreSQL 16 (Coolify)
+ volume persistente ── /app/storage (anexos, sessões, cache, logs)
 ```
 
-`storage/` e `bootstrap/cache/` precisam ser graváveis pelo `citec` (já são, se o clone foi feito por
-ele).
+## 3. Arquivos do deploy (raiz do repositório)
 
-## 5. nginx
+| Arquivo | Para quê |
+|---|---|
+| `composer.json` | `php ^8.4` e as extensões (`ext-bcmath`, `ext-gd`, `ext-mbstring`, `ext-pdo_pgsql`, `ext-zip`): o Railpack monta o PHP a partir delas |
+| `start-container.sh` | Subida do container: cria as pastas de `storage/` (volume novo vem vazio), `config:clear`, **`migrate --force`**, `storage:link`, `optimize` e inicia o servidor |
+| `Caddyfile` | Servidor web: raiz `/app/public`, corpo até 36 MB (anexos de 20 MB; .zip de 30 MB), IP real vindo da Cloudflare, esconde `.env` e `.git` |
+| `php.ini` | Upload de 35 MB, post de 36 MB, memória 256 MB, `expose_php` desligado |
+| `mise.toml` | Impede o Railpack de tentar compilar o PHP do `.tool-versions` (sem ele o build quebra) |
 
-O nginx atende em 443 (HTTPS), serve direto os arquivos de `public/` (CSS compilado, ícones, logo) e
-manda o resto para o PHP-FPM:
+**Migrações:** rodam **sozinhas a cada deploy**, na subida do container (`start-container.sh`). Se uma migração falhar,
+o container novo não sobe e o Coolify mantém a versão anterior no ar; o erro aparece em *Logs*. Para pular uma vez:
+variável `RAILPACK_SKIP_MIGRATIONS=true` (e *Restart*). O `config:clear` antes do `migrate` é necessário: o build do
+Railpack deixa um cache de configuração feito sem as variáveis de produção.
 
-```nginx
-server {
-  listen 443 ssl;
-  server_name projetos.exemplo.edu.br;
-  # ssl_certificate / ssl_certificate_key: certificado da faculdade (ou Let's Encrypt)
+## 4. Cloudflare
 
-  root /srv/citec_projetos/public;
-  index index.php;
-  charset utf-8;
-  client_max_body_size 26m;   # anexos de até 20 MB (o padrão do nginx, 1 MB, recusa o envio)
+- **DNS:** registro `A` do domínio apontando para o servidor do Coolify, **com proxy** (nuvem laranja).
+- **SSL/TLS → `Full (strict)`**. O Traefik do Coolify emite o certificado de origem (Let's Encrypt). Nunca `Flexible`
+  (loop de redirecionamento).
+- **Always Use HTTPS:** ligado.
+- **Rocket Loader: desligado.** Ele reescreve os `<script>` e quebra o Livewire e o Alpine.
+- **Cache:** o padrão (só estáticos). Nada de "Cache Everything": as páginas dependem de quem está logado.
+- **IP real:** o `Caddyfile` confia no `CF-Connecting-IP` só quando a requisição vem das faixas da Cloudflare ou da
+  rede privada do Traefik; de qualquer outro lugar o cabeçalho é ignorado. Os limites de tentativa do login usam esse
+  IP. Se a Cloudflare publicar faixas novas (<https://www.cloudflare.com/ips/>), atualize o `Caddyfile`.
+- **Origem fechada (fazer):** no firewall do servidor, aceitar 80/443 **só das faixas da Cloudflare**, ou usar
+  *Cloudflare Tunnel* (o Coolify suporta). Sem isso, quem descobrir o IP do servidor fala direto com o Traefik, forja o
+  `CF-Connecting-IP` e contorna os limites de tentativa.
 
-  location / {
-    try_files $uri $uri/ /index.php?$query_string;
-  }
+## 5. Coolify — primeiro deploy
 
-  location ~ \.php$ {
-    fastcgi_pass unix:/run/php/citec.sock;
-    fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-    include fastcgi_params;
-    fastcgi_hide_header X-Powered-By;
-  }
+### 5.1 Banco
+1. *New Resource → Database → PostgreSQL 16*, no mesmo projeto/servidor da aplicação.
+2. Anote host interno, porta, banco, usuário e senha (vão nas variáveis `DB_*`). Não exponha a porta publicamente.
+3. *Backups*: agende backup diário, de preferência para um S3 externo.
 
-  location ~ /\.(?!well-known) {
-    deny all;
-  }
-}
+### 5.2 Aplicação
+1. *New Resource → Application → GitHub* (`Alancfops/citec_projects`), branch **`main`**.
+2. **Build pack: Railpack** (Beta no Coolify; o servidor precisa de Docker Buildx). Tipo: aplicação web, **porta 80**.
+3. **Domínio:** `https://<domínio>`.
+4. **Volume persistente:** *Storages → Add* → caminho no container **`/app/storage`** (o `storage/` inteiro: anexos,
+   sessões, cache e limites de tentativa sobrevivem ao deploy).
+5. **Health check:** caminho `/up`, porta 80.
+6. **Variáveis** (seção 6). Marque como *Build time* **só** o `COMPOSER_NO_DEV`.
+7. **Auto Deploy** ligado (webhook do GitHub).
+8. *Deploy*. O primeiro build leva ~10 minutos.
 
-server {
-  listen 80;
-  server_name projetos.exemplo.edu.br;
-  return 301 https://$host$request_uri;
-}
-```
+### 5.3 Conta CITEC (uma só, a do setor)
 
-```
-sudo nginx -t && sudo systemctl reload nginx
-curl -s https://projetos.exemplo.edu.br/up     # deve responder 200
-```
-
-O endpoint `/up` responde 200 quando a aplicação sobe, para monitoramento.
-
-## 6. Migrações em produção
-
-Antes de migrar, faça um backup (seção 8). Depois:
-
-```
-cd /srv/citec_projetos
-make backup-prod
-make migrate-prod
-```
-
-O `make migrate-prod` se recusa a rodar se o `.env` não tiver `APP_ENV=production`. Nunca rode
-`make migrate`, `make db-setup` ou `make test` no servidor — esses alvos são do ambiente de
-desenvolvimento.
-
-## 7. Atualizar para uma nova versão
+Ela **não vem cadastrada**: em produção os dados de exemplo não rodam. Depois do primeiro deploy, no *Terminal* do
+container da aplicação no Coolify, rode uma vez:
 
 ```
-cd /srv/citec_projetos
-php artisan down       # página de manutenção durante a troca
-git pull
-make assets            # pacotes novos, CSS recompilado e caches refeitos
-make backup-prod       # cópia do banco antes de qualquer migração
-make migrate-prod      # se houver migração nova (é seguro rodar sempre)
-sudo systemctl reload php8.4-fpm
-php artisan up
+php artisan usuarios:criar-citec roboticacesmac@gmail.com "CITEC" --senha
 ```
 
-Para voltar uma versão: `git checkout <commit anterior>`, `make assets` e recarregar o PHP-FPM. Se a
-versão nova tinha migração, prefira restaurar o backup feito antes dela (seção 8) a desfazer
-migrações à mão.
+O comando pede a senha duas vezes (8+ caracteres, com pelo menos 4 letras, 1 maiúscula e 1 minúscula, e 4 números) e
+cria a conta já com ela, sem depender do e-mail. É uma conta externa: entra por **e-mail e senha** na tela de entrar.
 
-## 8. Backup
+- O sistema tem **uma só conta CITEC**: o comando recusa criar outra, e a tela de Usuários não oferece o perfil CITEC.
+- Sem `--senha`, o comando cria a conta com senha temporária enviada por e-mail (exige o Resend funcionando).
+- As outras contas (professoras, equipes, desenvolvedores, clientes, parceiros) a CITEC cria na tela **Usuários**.
 
-Com o banco no próprio servidor, o backup é nosso. O `make backup-prod` grava uma cópia completa
-(`pg_dump` em formato *custom*) com data e hora no nome, em `/var/backups/citec_projetos`, e apaga as
-cópias com mais de 14 dias. Os valores podem ser trocados: `make backup-prod BACKUP_DIR=...
-BACKUP_DIAS=30 BACKUP_BANCO=citec_production`.
+### 5.4 Conferir
+- [ ] `https://<domínio>/up` responde 200.
+- [ ] A tela de entrar carrega com o visual (CSS/JS do `/build`).
+- [ ] Login com a conta CITEC entra no quadro.
+- [ ] Criar uma conta externa de teste: o e-mail da senha temporária chega (painel do Resend, *Emails*).
+- [ ] Anexar um PDF de ~20 MB e um .zip de ~25 MB num projeto de teste e baixar de volta.
+- [ ] Depois de um *Redeploy*, você continua logado e o anexo continua lá (volume funcionando).
 
-**Os anexos dos projetos não estão no banco**: os arquivos ficam em
-`/srv/citec_projetos/storage/app/private/anexos` (o banco só guarda nome e caminho). Copie essa pasta
-junto com o backup do banco, por exemplo com `rsync -a` para outra máquina ou disco; restaurar só o
-banco deixa os anexos apontando para arquivos que não existem.
+## 6. Variáveis de ambiente
 
-Preparar a pasta uma vez:
+| Variável | Valor | Quando |
+|---|---|---|
+| `COMPOSER_NO_DEV` | `1` | **Build time** (não instala pacotes de desenvolvimento) |
+| `APP_NAME` | `Gerenciador CITEC` | execução |
+| `APP_ENV` | `production` | execução |
+| `APP_DEBUG` | `false` | execução |
+| `APP_KEY` | `base64:...` (gere com `php artisan key:generate --show`) | execução — **nunca** build time |
+| `APP_URL` | `https://<domínio>` (exato, com https: links dos e-mails e retorno do SSO saem dele) | execução |
+| `APP_LOCALE` / `APP_FALLBACK_LOCALE` | `pt_BR` / `pt_BR` (obrigatório: a imagem vem com `en`) | execução |
+| `DB_CONNECTION` | `pgsql` | execução |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | do recurso PostgreSQL (5.1) | execução |
+| `SESSION_DRIVER` / `CACHE_STORE` | `file` / `file` | execução |
+| `QUEUE_CONNECTION` | `sync` | execução |
+| `FILESYSTEM_DISK` | `local` | execução |
+| `MAIL_MAILER` | `resend` | execução |
+| `RESEND_API_KEY` | chave do Resend (seção 7) | execução |
+| `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | `nao-responda@<domínio>` / `Gerenciador CITEC` | execução |
+| `SSO_CESMAC_BASE_URL` | `https://sso.cesmac.edu.br` | execução |
+| `SSO_CESMAC_CLIENT_ID` | emitido pelo SSO (sem ele o botão "Entrar com CESMAC" aparece, mas avisa que o login CESMAC ainda não está disponível) | execução |
+| `SSO_CESMAC_REDIRECT_URI` | `https://<domínio>/login/cesmac/retorno` (igual ao cadastrado no SSO) | execução |
+| `SSO_CESMAC_ISSUER` | o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration` | execução |
+| `LOG_LEVEL` | `info` (a imagem vem com `debug`; o log sai na aba *Logs*) | execução |
+| `RAILPACK_SKIP_MIGRATIONS` | só `true` se quiser **pular** as migrações | execução, opcional |
+
+Segredos (`APP_KEY`, `DB_PASSWORD`, `RESEND_API_KEY`) **nunca** como *Build time*: o build grava a configuração numa
+camada da imagem. Variável alterada só vale depois de um *Restart*. Não precisa de `RAILPACK_PHP_EXTENSIONS` nem de
+`RAILPACK_PHP_ROOT_DIR` (já resolvidos pelo `composer.json` e pelo `Caddyfile`). "Entrar como" não existe em produção
+(só funciona com `APP_ENV=local`, `APP_DEBUG=true` e acesso pelo próprio computador).
+
+## 7. E-mail (Resend)
+
+Os e-mails saem de um endereço do **domínio do sistema** (ex.: `nao-responda@<domínio>`), que está na Cloudflare.
+
+1. No Resend, *Domains → Add domain*: o domínio do sistema (ou um subdomínio, ex.: `mail.<domínio>`).
+2. Crie na Cloudflare os registros que o Resend mostrar (SPF/`TXT`, DKIM/`TXT`, `MX` de retorno), **sem proxy**
+   (nuvem cinza). Espere ficar *Verified*.
+3. *API Keys → Create*, permissão **Sending access** restrita a esse domínio → `RESEND_API_KEY`.
+4. `MAIL_FROM_ADDRESS` precisa ser desse domínio verificado; senão o Resend recusa.
+5. Recomendado: `TXT` de DMARC em `_dmarc.<domínio>` (ex.: `v=DMARC1; p=none;`), para não cair no spam da CESMAC.
+
+Sem e-mail, ninguém recebe senha temporária nem código de recuperação (a conta CITEC criada com `--senha` entra mesmo
+assim).
+
+## 8. SSO CESMAC
+
+- `SSO_CESMAC_CLIENT_ID` é emitido pela TI da CESMAC para este sistema.
+- Endereço de retorno cadastrado no SSO: `https://<domínio>/login/cesmac/retorno`, **exatamente igual** ao
+  `SSO_CESMAC_REDIRECT_URI`.
+- Só entra pelo SSO quem já tem conta acadêmica criada pela CITEC na tela Usuários.
+
+## 9. Atualizações e branches
+
+| Branch | Para quê | Arquivos Docker |
+|---|---|---|
+| `develop` | Desenvolvimento; `feat/<nome>` → `develop` por merge `--no-ff` | **ficam** (`Dockerfile`, `.dockerignore`, `docker/`) |
+| `main` | Produção; o Coolify constrói dela | **não existem** |
+
+Fluxo de uma atualização:
+1. A mudança entra na `develop` com a suíte verde (`make test`) e é validada.
+2. Backup manual do banco no Coolify (*Backups → Backup now*) se houver migração nova.
+3. Merge de `develop` em `main` **mantendo a main sem Docker**: se o git acusar conflito *modify/delete* nesses
+   arquivos, resolva com `git rm` (a remoção vence). Antes do push, `git ls-files Dockerfile .dockerignore docker`
+   na `main` tem de sair vazio.
+4. Push da `main`: o Coolify reconstrói, o container novo sobe, roda as migrações e só substitui o antigo depois de
+   passar no `/up`.
+
+**Voltar uma versão:** em *Deployments*, *Redeploy* de um deploy anterior (ou `git revert` na `main` e push). Se a
+versão desfeita tinha migração, prefira restaurar o backup feito antes dela.
+
+Comandos avulsos (*Terminal* do container):
 
 ```
-sudo mkdir -p /var/backups/citec_projetos
-sudo chown citec:citec /var/backups/citec_projetos
-sudo chmod 700 /var/backups/citec_projetos
+php artisan down / php artisan up     # manutenção
+php artisan migrate:status
+php artisan optimize:clear && php artisan optimize   # se algo ficou preso no cache
 ```
 
-**Backup diário automático** com um timer do systemd.
+## 10. Backup
 
-`/etc/systemd/system/citec_projetos-backup.service`:
+| O quê | Onde | Como |
+|---|---|---|
+| Banco | Recurso PostgreSQL do Coolify | *Backups* agendados (para S3 externo) |
+| Anexos | Volume `/app/storage` (`storage/app/private/anexos`) | Copiar o diretório do volume no host para fora do servidor (ex.: `rsync`) |
 
-```ini
-[Unit]
-Description=CITEC - backup diário do banco
+Os anexos **não estão no banco**: restaurar só o banco deixa anexos apontando para arquivos inexistentes. Os dois
+backups andam juntos. Restaurar o banco: *Backups → Restore* no Coolify, ou
+`pg_restore --clean --if-exists --no-owner -d <banco> <arquivo>.dump` com a aplicação em `php artisan down`.
 
-[Service]
-Type=oneshot
-User=citec
-Group=citec
-WorkingDirectory=/srv/citec_projetos
-ExecStart=/usr/bin/make backup-prod
-```
+## 11. Checklist antes de abrir para os usuários
 
-`/etc/systemd/system/citec_projetos-backup.timer`:
-
-```ini
-[Unit]
-Description=CITEC - backup diário do banco (03:00)
-
-[Timer]
-OnCalendar=*-*-* 03:00:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-
-```
-sudo systemctl daemon-reload
-sudo systemctl enable --now citec_projetos-backup.timer
-systemctl list-timers citec_projetos-backup.timer     # próxima execução
-sudo systemctl start citec_projetos-backup.service    # testar agora
-ls -lh /var/backups/citec_projetos
-```
-
-As cópias ficam no mesmo disco do banco: protegem contra erro humano e migração ruim, **não** contra
-perda do servidor. Vale combinar com a equipe de TI da faculdade uma cópia periódica dessa pasta para
-outra máquina.
-
-**Restaurar** uma cópia (coloque a aplicação em manutenção antes; `--clean` apaga e recria as tabelas):
-
-```
-cd /srv/citec_projetos
-php artisan down
-pg_restore --clean --if-exists --no-owner -d citec_production /var/backups/citec_projetos/citec-AAAAMMDD-HHMMSS.dump
-php artisan up
-```
+- [ ] Cloudflare: proxy ligado, `Full (strict)`, Always HTTPS, **Rocket Loader desligado**
+- [ ] Origem fechada às faixas da Cloudflare (firewall) ou Cloudflare Tunnel
+- [ ] `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` próprio (não o do desenvolvimento)
+- [ ] `APP_URL` exato, com `https://`
+- [ ] Volume persistente em `/app/storage`
+- [ ] Health check `/up`
+- [ ] Backup agendado do banco **e** cópia do volume de anexos
+- [ ] Resend com domínio *Verified*, SPF/DKIM/DMARC na Cloudflare
+- [ ] Conta CITEC criada (`usuarios:criar-citec ... --senha`) e login testado
+- [ ] `SSO_CESMAC_CLIENT_ID` recebido e retorno cadastrado (pendente com a TI)
+- [ ] Domínio definido (pendente)
+- [ ] Conferência da seção 5.4 feita

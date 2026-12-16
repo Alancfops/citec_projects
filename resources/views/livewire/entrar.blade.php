@@ -30,18 +30,17 @@
       </p>
     </form>
 
-    {{-- Login acadêmico: o SSO da instituição, para quem é da CESMAC. Navegação comum (sai do site), sem wire:navigate. --}}
-    @if (\App\Support\SsoCesmac::configurado())
-      <div class="my-5 flex items-center gap-3 text-xs font-semibold text-slate-600" aria-hidden="true">
-        <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
-      </div>
-      <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
-         class="botao-secundario botao-cesmac h-11 w-full">
-        {{-- Ícone do moodboard do Citec HUB (77×90). Decorativo: o texto do botão já diz tudo. --}}
-        <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
-        Entrar com CESMAC
-      </a>
-    @endif
+    {{-- Login acadêmico: o SSO da instituição, para quem é da CESMAC. Navegação comum (sai do site), sem wire:navigate.
+         Aparece sempre, mesmo sem SSO_CESMAC_CLIENT_ID: sem configuração o clique volta aqui com o aviso de indisponível. --}}
+    <div class="my-5 flex items-center gap-3 text-xs font-semibold text-slate-600" aria-hidden="true">
+      <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
+    </div>
+    <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
+       class="botao-secundario botao-cesmac h-11 w-full">
+      {{-- Ícone do moodboard do Citec HUB (77×90). Decorativo: o texto do botão já diz tudo. --}}
+      <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
+      Entrar com CESMAC
+    </a>
 
   @elseif ($etapa === 'esqueci')
     <form id="cartao-esqueci" wire:submit="enviarCodigo" novalidate>

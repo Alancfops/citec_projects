@@ -97,6 +97,57 @@ class AnexoTest extends TestCase
         $this->assertSame(0, Anexo::count());
     }
 
+    // Auditoria de 16/12/2026: o arquivo só sai do disco depois que a exclusão é gravada; se a transação
+    // desfaz tudo, o anexo continua no banco e o arquivo continua no disco.
+    public function test_exclusao_desfeita_mantem_o_arquivo(): void
+    {
+        $anexo = $this->projeto->anexarArquivo(UploadedFile::fake()->create('a.pdf', 1, 'application/pdf'));
+        $outro = $this->projeto->anexarArquivo(UploadedFile::fake()->create('b.pdf', 1, 'application/pdf'));
+
+        foreach ([fn () => $this->projeto->delete(), fn () => $anexo->delete()] as $excluir) {
+            try {
+                DB::transaction(function () use ($excluir) {
+                    $excluir();
+                    throw new \RuntimeException('falhou depois de excluir');
+                });
+            } catch (\RuntimeException) {
+            }
+        }
+
+        $this->assertTrue(Projeto::whereKey($this->projeto->id)->exists());
+        $this->assertSame(2, $this->projeto->anexos()->count());
+        Storage::disk('local')->assertExists([$anexo->caminho, $outro->caminho]);
+    }
+
+    public function test_exclusao_gravada_apaga_os_arquivos_depois_do_commit(): void
+    {
+        $anexo = $this->projeto->anexarArquivo(UploadedFile::fake()->create('a.pdf', 1, 'application/pdf'));
+
+        DB::transaction(function () use ($anexo) {
+            $this->projeto->delete();
+            Storage::disk('local')->assertExists($anexo->caminho); // ainda dentro da transação
+        });
+
+        Storage::disk('local')->assertMissing($anexo->caminho);
+    }
+
+    public function test_substituir_dentro_de_transacao_desfeita_mantem_o_arquivo_antigo(): void
+    {
+        $anexo = $this->projeto->anexarArquivo(UploadedFile::fake()->create('a.pdf', 1, 'application/pdf'));
+        $antigo = $anexo->caminho;
+
+        try {
+            DB::transaction(function () use ($anexo) {
+                $anexo->substituirArquivo(UploadedFile::fake()->create('b.pdf', 1, 'application/pdf'));
+                throw new \RuntimeException('falhou depois de substituir');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        Storage::disk('local')->assertExists($antigo);
+        $this->assertSame($antigo, $anexo->fresh()->caminho);
+    }
+
     public function test_apagar_o_projeto_apaga_os_anexos_e_os_arquivos(): void
     {
         $anexo = $this->projeto->anexarArquivo(UploadedFile::fake()->create('a.pdf', 1, 'application/pdf'));

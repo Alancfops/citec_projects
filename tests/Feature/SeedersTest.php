@@ -25,7 +25,7 @@ class SeedersTest extends TestCase
 
         // Demonstração: etapas variadas, revisão, transferência e não finalizado.
         $dashboard = Projeto::where('nome', 'Dashboard de evasão escolar')->sole();
-        $this->assertSame(['concluida', 'concluida', 'em_revisao', 'pendente', 'pendente'], $dashboard->etapas->pluck('estado')->all());
+        $this->assertSame(['concluida', 'concluida', 'em_revisao', 'pendente'], $dashboard->etapas->pluck('estado')->all());
         $this->assertSame('em_andamento', $dashboard->status);
         $mapa = Projeto::where('nome', 'Mapa de acessibilidade do campus')->sole();
         $this->assertSame(['2026.2', '2026.1'], [$mapa->quadro->semestre, $mapa->quadroOrigem->semestre]);

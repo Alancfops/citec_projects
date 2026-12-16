@@ -2,12 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use App\Models\Recado;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -16,14 +18,23 @@ use Livewire\Component;
 // projeto novo começa "Não iniciado" e depois segue as etapas.
 class FormularioProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
     public function boot(): void
     {
         $this->authorize('editar_projetos');
     }
 
-    private const CAMPOS = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
+    private const CAMPOS = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
+
+    // Matrículas são só da CITEC (Gate matriculas): para os outros o campo não carrega (não vai no estado do
+    // componente), não valida e não grava — o valor salvo no projeto fica como está.
+    private function campos(): array
+    {
+        return Gate::allows('matriculas') ? self::CAMPOS : array_values(array_diff(self::CAMPOS, ['logins_texto']));
+    }
 
     #[Locked]
     public Quadro $quadro;
@@ -32,6 +43,9 @@ class FormularioProjeto extends Component
     public ?Projeto $projeto = null;
 
     public ?string $nome = '';
+
+    // Nome curto do app (ex.: "Sênior teste funcional"); o nome fica com o título do projeto.
+    public ?string $nome_app = '';
 
     public ?string $professor_cliente = '';
 
@@ -62,7 +76,7 @@ class FormularioProjeto extends Component
         $this->etapa = Etapa::destinoValido($etapa) ? $etapa : Etapa::NOMES[0];
 
         if ($projeto) {
-            foreach (self::CAMPOS as $campo) {
+            foreach ($this->campos() as $campo) {
                 $this->{$campo} = $projeto->{$campo};
             }
         }
@@ -70,13 +84,15 @@ class FormularioProjeto extends Component
 
     public function salvar(): void
     {
-        foreach (Projeto::normalizarEntrada($this->only(self::CAMPOS)) as $campo => $valor) {
+        $campos = $this->campos();
+        foreach (Projeto::normalizarEntrada($this->only($campos)) as $campo => $valor) {
             $this->{$campo} = $valor;
         }
 
         $novo = ! $this->projeto;
         $this->observacao = $novo ? trim((string) $this->observacao) : '';
-        $regras = Projeto::regras() + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
+        $regras = array_intersect_key(Projeto::regras($this->quadro, $this->projeto), array_flip($campos))
+            + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
 
         try {
             $dados = $this->validate($regras, Projeto::mensagens());
@@ -86,6 +102,14 @@ class FormularioProjeto extends Component
         }
 
         unset($dados['observacao']);
+        // Criar já numa etapa adiantada muda as etapas como "Mudar etapas": só quem pode mudar todas elas.
+        $bloqueadas = $novo ? auth()->user()->etapasQueNaoPodeMudar(Etapa::alteradasAoCriarEm($this->etapa)) : [];
+        if ($bloqueadas !== []) {
+            $this->addError('etapa', Etapa::semPermissaoPara($bloqueadas).'. Crie o projeto em '.Etapa::ROTULOS_NOME[Etapa::NOMES[0]].'.');
+            $this->dispatch('formulario-com-erro');
+
+            return;
+        }
         $projeto = $this->projeto ?? new Projeto;
         $projeto->fill($dados);
         // Criar e já levar à etapa escolhida: tudo ou nada, para não sobrar projeto na etapa errada.

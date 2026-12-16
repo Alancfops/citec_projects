@@ -72,15 +72,9 @@ class QuadroProjetos extends Component
     // Raiz (sem quadro na rota): o vigente, criado na hora se o banco estiver vazio.
     public function mount(?Quadro $quadro = null): void
     {
-        // Quem só vê o registro cai nele; sem nenhuma das duas áreas, o aviso de sem acesso (errors/403).
+        // Sem o quadro, o aviso de sem acesso (errors/403): a raiz não tem o can:ver_quadro da rota.
+        abort_if(Gate::denies('ver_quadro'), 403);
         $this->quadro = $quadro?->exists ? $quadro : Quadro::inicialPara(auth()->user());
-        if (Gate::denies('ver_quadro')) {
-            abort_unless(Gate::allows('ver_registro'), 403);
-            $this->skipRender();
-            $this->redirectRoute('registro');
-
-            return;
-        }
 
         $this->finalidades = $this->finalidadesValidas(explode(',', $this->finalidade));
         $this->finalidade = implode(',', $this->finalidades);
@@ -174,23 +168,12 @@ class QuadroProjetos extends Component
         // Todos arrastam, mas só mexendo nas etapas da sua equipe: fora delas o cartão volta e a tela explica.
         $bloqueadas = array_filter($projeto->etapasAlteradasAoMover($destino), fn (string $etapa) => Gate::denies('mudar-etapa', $etapa));
         if ($bloqueadas !== []) {
-            $this->aviso = self::avisoSemPermissao($bloqueadas);
+            $this->aviso = Etapa::semPermissaoPara($bloqueadas).'.';
 
             return;
         }
 
         $projeto->moverPara($destino);
-    }
-
-    private static function avisoSemPermissao(array $etapas): string
-    {
-        $rotulos = array_map(fn (string $etapa) => Etapa::ROTULOS_NOME[$etapa], array_values($etapas));
-        if (count($rotulos) === 1) {
-            return "Você não tem permissão para mexer na etapa {$rotulos[0]}.";
-        }
-        $ultima = array_pop($rotulos);
-
-        return 'Você não tem permissão para mexer nas etapas '.implode(', ', $rotulos)." e {$ultima}.";
     }
 
     // Painel de busca geral (busca-projetos) sobre o quadro, levando o termo já digitado aqui.
@@ -217,7 +200,9 @@ class QuadroProjetos extends Component
     {
         $this->authorize('editar_projetos');
         $this->projeto = null;
-        $this->etapa = Etapa::destinoValido($etapa) ? $etapa : '';
+        // Etapa que a conta não pode mudar: o formulário abre na primeira (lá ele recusaria a etapa escolhida).
+        $permitida = Etapa::destinoValido($etapa) && auth()->user()->etapasQueNaoPodeMudar(Etapa::alteradasAoCriarEm($etapa)) === [];
+        $this->etapa = $permitida ? $etapa : '';
         $this->painel = 'novo';
     }
 
@@ -335,7 +320,7 @@ class QuadroProjetos extends Component
     public function render(): View
     {
         $consulta = $this->projetosVisiveis()->getQuery()
-            ->filtrar($this->q, $this->status, $this->sort, $this->dir, $this->finalidades)
+            ->filtrar($this->q, Projeto::filtroDeStatusPara($this->status, auth()->user()), $this->sort, $this->dir, $this->finalidades)
             ->with('quadroOrigem');
 
         // Tabela: paginada. Etapas: o semestre inteiro (filtrado) agrupado pela etapa atual.
@@ -360,6 +345,7 @@ class QuadroProjetos extends Component
             'projetos' => $projetos,
             'colunas' => $colunas,
             'contagens' => $this->quadro->contagensPorStatus(auth()->user()),
+            'concluidosSemHash' => $this->quadro->concluidosSemHash(auth()->user()),
             // Quantos o Exportar vai baixar (os filtros da tela, sem a paginação).
             'exportaveis' => (clone $consulta)->reorder()->count(),
             'quadros' => Quadro::doMenu(auth()->user(), $this->quadro),

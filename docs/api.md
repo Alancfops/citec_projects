@@ -1,5 +1,7 @@
 # API do Hub de Aplicativos
 
+> **Fora da primeira versão (04/12/2026).** A API saiu junto com o registro de software e está guardada na branch `feat/registro`. Este documento descreve como ela funciona lá.
+
 API pública, **só de leitura**, que o site do **Hub de Aplicativos** usa para mostrar os softwares desenvolvidos no CITEC. Ela devolve os dados em JSON e as imagens (logo e prints) direto pelo endereço da foto.
 
 - **Endereço base:** `https://<servidor-do-gerenciador>/api/aplicativos`. Em desenvolvimento: `http://localhost:3001/api/aplicativos`.
@@ -38,7 +40,7 @@ Lista os aplicativos do Hub, **24 por página**.
 |---|---|---|
 | `q` | `?q=odonto` | Busca por texto no nome do aplicativo, no nome do projeto, no professor e nos desenvolvedores. Ignora maiúsculas e acentos. |
 | `curso` | `?curso=Medicina` | Só os aplicativos daquele curso. Ignora maiúsculas, acentos e espaços nas pontas. Use um valor de `/filtros`. |
-| `formacao` | `?formacao=mestrado` | Só daquela formação. Use a **chave** (`chave`) de `/filtros`: `tcc`, `mestrado`, `pos_graduacao`, `uso_interno`, `outro`. Chave desconhecida devolve lista vazia. |
+| `formacao` | `?formacao=mestrado` | Só daquela formação. Use a **chave** (`chave`) de `/filtros`: `tcc`, `mestrado`, `doutorado`, `pos_graduacao`, `uso_interno`, `outro`. Chave desconhecida devolve lista vazia. |
 | `ordem` | `?ordem=nome` | `recente` (padrão): publicação mais recente primeiro, sem data no fim. `nome`: ordem alfabética pelo nome mostrado. Valor desconhecido usa `recente`. |
 | `page` | `?page=2` | Página da lista (começa em 1). |
 
@@ -137,7 +139,7 @@ A imagem em si (PNG, JPG ou WebP). Não monte esse endereço: use os que vêm em
 |---|---|---|
 | `id` | número | Identificador do projeto no gerenciador. |
 | `nome` | texto | Nome do software no formulário de registro. Sem ele, o nome do projeto. |
-| `formacao` | texto ou `null` | TCC, Mestrado, Pós-graduação, Uso interno, ou o texto digitado em "Outro". |
+| `formacao` | texto ou `null` | TCC, Mestrado, Doutorado, Pós-graduação, Uso interno, ou o texto digitado em "Outro". |
 | `curso` | texto ou `null` | Curso ou setor que pediu o projeto (texto livre). |
 | `professor` | texto ou `null` | Professor cliente do projeto. |
 | `aluno` | texto ou `null` | Aluno que pediu o projeto. |

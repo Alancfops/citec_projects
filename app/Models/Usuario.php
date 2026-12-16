@@ -268,10 +268,17 @@ class Usuario extends Autenticavel
     public function permissoesEfetivas(): array
     {
         if ($this->perfil === PreviaAcessos::PERSONALIZADO) {
-            return $this->getAttribute('permissoes') ?? [];
+            return $this->permissoesDoCatalogo();
         }
 
         return collect(PreviaAcessos::perfis())->firstWhere('id', $this->perfil)['permissoes'] ?? [];
+    }
+
+    // As chaves gravadas no Personalizado que ainda estão no catálogo: as de áreas que saíram do sistema
+    // (o registro de software, 12/2026) ficam no banco, mas não valem nem aparecem.
+    public function permissoesDoCatalogo(): array
+    {
+        return array_values(array_intersect($this->getAttribute('permissoes') ?? [], array_keys(PreviaAcessos::PERMISSOES)));
     }
 
     // Uma permissão do catálogo (App\Support\PreviaAcessos::PERMISSOES), pelo perfil ou pelo Personalizado.
@@ -287,9 +294,16 @@ class Usuario extends Autenticavel
         return $this->pode('mudar_etapas') && $this->pode("etapa_{$etapa}");
     }
 
+    // Das etapas dadas, as que a conta não pode mudar (na ordem dada).
+    public function etapasQueNaoPodeMudar(array $etapas): array
+    {
+        return array_values(array_filter($etapas, fn (string $etapa) => ! $this->podeMudarEtapa($etapa)));
+    }
+
+    // Só o perfil CITEC (16/12/2026): a chave "usuarios" que um Personalizado tenha gravada não vale.
     public function podeGerenciarUsuarios(): bool
     {
-        return $this->pode('usuarios');
+        return $this->ehCitec();
     }
 
     // Desenvolvedor e Cliente: o perfil é ligado a projetos e a conta só enxerga os que têm o login dela

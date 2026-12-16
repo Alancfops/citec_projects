@@ -176,7 +176,7 @@ class SsoCesmac
     {
         return rtrim((string) config('services.sso_cesmac.base_url'), '/');
     }
-
+    // O emissor dos tokens (o "issuer" da descoberta do SSO), configurado à parte da base.
     // O emissor dos tokens (o "issuer" da descoberta do SSO), que não é o mesmo endereço da base.
     private function emissor(): string
     {

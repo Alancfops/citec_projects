@@ -94,7 +94,7 @@ class ApresentacaoTest extends TestCase
     {
         $cartao = $this->assertSeletor($this->pagina(), '[data-cartao]', 1, '/Identifica foto/');
         $this->assertMatchesRegularExpression('/Concluído/', $cartao->filter('[data-etapa-atual]')->text());
-        $this->assertSame(5, $cartao->filter('[data-barra] .concluida')->count());
+        $this->assertSame(4, $cartao->filter('[data-barra] .concluida')->count());
     }
 
     public function test_nunca_mostra_aluno_solicitante_nem_recados(): void
@@ -115,7 +115,7 @@ class ApresentacaoTest extends TestCase
         $this->assertMatchesRegularExpression('/11\s*projetos/', $numeros->text());
         $this->assertMatchesRegularExpression('/6\s*desenvolvedores/', $numeros->text());
         $this->assertMatchesRegularExpression('/7\s*cursos e setores atendidos/', $numeros->text());
-        $this->assertMatchesRegularExpression('/0\s*softwares registrados no INPI/', $numeros->text());
+        $this->assertStringNotContainsString('registrados no INPI', $numeros->text());
     }
 
     public function test_semestre_sem_projetos(): void

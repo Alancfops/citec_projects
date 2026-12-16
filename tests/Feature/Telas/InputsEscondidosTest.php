@@ -16,7 +16,7 @@ class InputsEscondidosTest extends TestCase
         $projeto = $this->projetoChamado('Identifica foto');
         $paginas = [
             '/', '/?visao=etapas', '/?painel=busca', '/?painel=importar', '/?painel=novo', "/?projeto={$projeto->id}",
-            route('registro'), route('registro', ['visao' => 'etapas']), route('usuarios'), route('usuarios', ['aba' => 'perfis']),
+            route('usuarios'), route('usuarios', ['aba' => 'perfis']),
         ];
 
         $semRelative = [];

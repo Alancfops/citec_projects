@@ -3,6 +3,7 @@
 namespace Tests\Feature\Telas;
 
 use App\Livewire\QuadroProjetos;
+use App\Models\Projeto;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -24,14 +25,6 @@ class CelularTest extends TestCase
         $this->assertSame(1, $menu->filter('#alternar-tema-menu')->count());
     }
 
-    public function test_menu_de_acoes_do_registro_tem_exportar_e_tema_sem_importar(): void
-    {
-        $menu = $this->assertSeletor($this->pagina(route('registro')), 'header #menu-acoes', 1);
-        $this->assertStringContainsString('Exportar', $menu->text());
-        $this->assertStringNotContainsString('Importar', $menu->text());
-        $this->assertSame(1, $menu->filter('#alternar-tema-menu')->count());
-    }
-
     public function test_novo_projeto_fica_ao_lado_do_titulo_no_celular(): void
     {
         $botao = $this->assertSeletor($this->pagina('/'), '#novo-projeto-movel', 1, '/Novo projeto/');
@@ -49,8 +42,9 @@ class CelularTest extends TestCase
         $this->assertSame('2', trim($botao->filter('.quantidade')->text()), 'status + uma finalidade');
 
         $janela = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
-        $this->assertSame(5, $janela->filter('input[type=radio][wire\\:model\\.live=status]')->count());
-        $this->assertSame(6, $janela->filter('input[type=checkbox][wire\\:model\\.live=finalidades]')->count());
+        // Todos + um por status + "Concluídos sem hash" (o usuário dos testes edita projetos; ver FiltroSemHashTest).
+        $this->assertSame(count(Projeto::STATUS) + 2, $janela->filter('input[type=radio][wire\\:model\\.live=status]')->count());
+        $this->assertSame(count(Projeto::FINALIDADES) + 1, $janela->filter('input[type=checkbox][wire\\:model\\.live=finalidades]')->count());
         $this->assertMatchesRegularExpression('/Ver \d+ projetos?/', $janela->filter('#ver-projetos')->text());
     }
 
@@ -66,27 +60,6 @@ class CelularTest extends TestCase
             ->set('status', 'concluido')->set('finalidades', ['tcc'])
             ->call('limparFiltros')
             ->assertSet('status', '')->assertSet('finalidades', [])->assertSet('finalidade', '');
-    }
-
-    public function test_no_registro_a_etapa_fica_na_janela_de_filtros_no_celular(): void
-    {
-        $html = $this->pagina(route('registro', ['etapa' => 'envio_documentacao']));
-        $this->assertStringContainsString('max-md:hidden', $this->assertSeletor($html, '#filtro-etapa-registro', 1)->attr('class'));
-
-        $botao = $this->assertSeletor($html, '#abrir-filtros[aria-haspopup=dialog]', 1, '/Filtros/');
-        $this->assertStringContainsString('md:hidden', $botao->attr('class'));
-        $this->assertSame('1', trim($botao->filter('.quantidade')->text()));
-
-        $janela = $this->assertSeletor($html, '#filtros-movel[role=dialog]', 1);
-        $this->assertSame(6, $janela->filter('input[type=radio][wire\\:model\\.live=etapa]')->count());
-        $this->assertMatchesRegularExpression('/Ver \d+ projetos?/', $janela->filter('#ver-projetos')->text());
-    }
-
-    public function test_registro_nas_etapas_nao_tem_botao_de_filtros(): void
-    {
-        $html = $this->pagina(route('registro', ['visao' => 'etapas']));
-        $this->assertSeletor($html, '#abrir-filtros', 0);
-        $this->assertSeletor($html, '#filtros-movel', 0);
     }
 
     // --- Janela de exportar (celular e computador) ---

@@ -1,0 +1,5 @@
+# Só para o build do Railpack (deploy no Coolify). O Railpack usa o mise para instalar o Node lendo o
+# .tool-versions, que também tem o PHP; o PHP do container vem da imagem do FrankenPHP (versão do
+# composer.json), então o mise não deve tentar compilá-lo. O asdf do desenvolvimento não lê este arquivo.
+[settings]
+disable_tools = ["php"]

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use App\Planilhas\ColunasProjeto;
@@ -12,6 +13,8 @@ use Livewire\Component;
 // "Transferir para outro semestre", na janela do projeto: escolhe o semestre e confirma.
 class TransferirProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
     public function boot(): void
     {
@@ -53,6 +56,13 @@ class TransferirProjeto extends Component
         $nome = ColunasProjeto::normalizar($this->projeto->nome);
         if ($destino->projetos()->pluck('nome')->contains(fn ($outro) => ColunasProjeto::normalizar($outro) === $nome)) {
             $this->addError('destino', "Já existe um projeto chamado “{$this->projeto->nome}” em {$destino}.");
+
+            return;
+        }
+        // No destino, o nome não pode ser o app de outro projeto, nem o app o nome ou o app de outro (Projeto::regras()).
+        if (Projeto::emUsoNoQuadro($destino, $this->projeto->nome, ['nome_app'])
+            || Projeto::emUsoNoQuadro($destino, $this->projeto->nome_app, ['nome', 'nome_app'])) {
+            $this->addError('destino', "O nome ou o nome do app de “{$this->projeto->nome}” já é usado por outro projeto em {$destino}.");
 
             return;
         }

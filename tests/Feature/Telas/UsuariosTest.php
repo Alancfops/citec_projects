@@ -26,7 +26,7 @@ class UsuariosTest extends TestCase
         $html = $this->get(route('usuarios'))->assertOk()->getContent();
 
         $this->assertSeletor($html, 'h1', 1, 'Usuários e permissões');
-        $this->assertSeletor($html, '#lista-usuarios [data-usuario]', 7);
+        $this->assertSeletor($html, '#lista-usuarios [data-usuario]', 6);
         $this->assertSeletor($html, '#lista-usuarios', 1, '/Professora de TCC/');
         $this->assertSeletor($html, '#lista-usuarios [data-usuario='.$this->id('pedro.nunes@cesmac.edu.br').']', 1, '/Desativado/');
 
@@ -35,9 +35,28 @@ class UsuariosTest extends TestCase
         $this->assertSeletor($html, '#conta-menu', 1, '/Equipe CITEC.*Perfil CITEC/s');
     }
 
+    // 04/12/2026: a etiqueta do Desenvolvedor fica na cor padrão; o roxo continua entre as cores escolhíveis.
+    public function test_perfil_desenvolvedor_usa_a_cor_padrao(): void
+    {
+        $desenvolvedor = collect(PreviaAcessos::perfis())->firstWhere('id', 'desenvolvedor');
+
+        $this->assertSame('cinza', $desenvolvedor['cor']);
+        $this->assertArrayHasKey('roxo', PreviaAcessos::CORES);
+    }
+
     public function test_menu_das_outras_telas_leva_para_usuarios(): void
     {
         $this->assertSeletor($this->get('/')->getContent(), '#conta-menu a[href="'.route('usuarios').'"]', 1);
+    }
+
+    // 04/12/2026: saiu o aviso de "Em construção" do topo da tela.
+    public function test_tela_nao_mostra_aviso_de_em_construcao(): void
+    {
+        $html = $this->get(route('usuarios'))->assertOk()->getContent();
+
+        $this->assertSeletor($html, '#aviso-previa', 0);
+        $this->assertStringNotContainsString('Em construção', $html);
+        $this->assertStringNotContainsString('Em construção', $this->get(route('usuarios', ['aba' => 'perfis']))->assertOk()->getContent());
     }
 
     public function test_quem_nao_gerencia_usuarios_nao_ve_nem_abre_a_tela(): void
@@ -54,15 +73,16 @@ class UsuariosTest extends TestCase
     {
         Mail::fake();
         $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->assertSet('painel', 'usuario')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', ' Bruno.Alves@cesmac.edu.br ')->set('formUsuario.perfil', 'citec')
+            ->set('formUsuario.acesso', 'externo')->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', ' Bruno.Alves@cesmac.edu.br ')
+            ->set('formUsuario.perfil', 'professora')
             ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
 
         $bruno = Usuario::porEmail('bruno.alves@cesmac.edu.br');
-        $this->assertSame(['Bruno Alves', 'citec', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
+        $this->assertSame(['Bruno Alves', 'professora', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
         Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno.alves@cesmac.edu.br'));
 
-        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 8);
-        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/CITEC.*Nunca entrou/s');
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 7);
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/Professora de TCC.*Nunca entrou/s');
         $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/bruno.alves@cesmac.edu.br/');
     }
 
@@ -101,10 +121,10 @@ class UsuariosTest extends TestCase
 
         Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $id)
             ->assertSet('formUsuario.email', 'julia.ramos@cesmac.edu.br')
-            ->set('formUsuario.nome', 'Júlia Ramos Lima')->set('formUsuario.perfil', 'registro')
+            ->set('formUsuario.nome', 'Júlia Ramos Lima')->set('formUsuario.perfil', 'professora')
             ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
 
-        $this->assertSame(['Júlia Ramos Lima', 'registro'], [Usuario::find($id)->nome, Usuario::find($id)->perfil]);
+        $this->assertSame(['Júlia Ramos Lima', 'professora'], [Usuario::find($id)->nome, Usuario::find($id)->perfil]);
         Mail::assertNothingSent();
     }
 
@@ -143,37 +163,7 @@ class UsuariosTest extends TestCase
             ->set('formUsuario.perfil', 'perfil')->call('salvarUsuario')->assertHasErrors('formUsuario.perfil');
     }
 
-    // --- Quem gerencia sem ser CITEC (revisão de 03/11) ---
-
-    private function gestorPersonalizado(): Usuario
-    {
-        $gestor = new Usuario(['nome' => 'Gestora', 'email' => 'gestora@cesmac.edu.br', 'perfil' => 'personalizado', 'permissoes' => ['usuarios']]);
-        $gestor->forceFill(['password' => 'qualquer-coisa', 'trocar_senha' => false])->save();
-        $this->actingAs($gestor);
-
-        return $gestor;
-    }
-
-    public function test_quem_gerencia_sem_ser_citec_nao_mexe_na_conta_da_citec_nem_da_esse_perfil(): void
-    {
-        Mail::fake();
-        $gestor = $this->gestorPersonalizado();
-        $citec = $this->id('citec@cesmac.edu.br');
-
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $citec)->assertSet('painel', '');
-        Livewire::test(UsuariosPermissoes::class)->set('painel', 'usuario')
-            ->set('formUsuario', ['editando' => $citec, 'nome' => 'Equipe CITEC', 'email' => 'gestora.outra@cesmac.edu.br', 'perfil' => 'citec', 'permissoes' => []])
-            ->call('salvarUsuario')->assertForbidden();
-        $this->assertSame('citec@cesmac.edu.br', Usuario::find($citec)->email);
-
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $gestor->id)->set('formUsuario.perfil', 'citec')
-            ->call('salvarUsuario')->assertHasErrors('formUsuario.perfil');
-        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Nova')->set('formUsuario.email', 'nova@cesmac.edu.br')->set('formUsuario.perfil', 'citec')
-            ->call('salvarUsuario')->assertHasErrors('formUsuario.perfil');
-        $this->assertSame('personalizado', $gestor->fresh()->perfil);
-        $this->assertNull(Usuario::porEmail('nova@cesmac.edu.br'));
-    }
+    // Quem gerencia sem ser CITEC: desde 16/12/2026 só a CITEC gerencia (GestaoUsuariosSoCitecTest).
 
     public function test_permissao_inventada_nao_entra(): void
     {
@@ -189,8 +179,8 @@ class UsuariosTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP fora do ar'));
 
         Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Bruno')->set('formUsuario.email', 'bruno@cesmac.edu.br')->set('formUsuario.perfil', 'citec')
-            ->call('salvarUsuario')
+            ->set('formUsuario.acesso', 'externo')->set('formUsuario.nome', 'Bruno')->set('formUsuario.email', 'bruno@cesmac.edu.br')
+            ->set('formUsuario.perfil', 'professora')->call('salvarUsuario')
             ->assertHasErrors('formUsuario.email')->assertSee('Não conseguimos mandar o email')->assertSet('painel', 'usuario');
 
         $this->assertNull(Usuario::porEmail('bruno@cesmac.edu.br'));
@@ -233,7 +223,7 @@ class UsuariosTest extends TestCase
     public function test_perfis_ligados_a_projetos_nao_se_editam_nem_duplicam(): void
     {
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
-        $this->assertStringContainsString('Os seis primeiros vêm prontos', $html);
+        $this->assertStringContainsString('Os cinco primeiros vêm prontos', $html);
         foreach (['desenvolvedor', 'cliente'] as $perfil) {
             $cartao = $this->assertSeletor($html, "#lista-perfis [data-perfil={$perfil}]", 1);
             $this->assertSame(0, $cartao->filter('[wire\:click^=editarPerfil], [wire\:click^=duplicarPerfil]')->count(), $perfil);
@@ -243,11 +233,11 @@ class UsuariosTest extends TestCase
             ->call('duplicarPerfil', 'desenvolvedor')->assertSet('painel', '');
     }
 
-    public function test_aba_perfis_mostra_os_seis_perfis_prontos(): void
+    public function test_aba_perfis_mostra_os_cinco_perfis_prontos(): void
     {
         $html = $this->get(route('usuarios', ['aba' => 'perfis']))->getContent();
 
-        $this->assertSeletor($html, '#lista-perfis [data-perfil]', 6);
+        $this->assertSeletor($html, '#lista-perfis [data-perfil]', 5);
         $this->assertSeletor($html, '#lista-perfis [data-perfil=desenvolvedor]', 1, '/Vê só os projetos com a matrícula ou o usuário CESMAC dele\./');
         $this->assertSeletor($html, '#lista-perfis [data-perfil=cliente]', 1, '/Vê só os projetos com a matrícula ou o usuário CESMAC dele\./');
         $citec = $this->assertSeletor($html, '#lista-perfis [data-perfil=citec]', 1, '/Acesso total/');
@@ -274,7 +264,7 @@ class UsuariosTest extends TestCase
         $tela->set('formPerfil.nome', 'Estagiário de design')->set('formPerfil.cor', 'cinza')
             ->call('salvarPerfil')->assertHasNoErrors()->assertSet('painel', '');
 
-        $this->assertSeletor($tela->html(), '#lista-perfis [data-perfil]', 7);
+        $this->assertSeletor($tela->html(), '#lista-perfis [data-perfil]', 6);
         $this->assertSeletor($tela->html(), '#lista-perfis', 1, '/Estagiário de design/');
     }
 
@@ -282,10 +272,10 @@ class UsuariosTest extends TestCase
     {
         $tela = Livewire::test(UsuariosPermissoes::class)->set('aba', 'perfis')
             ->call('editarPerfil', 'citec')->assertSet('painel', '')
-            ->call('duplicarPerfil', 'registro')->assertSet('painel', 'perfil')
-            ->assertSet('formPerfil.nome', 'Equipe de registro (cópia)');
+            ->call('duplicarPerfil', 'design')->assertSet('painel', 'perfil')
+            ->assertSet('formPerfil.nome', 'Equipe de design (cópia)');
 
-        $this->assertContains('mudar_etapas_registro', $tela->get('formPerfil.permissoes'));
+        $this->assertContains('etapa_design', $tela->get('formPerfil.permissoes'));
     }
 
     // --- Acesso personalizado (29/10): quem não se encaixa nos perfis ganha chaves só para si ---
@@ -306,7 +296,7 @@ class UsuariosTest extends TestCase
         $this->assertSeletor($html, 'input[type=radio][value=personalizado]', 1);
         $chaves = $this->assertSeletor($html, '#chaves-usuario input[type=checkbox][role=switch]', count(PreviaAcessos::PERMISSOES));
         $this->assertSame(0, $chaves->reduce(fn ($chave) => $chave->attr('checked') !== null)->count());
-        $this->assertSeletor($html, '#chaves-usuario fieldset legend', 4);
+        $this->assertSeletor($html, '#chaves-usuario fieldset legend', 2); // Gerenciador e Observações e anexos (Administração ficou vazia)
     }
 
     public function test_chaves_seguem_as_dependencias(): void
@@ -320,15 +310,15 @@ class UsuariosTest extends TestCase
 
     public function test_personalizado_salva_com_as_chaves_e_aparece_na_lista(): void
     {
-        $tela = $this->novoPersonalizado()->set('formUsuario.permissoes', ['ver_registro', 'anexos'])
+        $tela = $this->novoPersonalizado()->set('formUsuario.permissoes', ['observacoes', 'anexos'])
             ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
 
         $rafael = Usuario::porEmail('rafael.lima@cesmac.edu.br');
-        $this->assertSame(['personalizado', ['ver_registro', 'anexos']], [$rafael->perfil, $rafael->permissoes]);
+        $this->assertSame(['personalizado', ['observacoes', 'anexos']], [$rafael->perfil, $rafael->permissoes]);
         $this->assertSeletor($tela->html(), "#lista-usuarios [data-usuario={$rafael->id}]", 1, '/Personalizado/');
 
         // Editar traz as chaves como foram salvas.
-        $tela->call('editarUsuario', $rafael->id)->assertSet('formUsuario.permissoes', ['ver_registro', 'anexos']);
+        $tela->call('editarUsuario', $rafael->id)->assertSet('formUsuario.permissoes', ['observacoes', 'anexos']);
     }
 
     public function test_personalizado_sem_chave_ligada_nao_salva(): void

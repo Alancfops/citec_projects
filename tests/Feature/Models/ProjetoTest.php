@@ -51,7 +51,20 @@ class ProjetoTest extends TestCase
             $this->assertSame([], $this->erros(['nome' => 'X', 'finalidade' => $finalidade, 'finalidade_outro' => 'Extensão']), $finalidade);
         }
         $this->assertSame([], $this->erros(['nome' => 'X', 'finalidade' => '']));
-        $this->assertSame(['não é válida'], $this->erros(['nome' => 'X', 'finalidade' => 'Doutorado'])['finalidade']);
+        $this->assertSame(['não é válida'], $this->erros(['nome' => 'X', 'finalidade' => 'Especialização'])['finalidade']);
+    }
+
+    // O banco repete a lista: cada finalidade grava, valor fora da lista é barrado pelo CHECK.
+    public function test_banco_aceita_cada_finalidade_da_lista_e_barra_as_outras(): void
+    {
+        $id = $this->quadro->projetos()->value('id');
+        foreach (Projeto::FINALIDADES as $finalidade) {
+            DB::table('projetos')->where('id', $id)->update(['finalidade' => $finalidade]);
+            $this->assertSame($finalidade, DB::table('projetos')->where('id', $id)->value('finalidade'));
+        }
+
+        $this->expectException(QueryException::class);
+        DB::table('projetos')->where('id', $id)->update(['finalidade' => 'especializacao']);
     }
 
     public function test_finalidade_outro_exige_o_texto_digitado(): void
@@ -143,14 +156,16 @@ class ProjetoTest extends TestCase
     public function test_rotulos_em_portugues(): void
     {
         $this->assertSame('Não finalizado', (new Projeto)->forceFill(['status' => 'nao_finalizado'])->rotuloStatus());
-        $this->assertSame(['tcc', 'mestrado', 'pos_graduacao', 'uso_interno', 'outro'], Projeto::FINALIDADES);
-        $this->assertSame(['TCC', 'Mestrado', 'Pós-graduação', 'Uso interno', 'Outro'], array_values(Projeto::ROTULOS_FINALIDADE));
+        $this->assertSame(['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'], Projeto::FINALIDADES);
+        $this->assertSame(['TCC', 'Mestrado', 'Doutorado', 'Pós-graduação', 'Uso interno', 'Outro'], array_values(Projeto::ROTULOS_FINALIDADE));
+        $this->assertSame(Projeto::FINALIDADES, array_keys(Projeto::ROTULOS_FINALIDADE));
     }
 
     public function test_rotulo_finalidade_mostra_o_texto_digitado_quando_e_outro(): void
     {
         $this->assertSame('Extensão', (new Projeto(['finalidade' => 'outro', 'finalidade_outro' => 'Extensão']))->rotuloFinalidade());
         $this->assertSame('Pós-graduação', (new Projeto(['finalidade' => 'pos_graduacao']))->rotuloFinalidade());
+        $this->assertSame('Doutorado', (new Projeto(['finalidade' => 'doutorado']))->rotuloFinalidade());
         $this->assertNull((new Projeto(['finalidade' => null]))->rotuloFinalidade());
     }
 
@@ -328,7 +343,7 @@ class ProjetoTest extends TestCase
     {
         $projeto = $this->projetoChamado('Identifica foto');
         DB::table('projetos')->where('id', $projeto->id)->update(['finalidade' => 'outro', 'finalidade_outro' => null]);
-        $projeto->etapas()->where('nome', 'publicacao')->first()->update(['estado' => 'em_revisao']);
+        $projeto->etapas()->where('nome', 'validacao')->first()->update(['estado' => 'em_revisao']);
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
 
@@ -337,12 +352,12 @@ class ProjetoTest extends TestCase
         $projeto = $this->quadro->projetos()->create(['nome' => 'Some']);
         $antes = Etapa::count();
         Projeto::where('id', $projeto->id)->delete();
-        $this->assertSame($antes - 5, Etapa::count());
+        $this->assertSame($antes - count(Etapa::NOMES), Etapa::count());
     }
 
     public function test_etapas_concluidas_conta_as_etapas_concluidas(): void
     {
-        $this->assertSame(5, $this->projetoChamado('Identifica foto')->etapasConcluidas());
+        $this->assertSame(4, $this->projetoChamado('Identifica foto')->etapasConcluidas());
         $this->assertSame(0, $this->projetoChamado('Biomedcells 2.0')->etapasConcluidas());
     }
 
@@ -381,7 +396,7 @@ class ProjetoTest extends TestCase
         $projeto->moverPara('desenvolvimento');
 
         $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_andamento',
-            'validacao' => 'pendente', 'publicacao' => 'pendente'], $this->estados($projeto));
+            'validacao' => 'pendente'], $this->estados($projeto));
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
 
@@ -391,7 +406,7 @@ class ProjetoTest extends TestCase
         $projeto->moverPara('design');
 
         $this->assertSame(['requisitos' => 'concluida', 'design' => 'em_andamento', 'desenvolvimento' => 'pendente',
-            'validacao' => 'pendente', 'publicacao' => 'pendente'], $this->estados($projeto));
+            'validacao' => 'pendente'], $this->estados($projeto));
         $this->assertSame('em_andamento', $projeto->fresh()->status);
     }
 

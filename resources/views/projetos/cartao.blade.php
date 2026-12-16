@@ -4,7 +4,7 @@
   $concluidas = $projeto->etapasConcluidas();
   $completo ??= false;
 @endphp
-{{-- Cartão do kanban. No pé, as 5 etapas (verde = concluída, azul = atual, amarelo = em revisão).
+{{-- Cartão do kanban. No pé, as etapas (verde = concluída, azul = atual, amarelo = em revisão).
      Enxuto (quadro inteiro): nome, status (fora "em andamento") e as etapas.
      Completo (etapa expandida): finalidade e status no topo, nome, professor e curso; no pé, as etapas e as iniciais dos devs. --}}
 <a href="{{ route('quadros.show', ['quadro' => $quadro, ...$filtros, 'projeto' => $projeto->id]) }}" id="cartao-projeto-{{ $projeto->id }}"
@@ -23,6 +23,8 @@
   @endif
 
   <h3 class="line-clamp-3 text-xs leading-[1.55] font-extrabold text-slate-900 2xl:text-[0.8125rem]">{{ $projeto->nome }}</h3>
+  {{-- Fora do h3: o arrasto para "Concluídos" lê o nome do projeto do h3. --}}
+  @include('projetos.nome-app', ['projeto' => $projeto, 'classe' => 'mt-1 text-[0.6875rem]'])
   @if ($completo)
   @if ($projeto->quadro_origem_id)
     <div class="mt-1">@include('projetos.selo-origem', ['projeto' => $projeto])</div>
@@ -48,7 +50,7 @@
     </div>
     @if ($completo)
     <div class="mt-2 flex items-center justify-between gap-2">
-      <span class="text-[0.625rem] text-slate-600 tabular-nums">{{ $concluidas }} de 5 etapas</span>
+      <span class="text-[0.625rem] text-slate-600 tabular-nums">{{ $concluidas }} de {{ count(\App\Models\Etapa::NOMES) }} etapas</span>
       {{-- Devs: iniciais empilhadas; o nome completo vai no título e no texto para leitores de tela. --}}
       <span class="flex -space-x-1.5" title="{{ $devs ? $projeto->devs_texto : 'Sem dev definido' }}">
         @forelse (array_slice($devs, 0, 3) as $dev)

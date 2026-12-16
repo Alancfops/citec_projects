@@ -6,8 +6,15 @@
       x-data x-on:formulario-com-erro.window="$nextTick(() => $el.querySelector('[aria-invalid=true]')?.focus())">
   <div class="grid gap-x-5 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2">
     <div class="contents">
+      {{-- Nome na linha toda (títulos acadêmicos são longos), com o nome do app logo abaixo. --}}
+      <div class="sm:col-span-2">
+        @include('projetos.campo-texto', ['campo' => 'nome', 'rotulo' => 'Nome do projeto*', 'dica' => null, 'valor' => $nome])
+      </div>
+      @include('projetos.campo-texto', ['campo' => 'nome_app', 'rotulo' => 'Nome do app', 'valor' => $nome_app,
+        'dica' => 'Nome curto do app. Serve para juntar o projeto com outras planilhas.',
+        'atributos' => 'maxlength="'.\App\Models\Projeto::MAXIMO_NOME_APP.'"'])
+
       @foreach ([
-        'nome' => ['Nome do projeto*', null],
         'professor_cliente' => ['Professor / Cliente', null],
         'curso_setor_solicitante' => ['Curso / Setor', null],
         'devs_texto' => ['Dev(s)', 'Separe os nomes por vírgula'],
@@ -16,15 +23,21 @@
       @endforeach
 
       @unless ($projeto)
+        {{-- Erro de etapa vem do servidor (etapa sem permissão para criar nela). --}}
+        @php $erroEtapa = $errors->first('etapa'); @endphp
         <div class="space-y-1.5">
-          <label for="etapa" class="rotulo-campo">Etapa</label>
+          <label for="etapa" class="rotulo-campo {{ $erroEtapa ? 'text-red-600' : '' }}">Etapa</label>
           @include('partials.seletor-lista', [
-            'id' => 'etapa', 'rotulo' => 'Etapa', 'descricao' => 'etapa_ajuda',
+            'id' => 'etapa', 'rotulo' => 'Etapa', 'descricao' => $erroEtapa ? 'etapa_erro etapa_ajuda' : 'etapa_ajuda',
             'opcoes' => [...\App\Models\Etapa::ROTULOS_NOME, 'concluido' => 'Concluídos'],
             'atual' => $etapa,
             'acao' => fn ($valor) => "\$set('etapa', '{$valor}')",
-            'classe' => 'campo',
+            'erro' => (bool) $erroEtapa,
+            'classe' => 'campo '.($erroEtapa ? 'campo-com-erro' : ''),
           ])
+          @if ($erroEtapa)
+            <p id="etapa_erro" class="text-xs font-medium text-red-600">{{ $erroEtapa }}</p>
+          @endif
           <p id="etapa_ajuda" class="text-xs text-slate-500">As etapas anteriores entram como concluídas.</p>
         </div>
       @endunless
@@ -67,11 +80,13 @@
       @include('projetos.campo-texto', ['campo' => 'orientador', 'rotulo' => 'Orientador', 'dica' => null, 'valor' => $orientador])
 
       {{-- Quem entra pelo login acadêmico com o perfil Desenvolvedor ou Cliente vê só os projetos com o login dele. --}}
+      @can('matriculas')
       <div class="sm:col-span-2">
         @include('projetos.campo-texto', ['campo' => 'logins_texto', 'rotulo' => 'Acesso CESMAC',
           'dica' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só este projeto.',
           'valor' => $logins_texto])
       </div>
+      @endcan
 
       @unless ($projeto)
       {{-- Só no projeto novo: vira o primeiro recado das observações. --}}

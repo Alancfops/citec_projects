@@ -16,10 +16,17 @@ use Livewire\Component;
 // Usuários e permissões. As contas são de verdade desde 03/11/2026: a CITEC cadastra pelo email acadêmico
 // e a pessoa recebe a senha temporária por email (não há cadastro aberto). Os perfis ainda são a prévia
 // de 27/10 (App\Support\PreviaAcessos): montar ou editar perfil só vive na tela, e uma conta só recebe um
-// dos perfis prontos ou o Personalizado. O perfil CITEC tem acesso total e não muda, para ninguém se
-// trancar do lado de fora.
+// dos perfis prontos ou o Personalizado. Desde 16/12/2026 só o perfil CITEC abre esta tela, e há uma conta
+// CITEC só (o email do setor): o perfil não é dado a nenhuma outra, e a conta CITEC não perde o perfil, não
+// é desativada nem excluída.
 class UsuariosPermissoes extends Component
 {
+    // O boot roda na montagem e em cada ação: quem perde o acesso com a tela aberta é recusado na hora.
+    public function boot(): void
+    {
+        $this->authorize('gerenciar-usuarios');
+    }
+
     // "usuarios" (padrão) ou "perfis".
     #[Url(except: 'usuarios')]
     public string $aba = 'usuarios';
@@ -76,7 +83,7 @@ class UsuariosPermissoes extends Component
         if ($usuario && $this->podeEditar($usuario)) {
             $this->formUsuario = ['editando' => $usuario->id, 'nome' => $usuario->nome, 'acesso' => $usuario->usaSenha() ? 'externo' : 'academico',
                 'login_cesmac' => (string) $usuario->login_cesmac, 'email' => (string) $usuario->email,
-                'perfil' => $usuario->perfil, 'permissoes' => $usuario->permissoes ?? []];
+                'perfil' => $usuario->perfil, 'permissoes' => $usuario->permissoesDoCatalogo()];
             $this->abrir('usuario');
         }
     }
@@ -108,12 +115,14 @@ class UsuariosPermissoes extends Component
         $editando = $this->formUsuario['editando'] ?? null;
         $atual = $editando !== null ? Usuario::findOrFail($editando) : null;
         abort_if($atual && ! $this->podeEditar($atual), 403);
-        // Só quem é CITEC dá o perfil CITEC (senão um gestor Personalizado viraria administrador).
-        $perfisPermitidos = collect(PreviaAcessos::perfis())->pluck('id')
-            ->reject(fn ($perfil) => $perfil === 'citec' && ! Auth::user()->ehCitec() && $atual?->perfil !== 'citec')
-            ->push(PreviaAcessos::PERSONALIZADO)->all();
-        // A própria conta da CITEC continua CITEC: quem administra não pode se trancar do lado de fora.
-        $mantemCitec = $atual?->ehCitec() && $atual->is(Auth::user());
+        // O perfil CITEC não é dado a nenhuma conta (há uma só, a do setor).
+        $perfisPermitidos = [...array_column(PreviaAcessos::perfisAtribuiveis(), 'id'), PreviaAcessos::PERSONALIZADO];
+        // A conta CITEC continua CITEC: quem administra não pode se trancar do lado de fora.
+        $mantemCitec = (bool) $atual?->ehCitec();
+        if ($mantemCitec) {
+            $this->formUsuario['perfil'] = 'citec';
+            $perfisPermitidos[] = 'citec';
+        }
         $citec = $mantemCitec || ($this->formUsuario['perfil'] ?? '') === 'citec';
         // Desenvolvedor e Cliente veem os projetos pelo login CESMAC: sem ele, não veriam nenhum.
         $ligadoAProjetos = in_array($this->formUsuario['perfil'] ?? null, PreviaAcessos::PERFIS_LIGADOS_A_PROJETOS, true);
@@ -169,9 +178,6 @@ class UsuariosPermissoes extends Component
         if (! $academico) {
             $dados['login_cesmac'] = null;
         }
-        if ($mantemCitec) {
-            $dados['perfil'] = 'citec';
-        }
         // As chaves só valem no Personalizado; num perfil, as permissões são as dele.
         $dados['permissoes'] = $dados['perfil'] === PreviaAcessos::PERSONALIZADO
             ? PreviaAcessos::ajustarDependencias([], $this->formUsuario['permissoes'])
@@ -216,10 +222,31 @@ class UsuariosPermissoes extends Component
     public function alternarAtivo(int $id): void
     {
         $usuario = Usuario::find($id);
-        if ($usuario && $usuario->perfil !== 'citec' && ! $usuario->is(Auth::user())) {
+        if ($usuario && $this->podeDesativarOuExcluir($usuario)) {
             $usuario->update(['ativo' => ! $usuario->ativo]);
             $this->avisoUsuarios = $usuario->ativo ? "{$usuario->nome} pode entrar de novo." : "{$usuario->nome} não consegue mais entrar.";
         }
+    }
+
+    // Exclui a conta de vez (16/12/2026). Recados e confirmações do cliente ficam, com o nome do autor em texto
+    // (a chave estrangeira vira nula). As matrículas/usuários CESMAC nos projetos ("Acesso CESMAC") são do
+    // projeto e não mudam: uma conta nova com o mesmo login volta a ver os mesmos projetos.
+    public function excluirUsuario(int $id): void
+    {
+        $usuario = Usuario::find($id);
+        if ($usuario && $this->podeDesativarOuExcluir($usuario)) {
+            $usuario->delete();
+            $this->avisoUsuarios = "{$usuario->nome} foi excluído.";
+            if (($this->formUsuario['editando'] ?? null) === $usuario->id) {
+                $this->fecharPainel();
+            }
+        }
+    }
+
+    // Nem a conta CITEC nem a própria conta.
+    public function podeDesativarOuExcluir(Usuario $usuario): bool
+    {
+        return ! $usuario->ehCitec() && ! $usuario->is(Auth::user());
     }
 
     // --- Perfis ---

@@ -30,16 +30,7 @@
   </style>
 </head>
 <body>
-  <table class="cabecalho">
-    <tr>
-      <td style="width: 25%"><img class="cesmac" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('logo-cesmac.png'))) }}" alt="CESMAC"></td>
-      <td>
-        <h1>{{ $titulo }}</h1>
-        <div class="sub">CITEC · Centro de Inovação e Tecnologia · {{ $resumo }}</div>
-      </td>
-      <td style="width: 25%; text-align: right"><img class="citec" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('logo-citec-pdf.png'))) }}" alt="CITEC"></td>
-    </tr>
-  </table>
+  @include('exportacao.cabecalho')
 
   <table class="projetos">
     <thead>
@@ -50,7 +41,7 @@
         <th>Aluno solicitante</th>
         <th>Curso</th>
         <th>Orientador</th>
-        <th>{{ $registro ? 'Etapa do registro' : 'Status' }}</th>
+        <th>Status</th>
       </tr>
     </thead>
     <tbody>
@@ -60,11 +51,7 @@
           @foreach ([$projeto->devs_texto, $projeto->professor_cliente, $projeto->aluno_solicitante, $projeto->curso_setor_solicitante, $projeto->orientador] as $valor)
             <td>@if (filled($valor)){{ $valor }}@else<span class="vazio">—</span>@endif</td>
           @endforeach
-          @if ($registro)
-            <td>{{ $projeto->rotuloEtapaRegistro() }}</td>
-          @else
-            <td><span class="pilula {{ $projeto->status }}">{{ $projeto->rotuloStatus() }}</span></td>
-          @endif
+          <td><span class="pilula {{ $projeto->status }}">{{ $projeto->rotuloStatus() }}</span></td>
         </tr>
       @endforeach
     </tbody>

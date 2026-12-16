@@ -22,7 +22,38 @@ class EntrarComoTest extends TestCase
     private function noAmbienteLocal(): void
     {
         $this->app['env'] = 'local';
+        config(['app.debug' => true]);
         $this->withoutMiddleware(PreventRequestForgery::class);
+    }
+
+    // Segunda trava (auditoria de 16/12/2026): além do APP_ENV=local, só com APP_DEBUG ligado e pedido vindo da
+    // própria máquina (127.0.0.1 ou ::1). Um servidor com o APP_ENV errado não abre a porta sozinho.
+    public function test_no_ambiente_local_sem_debug_a_rota_nao_existe(): void
+    {
+        $this->noAmbienteLocal();
+        config(['app.debug' => false]);
+
+        $this->post(route('login.entrar-como'), ['usuario' => $this->id('ana.souza@cesmac.edu.br')])->assertNotFound();
+        $this->assertGuest();
+        Livewire::test(Entrar::class)->assertViewHas('contasEntrarComo', fn ($contas) => $contas->isEmpty());
+    }
+
+    public function test_no_ambiente_local_pedido_de_fora_da_maquina_nao_entra(): void
+    {
+        $this->noAmbienteLocal();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.0.20'])
+            ->post(route('login.entrar-como'), ['usuario' => $this->id('ana.souza@cesmac.edu.br')])->assertNotFound();
+        $this->assertGuest();
+    }
+
+    public function test_no_ambiente_local_pedido_pelo_ipv6_da_maquina_entra(): void
+    {
+        $this->noAmbienteLocal();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '::1'])
+            ->post(route('login.entrar-como'), ['usuario' => $this->id('ana.souza@cesmac.edu.br')])->assertRedirect();
+        $this->assertAuthenticatedAs(Usuario::porEmail('ana.souza@cesmac.edu.br'));
     }
 
     private function id(string $email): int

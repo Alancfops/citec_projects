@@ -23,8 +23,8 @@ class LoginCesmacTest extends TestCase
 
     private const SSO = 'https://sso.cesmac.edu.br';
 
-    // O emissor do token é outro endereço do mesmo SSO (o "issuer" da descoberta).
-    private const EMISSOR = 'https://sso.citeccesmac.com.br';
+    // O emissor do token (o "issuer" da descoberta), hoje o mesmo endereço do SSO.
+    private const EMISSOR = 'https://sso.cesmac.edu.br';
 
     private const FALHOU = 'Não conseguimos entrar com a conta CESMAC agora. Tente de novo em alguns minutos.';
 
@@ -40,6 +40,30 @@ class LoginCesmacTest extends TestCase
         config(['services.sso_cesmac' => ['base_url' => self::SSO, 'client_id' => self::CLIENTE, 'redirect_uri' => self::RETORNO, 'issuer' => self::EMISSOR]]);
         Http::preventStrayRequests();
 
+    }
+
+    public function test_emissor_padrao_e_o_publicado_pelo_sso(): void
+    {
+        // O .env local define SSO_CESMAC_ISSUER: tira a variável do ambiente para ler o padrão do config.
+        $salvo = [getenv('SSO_CESMAC_ISSUER'), $_ENV['SSO_CESMAC_ISSUER'] ?? null, $_SERVER['SSO_CESMAC_ISSUER'] ?? null];
+        putenv('SSO_CESMAC_ISSUER');
+        unset($_ENV['SSO_CESMAC_ISSUER'], $_SERVER['SSO_CESMAC_ISSUER']);
+
+        try {
+            $servicos = require config_path('services.php');
+        } finally {
+            if ($salvo[0] !== false) {
+                putenv('SSO_CESMAC_ISSUER='.$salvo[0]);
+            }
+            if ($salvo[1] !== null) {
+                $_ENV['SSO_CESMAC_ISSUER'] = $salvo[1];
+            }
+            if ($salvo[2] !== null) {
+                $_SERVER['SSO_CESMAC_ISSUER'] = $salvo[2];
+            }
+        }
+
+        $this->assertSame('https://sso.cesmac.edu.br', $servicos['sso_cesmac']['issuer']);
     }
 
     // --- Apoio: chaves RSA, token assinado e o SSO falso ---
@@ -440,7 +464,7 @@ class LoginCesmacTest extends TestCase
 
     // --- O botão na tela de login ---
 
-    public function test_botao_aparece_na_tela_de_login_quando_o_sso_esta_configurado(): void
+    public function test_botao_aparece_na_tela_de_login(): void
     {
         $html = $this->get(route('login'))->assertOk()->getContent();
 
@@ -452,13 +476,21 @@ class LoginCesmacTest extends TestCase
         $this->assertSeletor($html, '#cartao-login #entrar-cesmac', 0);
     }
 
-    public function test_sem_client_id_o_botao_nao_aparece(): void
+    public function test_sem_client_id_o_botao_aparece_e_o_clique_volta_ao_login_com_aviso(): void
     {
         config(['services.sso_cesmac.client_id' => '']);
+        $indisponivel = 'O login com a conta CESMAC ainda não está disponível. Tente de novo mais tarde.';
 
         $html = $this->get(route('login'))->assertOk()->getContent();
-        $this->assertSeletor($html, '#entrar-cesmac', 0);
+        $botao = $this->assertSeletor($html, 'a#entrar-cesmac', 1, '/^\s*Entrar com CESMAC\s*$/');
         $this->assertSeletor($html, '#cartao-login', 1);
+
+        $this->assertRecusado($this->get($botao->attr('href')), $indisponivel);
+        Http::assertNothingSent();
+
+        $html = $this->get(route('login'))->assertOk()->getContent();
+        $this->assertSeletor($html, '#aviso-acesso[role=alert]', 1, $indisponivel);
+        $this->assertSeletor($html, '#entrar-cesmac', 1);
     }
 
     public function test_botao_some_nas_etapas_de_esqueci_a_senha(): void

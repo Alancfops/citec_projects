@@ -1,6 +1,7 @@
 @php
   $aceita = collect(\App\Models\Anexo::EXTENSOES)->map(fn ($extensao) => ".{$extensao}")->implode(',');
   $limite = (\App\Models\Anexo::MAXIMO_KB / 1024).' MB';
+  $limiteZip = (\App\Models\Anexo::MAXIMO_KB_ZIP / 1024).' MB';
   $erroArquivo = $errors->first('arquivo') ?: $errors->first('substituto');
   $mexeNosAnexos = Gate::allows('anexos');
   $acaoPequena = 'cursor-pointer rounded-md px-2 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary';
@@ -36,7 +37,7 @@
   @endif
 
   @if ($anexos->isEmpty())
-    <p class="mt-1.5 text-sm text-slate-500">Nenhum anexo. PDFs e documentos até {{ $limite }}, ou links.</p>
+    <p class="mt-1.5 text-sm text-slate-500">Nenhum anexo. PDFs e documentos até {{ $limite }}, ZIP até {{ $limiteZip }}, ou links.</p>
   @else
     <ul class="mt-1.5 divide-y divide-slate-100">
       @foreach ($anexos as $anexo)
@@ -56,18 +57,11 @@
                 <p class="truncate text-xs text-slate-500">{{ $anexo->nome }}</p>
               @endif
               <p class="text-xs text-slate-500">
-                @if ($anexo->id === $formularioRegistro)
-                  <span data-formulario-registro class="mb-0.5 block w-fit rounded bg-primary-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-primary-700">Formulário de registro</span>
-                @endif
-                @if ($anexo->id === $certificado)
-                  <span data-certificado-registro class="mb-0.5 block w-fit rounded bg-emerald-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-emerald-700 ring-1 ring-emerald-200">Certificado de registro</span>
-                @endif
                 <span class="tabular-nums">{{ $anexo->tamanhoLegivel() }}</span> · {{ $anexo->updated_at->format('d/m/Y') }}
               </p>
             @endif
           </div>
-          {{-- O certificado de registro só muda com a permissão do registro (o servidor também recusa). --}}
-          @if ($mexeNosAnexos && ($anexo->id !== $certificado || $mexeNoCertificado))
+          @if ($mexeNosAnexos)
           {{-- No celular as ações descem para uma linha própria, à direita, em vez de espremer o nome. --}}
           <div class="ml-auto flex shrink-0 gap-0.5">
             @if ($anexo->ehArquivo())

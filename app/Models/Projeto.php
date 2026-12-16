@@ -3,8 +3,7 @@
 namespace App\Models;
 
 use App\Casts\ListaPostgres;
-use App\Registro\CruzamentoAutores;
-use App\Registro\FormularioLido;
+use App\Planilhas\ColunasProjeto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +14,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -33,32 +31,21 @@ class Projeto extends Model
     public const ROTULOS_FINALIDADE = [
         'tcc' => 'TCC',
         'mestrado' => 'Mestrado',
+        'doutorado' => 'Doutorado',
         'pos_graduacao' => 'Pós-graduação',
         'uso_interno' => 'Uso interno',
         'outro' => 'Outro',
     ];
 
-    public const FINALIDADES = ['tcc', 'mestrado', 'pos_graduacao', 'uso_interno', 'outro'];
+    public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'];
 
-    // Registro de software (área "Acompanhar publicação"): o projeto concluído passa por estas etapas,
-    // na ordem; "registrado" é o fim (certificado emitido pelo INPI).
-    public const ROTULOS_ETAPA_REGISTRO = [
-        'envio_documentacao' => 'Envio da documentação',
-        'analise_documentacao' => 'Análise da documentação e pagamento',
-        'confirmacao_inpi' => 'Confirmação INPI',
-        'analise_inpi' => 'Análise do INPI',
-        'registrado' => 'Registrado',
-    ];
-
-    public const ETAPAS_REGISTRO = ['envio_documentacao', 'analise_documentacao', 'confirmacao_inpi', 'analise_inpi', 'registrado'];
-
-    public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+    public const CAMPOS_TEXTO = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];
 
     // Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
     private const DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')";
 
-    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.professor_cliente', self::DEVS_SQL];
+    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', 'projetos.professor_cliente', self::DEVS_SQL];
 
     private const COLUNAS_ORDENACAO_SQL = [
         'nome' => 'projetos.nome',
@@ -71,8 +58,8 @@ class Projeto extends Model
     protected $table = 'projetos';
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
-    protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
-        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
+    protected $fillable = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
+        'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto', 'hash'];
 
     protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
 
@@ -83,6 +70,11 @@ class Projeto extends Model
 
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
     public const FILTRO_SEM_FINALIDADE = 'nenhuma';
+
+    // Valor extra do filtro de status: concluídos ainda sem hash (o balanço). Só para a CITEC (Gate hash).
+    public const FILTRO_SEM_HASH = 'concluido_sem_hash';
+
+    public const ROTULO_FILTRO_SEM_HASH = 'Concluídos sem hash';
 
     protected static function booted(): void
     {
@@ -95,11 +87,8 @@ class Projeto extends Model
 
         static::created(fn (Projeto $projeto) => $projeto->criarEtapas());
 
-        // O banco apaga as linhas dos anexos e das fotos em cascata; os arquivos no disco saem aqui.
-        static::deleting(function (Projeto $projeto) {
-            $projeto->anexos->each->delete();
-            $projeto->fotosHub->each->delete();
-        });
+        // O banco apaga as linhas dos anexos em cascata; os arquivos no disco saem pelo Anexo, depois do commit.
+        static::deleting(fn (Projeto $projeto) => $projeto->anexos->each->delete());
     }
 
     public function quadro(): BelongsTo
@@ -118,6 +107,12 @@ class Projeto extends Model
         $ordem = implode(', ', array_map(fn ($nome) => "'{$nome}'", Etapa::NOMES));
 
         return $this->hasMany(Etapa::class)->orderByRaw("array_position(ARRAY[{$ordem}]::varchar[], etapas.nome)");
+    }
+
+    // Publicação nas lojas/web e registro no INPI (aba Publicações, só dos concluídos); null = nada preenchido.
+    public function publicacao(): HasOne
+    {
+        return $this->hasOne(Publicacao::class);
     }
 
     // Em ordem de chegada.
@@ -185,63 +180,6 @@ class Projeto extends Model
         });
     }
 
-    // O formulário de registro de software confirmado (null = nenhum enviado).
-    public function registroSoftware(): HasOne
-    {
-        return $this->hasOne(RegistroSoftware::class);
-    }
-
-    // Confirma o formulário de registro lido: guarda os dados e os autores, troca o nome curto dos devs
-    // que casaram pelo nome completo do formulário e guarda o .docx como anexo (no lugar do anterior).
-    // null, sem gravar nada, se o projeto foi excluído ou deixou de estar concluído.
-    public function aplicarFormularioRegistro(FormularioLido $lido, UploadedFile $arquivo): ?RegistroSoftware
-    {
-        // O arquivo novo vai para o disco antes; o antigo só sai depois do commit. Se a gravação falhar,
-        // o novo é apagado e o anexo anterior continua inteiro.
-        $novo = new Anexo;
-        $novo->projeto_id = $this->id;
-        $novo->guardarArquivo($arquivo);
-        try {
-            [$registro, $caminhoAntigo] = DB::transaction(function () use ($lido, $novo) {
-                // Trava o projeto: duas confirmações ao mesmo tempo esbarrariam no unique(projeto_id). A
-                // segunda espera, acha o registro da primeira e o substitui, cruzando com os devs já trocados.
-                // Com a trava, confere de novo se ele existe e está concluído (a tela conferiu antes).
-                $travado = static::whereKey($this->id)->lockForUpdate()->first();
-                if ($travado?->status !== 'concluido') {
-                    return [null, null];
-                }
-                $this->devs_responsaveis = $travado->devs_responsaveis;
-                $cruzamento = (new CruzamentoAutores)->cruzar($this->devs_responsaveis, $lido->autores);
-                $this->devs_responsaveis = array_map(fn ($dev) => $cruzamento['trocas'][$dev] ?? $dev, $this->devs_responsaveis);
-                $this->saveQuietly();
-
-                $registro = $this->registroSoftware()->firstOrNew();
-                $antigo = $registro->anexo;
-                $novo->save();
-                $registro->fill([...$lido->dados, 'autores' => $cruzamento['autores']]);
-                $registro->anexo()->associate($novo);
-                $registro->save();
-                $antigo?->deleteQuietly(); // sem o evento que apaga o arquivo: ele sai depois do commit
-
-                return [$registro, $antigo?->caminho];
-            });
-        } catch (\Throwable $erro) {
-            Storage::disk(Anexo::DISCO)->delete($novo->caminho);
-            throw $erro;
-        }
-        if ($registro === null) {
-            Storage::disk(Anexo::DISCO)->delete($novo->caminho);
-
-            return null;
-        }
-        if ($caminhoAntigo) {
-            Storage::disk(Anexo::DISCO)->delete($caminhoAntigo);
-        }
-        $this->unsetRelation('registroSoftware')->unsetRelation('anexos');
-
-        return $registro;
-    }
-
     public function anexarArquivo(UploadedFile $arquivo): Anexo
     {
         $anexo = new Anexo;
@@ -252,54 +190,6 @@ class Projeto extends Model
         return $anexo;
     }
 
-    // --- Certificado de registro do INPI ---
-
-    // Um anexo comum do projeto (aparece também na lista de anexos); null = ainda não enviado.
-    public function certificado(): BelongsTo
-    {
-        return $this->belongsTo(Anexo::class, 'certificado_anexo_id');
-    }
-
-    // Primeiro envio: cria o anexo e aponta o projeto para ele. Depois: troca o arquivo no mesmo anexo
-    // (o antigo sai do disco), como o "Substituir" da lista de anexos. Grava só a coluna do certificado.
-    public function guardarCertificado(UploadedFile $arquivo): Anexo
-    {
-        $caminhoNovo = null;
-        try {
-            $certificado = DB::transaction(function () use ($arquivo, &$caminhoNovo) {
-                // Trava o projeto e lê o certificado do banco: dois envios ao mesmo tempo (ou uma instância
-                // carregada antes do primeiro envio) trocam o mesmo anexo em vez de criar dois.
-                $atualId = static::whereKey($this->id)->lockForUpdate()->value('certificado_anexo_id');
-                $atual = $atualId ? Anexo::find($atualId) : null;
-                if ($atual?->ehArquivo()) {
-                    $atual->substituirArquivo($arquivo);
-
-                    return $atual;
-                }
-
-                $anexo = new Anexo;
-                $anexo->projeto_id = $this->id;
-                $anexo->guardarArquivo($arquivo);
-                $caminhoNovo = $anexo->caminho;
-                $anexo->save();
-                static::whereKey($this->id)->update(['certificado_anexo_id' => $anexo->id]);
-
-                return $anexo;
-            });
-        } catch (\Throwable $erro) {
-            if ($caminhoNovo) {
-                Storage::disk(Anexo::DISCO)->delete($caminhoNovo); // não deixa o arquivo solto no disco
-            }
-            throw $erro;
-        }
-
-        $this->certificado_anexo_id = $certificado->id;
-        $this->syncOriginalAttribute('certificado_anexo_id');
-        $this->setRelation('certificado', $certificado)->unsetRelation('anexos');
-
-        return $certificado;
-    }
-
     public function anexarLink(string $url, ?string $nome): Anexo
     {
         $anexo = new Anexo;
@@ -308,143 +198,6 @@ class Projeto extends Model
         $anexo->save();
 
         return $anexo;
-    }
-
-    // --- Fotos do Hub de Aplicativos ---
-
-    // Logo e galeria juntas, em ordem de chegada (a API separa as duas sem outra consulta).
-    public function fotosHub(): HasMany
-    {
-        return $this->hasMany(FotoHub::class)->orderBy('fotos_hub.created_at')->orderBy('fotos_hub.id');
-    }
-
-    public function galeriaHub(): HasMany
-    {
-        return $this->fotosHub()->where('fotos_hub.logo', false);
-    }
-
-    public function logoHub(): HasOne
-    {
-        return $this->hasOne(FotoHub::class)->where('fotos_hub.logo', true);
-    }
-
-    // Print novo na galeria; com a galeria cheia, \DomainException e nada fica no disco.
-    public function enviarFotoHub(UploadedFile $arquivo): FotoHub
-    {
-        $foto = FotoHub::guardar($this, $arquivo, logo: false);
-        try {
-            DB::transaction(function () use ($foto) {
-                static::whereKey($this->id)->lockForUpdate()->first(); // envios simultâneos não passam do limite
-                if ($this->galeriaHub()->count() >= FotoHub::MAXIMO_GALERIA) {
-                    throw new \DomainException('A galeria já tem '.FotoHub::MAXIMO_GALERIA.' fotos.');
-                }
-                $foto->save();
-            });
-        } catch (\Throwable $erro) {
-            Storage::disk(FotoHub::DISCO)->delete($foto->caminho);
-            throw $erro;
-        }
-        $this->unsetRelation('fotosHub');
-
-        return $foto;
-    }
-
-    // A logo nova entra no lugar da anterior. A linha antiga sai antes da nova (índice único de uma logo
-    // por projeto) na mesma transação; o arquivo antigo só sai depois do commit, e o novo, se der erro.
-    public function trocarLogoHub(UploadedFile $arquivo): FotoHub
-    {
-        $nova = FotoHub::guardar($this, $arquivo, logo: true);
-        try {
-            $antiga = DB::transaction(function () use ($nova) {
-                static::whereKey($this->id)->lockForUpdate()->first(); // duas trocas ao mesmo tempo: uma espera a outra
-                $antiga = $this->logoHub()->first();
-                $antiga?->deleteQuietly(); // sem o evento que apaga o arquivo
-                $nova->save();
-
-                return $antiga;
-            });
-        } catch (\Throwable $erro) {
-            Storage::disk(FotoHub::DISCO)->delete($nova->caminho);
-            throw $erro;
-        }
-        if ($antiga) {
-            Storage::disk(FotoHub::DISCO)->delete($antiga->caminho);
-        }
-        $this->unsetRelation('logoHub')->unsetRelation('fotosHub');
-
-        return $nova;
-    }
-
-    // O que a API do Hub mostra: software registrado, com logo e ao menos uma foto na galeria.
-    public function scopeNoHub(Builder $query): void
-    {
-        $query->registrado()->whereHas('logoHub')->whereHas('galeriaHub');
-    }
-
-    public function estaNoHub(): bool
-    {
-        return static::noHub()->whereKey($this->id)->exists();
-    }
-
-    // Nome mostrado no Hub (SQL): o do formulário de registro, se preenchido; senão o do projeto. Pede o
-    // join com registros_software (ver comRegistroSoftware).
-    private const NOME_NO_HUB_SQL = "coalesce(nullif(trim(registros_software.nome_software), ''), projetos.nome)";
-
-    // Junta o formulário de registro (um por projeto) para buscar e ordenar pelo nome mostrado no Hub.
-    public function scopeComRegistroSoftware(Builder $query): void
-    {
-        $query->select('projetos.*')->leftJoin('registros_software', 'registros_software.projeto_id', '=', 'projetos.id');
-    }
-
-    // Busca do Hub: a de sempre (scopeBuscar) mais o nome mostrado. Pede comRegistroSoftware.
-    public function scopeBuscarNoHub(Builder $query, ?string $termo): void
-    {
-        $termo = trim((string) $termo);
-        if ($termo === '') {
-            return;
-        }
-
-        $padrao = '%'.addcslashes($termo, '%_\\').'%';
-        $query->where(fn (Builder $query) => $query->buscar($termo)
-            ->orWhereRaw("lower(unaccent(coalesce(registros_software.nome_software, ''))) LIKE lower(unaccent(?))", [$padrao]));
-    }
-
-    // Curso digitado à mão: compara aparado, sem caixa e sem acento.
-    public function scopeDoCurso(Builder $query, ?string $curso): void
-    {
-        if (trim((string) $curso) !== '') {
-            $query->whereRaw('lower(unaccent(trim(projetos.curso_setor_solicitante))) = lower(unaccent(trim(?)))', [$curso]);
-        }
-    }
-
-    // "nome": pelo nome mostrado; qualquer outra coisa: publicação mais recente primeiro (sem data no fim).
-    // Pede comRegistroSoftware.
-    public function scopeOrdenarNoHub(Builder $query, ?string $ordem): void
-    {
-        if ($ordem === 'nome') {
-            $query->orderByRaw('lower(unaccent('.self::NOME_NO_HUB_SQL.')) COLLATE "C"');
-        } else {
-            $query->orderByRaw('registros_software.data_publicacao DESC NULLS LAST');
-        }
-        $query->orderByDesc('projetos.id');
-    }
-
-    // Com o registroSoftware carregado (sem consulta extra na listagem da API).
-    public function nomeNoHub(): string
-    {
-        return filled($this->registroSoftware?->nome_software) ? trim($this->registroSoftware->nome_software) : $this->nome;
-    }
-
-    // Ano da publicação do formulário de registro ou, sem ele, o do semestre do projeto ("2026.2" -> 2026).
-    public function anoNoHub(): int
-    {
-        return $this->registroSoftware?->data_publicacao?->year ?? (int) explode('.', $this->quadro->semestre)[0];
-    }
-
-    // Formação no Hub: como rotuloFinalidade, mas "Outro" sem o texto digitado fica "Outro".
-    public function formacaoNoHub(): ?string
-    {
-        return $this->rotuloFinalidade() ?? self::ROTULOS_FINALIDADE[$this->finalidade] ?? null;
     }
 
     // Texto em branco vira null em qualquer atribuição (formulário, create, update).
@@ -459,10 +212,18 @@ class Projeto extends Model
 
     // --- Validação (usada pelos formulários; o banco repete as regras essenciais em constraints) ---
 
-    public static function regras(): array
+    public const MAXIMO_NOME_APP = 120;
+
+    // Com o quadro, o nome do app não pode ser o nome nem o nome do app de outro projeto do semestre, nem o nome
+    // ser o nome do app de outro ($projeto é o que está sendo editado): senão a importação não saberia com qual
+    // projeto casar a linha. Nome repetido continua permitido, como antes.
+    public static function regras(?Quadro $quadro = null, ?Projeto $projeto = null): array
     {
         return [
-            'nome' => ['required', 'string', 'max:255'],
+            'nome' => ['required', 'string', 'max:255',
+                ...self::regraLivreNoQuadro($quadro, $projeto, 'nome', ['nome_app'], 'já é o nome do app de outro projeto deste semestre')],
+            'nome_app' => ['nullable', 'string', 'max:'.self::MAXIMO_NOME_APP,
+                ...self::regraLivreNoQuadro($quadro, $projeto, 'nome_app', ['nome', 'nome_app'], 'já é o nome ou o nome do app de outro projeto deste semestre')],
             'professor_cliente' => ['nullable', 'string', 'max:255'],
             'aluno_solicitante' => ['nullable', 'string', 'max:255'],
             'devs_texto' => ['nullable', 'string'],
@@ -476,6 +237,33 @@ class Projeto extends Model
                 }
             }],
         ];
+    }
+
+    // Sem quadro, nada. O valor que não mudou no projeto editado não é conferido de novo: um conflito antigo (ex.:
+    // de antes da regra) não trava a edição do resto do projeto.
+    private static function regraLivreNoQuadro(?Quadro $quadro, ?Projeto $projeto, string $campo, array $colunas, string $mensagem): array
+    {
+        if ($quadro === null) {
+            return [];
+        }
+
+        return [function (string $atributo, mixed $valor, \Closure $falhar) use ($quadro, $projeto, $campo, $colunas, $mensagem) {
+            $mudou = ColunasProjeto::normalizar((string) $valor) !== ColunasProjeto::normalizar($projeto?->getOriginal($campo));
+            if ($mudou && self::emUsoNoQuadro($quadro, (string) $valor, $colunas, $projeto?->id)) {
+                $falhar($mensagem);
+            }
+        }];
+    }
+
+    // Se o texto (sem diferença de caixa, acento e espaços) está em uma das $colunas ('nome', 'nome_app') de algum
+    // projeto do quadro, fora o $ignorarId.
+    public static function emUsoNoQuadro(Quadro $quadro, ?string $texto, array $colunas, ?int $ignorarId = null): bool
+    {
+        $procurado = ColunasProjeto::normalizar($texto);
+
+        return $procurado !== '' && $quadro->projetos()->when($ignorarId, fn ($query) => $query->whereKeyNot($ignorarId))
+            ->get($colunas)
+            ->contains(fn (Projeto $outro) => collect($colunas)->contains(fn (string $coluna) => ColunasProjeto::normalizar($outro->{$coluna}) === $procurado));
     }
 
     // Logins do texto que não têm o formato de login CESMAC; [] quando estão todos certos.
@@ -520,7 +308,7 @@ class Projeto extends Model
     // Valida o projeto como está (ex.: antes de marcar "Não finalizado"); [] quando está tudo certo.
     public function errosDeValidacao(): array
     {
-        $dados = $this->only(['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+        $dados = $this->only(['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
             'finalidade', 'finalidade_outro', 'orientador']);
 
         return Validator::make($dados, self::regras(), self::mensagens())->errors()->toArray();
@@ -532,7 +320,15 @@ class Projeto extends Model
     {
         if (in_array($status, self::STATUS, true)) {
             $query->where('projetos.status', $status);
+        } elseif ($status === self::FILTRO_SEM_HASH) {
+            $query->where('projetos.status', 'concluido')->whereNull('projetos.hash');
         }
+    }
+
+    // O status do filtro que a conta pode usar: fora da CITEC (Gate hash), "concluídos sem hash" vira nenhum (mostra todos).
+    public static function filtroDeStatusPara(?string $status, ?Usuario $usuario): ?string
+    {
+        return $status === self::FILTRO_SEM_HASH && ! $usuario?->can('hash') ? null : $status;
     }
 
     public function scopeComFinalidades(Builder $query, ?array $finalidades): void
@@ -556,14 +352,26 @@ class Projeto extends Model
     // Ignora caixa e acento; %, _ e \ digitados valem como texto literal.
     public function scopeBuscar(Builder $query, ?string $termo): void
     {
+        self::ondeAlgumContem($query, self::TEXTO_BUSCAVEL_SQL, $termo);
+    }
+
+    // A mesma busca, só no nome do projeto (aba Publicações).
+    public function scopeBuscarNoNome(Builder $query, ?string $termo): void
+    {
+        self::ondeAlgumContem($query, ['projetos.nome'], $termo);
+    }
+
+    // $expressoes: SQL fixo do próprio modelo, nunca vindo do usuário.
+    private static function ondeAlgumContem(Builder $query, array $expressoes, ?string $termo): void
+    {
         $termo = trim((string) $termo);
         if ($termo === '') {
             return;
         }
 
         $padrao = '%'.addcslashes($termo, '%_\\').'%';
-        $query->where(function (Builder $query) use ($padrao) {
-            foreach (self::TEXTO_BUSCAVEL_SQL as $expressao) {
+        $query->where(function (Builder $query) use ($padrao, $expressoes) {
+            foreach ($expressoes as $expressao) {
                 $query->orWhereRaw("lower(unaccent(coalesce({$expressao}, ''))) LIKE lower(unaccent(?))", [$padrao]);
             }
         });
@@ -625,40 +433,6 @@ class Projeto extends Model
     public function scopeNaApresentacao(Builder $query): void
     {
         $query->apresentavel()->ordenarPor('nome', 'asc')->with('etapas');
-    }
-
-    // Software com o registro no INPI concluído (última etapa do registro).
-    public function scopeRegistrado(Builder $query): void
-    {
-        $query->emRegistro()->where('projetos.etapa_registro', 'registrado');
-    }
-
-    // Registro de software: só os concluídos. Quem for reaberto sai e volta na mesma etapa ao concluir de novo.
-    public function scopeEmRegistro(Builder $query): void
-    {
-        $query->where('projetos.status', 'concluido');
-    }
-
-    // No registro e ainda não registrado (o número no item "Registro de software" do menu).
-    public function scopePendenteDeRegistro(Builder $query): void
-    {
-        $query->emRegistro()->where(fn (Builder $query) => $query->whereNull('projetos.etapa_registro')
-            ->orWhere('projetos.etapa_registro', '!=', 'registrado'));
-    }
-
-    // Etapa vazia conta como a primeira; etapa desconhecida não filtra.
-    public function scopeNaEtapaDoRegistro(Builder $query, ?string $etapa): void
-    {
-        if (! in_array($etapa, self::ETAPAS_REGISTRO, true)) {
-            return;
-        }
-
-        $query->where(function (Builder $query) use ($etapa) {
-            $query->where('projetos.etapa_registro', $etapa);
-            if ($etapa === self::ETAPAS_REGISTRO[0]) {
-                $query->orWhereNull('projetos.etapa_registro');
-            }
-        });
     }
 
     // Busca em todos os semestres, mais recente primeiro, com o quadro carregado (sem N+1).
@@ -778,20 +552,6 @@ class Projeto extends Model
         $this->unsetRelation('quadroOrigem');
     }
 
-    // Arrastar o cartão no quadro do registro (ou escolher a etapa na tabela). Só vale para concluídos.
-    public function moverRegistroPara(string $etapa): void
-    {
-        if (! in_array($etapa, self::ETAPAS_REGISTRO, true)) {
-            throw new \InvalidArgumentException("Etapa de registro desconhecida: {$etapa}");
-        }
-        if ($this->status !== 'concluido') {
-            throw new \InvalidArgumentException('Só projetos concluídos entram no registro.');
-        }
-
-        $this->etapa_registro = $etapa;
-        $this->save();
-    }
-
     // Marcado: vira "Não finalizado". Desmarcado: volta ao status calculado pelas etapas.
     public function definirNaoFinalizado(bool $marcado): void
     {
@@ -809,7 +569,7 @@ class Projeto extends Model
         foreach (Etapa::estadosIniciais($this->status) as $nome => $estado) {
             $linhas[] = ['projeto_id' => $this->id, 'nome' => $nome, 'estado' => $estado, 'created_at' => $agora, 'updated_at' => $agora];
         }
-        Etapa::insert($linhas); // sem eventos: não recalcula o status 5 vezes
+        Etapa::insert($linhas); // sem eventos: não recalcula o status a cada etapa
         $this->unsetRelation('etapas');
     }
 
@@ -860,33 +620,6 @@ class Projeto extends Model
     public function naoFinalizado(): bool
     {
         return $this->status === 'nao_finalizado';
-    }
-
-    public function etapaRegistro(): string
-    {
-        return $this->etapa_registro ?? self::ETAPAS_REGISTRO[0];
-    }
-
-    // Fase do registro na janela do projeto: null antes da conclusão (o registro ainda não começou).
-    public function faseRegistroAtual(): ?string
-    {
-        return $this->status === 'concluido' ? $this->etapaRegistro() : null;
-    }
-
-    public function rotuloEtapaRegistro(): string
-    {
-        return self::ROTULOS_ETAPA_REGISTRO[$this->etapaRegistro()];
-    }
-
-    // 1 a 5, para o progresso do cartão.
-    public function posicaoNoRegistro(): int
-    {
-        return array_search($this->etapaRegistro(), self::ETAPAS_REGISTRO, true) + 1;
-    }
-
-    public function registrado(): bool
-    {
-        return $this->etapaRegistro() === 'registrado';
     }
 
     // Primeira etapa ainda não concluída, na ordem do fluxo (coluna do kanban, janela do projeto, PDF); null = todas concluídas.

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Models;
 
 use App\Models\Etapa;
+use App\Models\Projeto;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -73,12 +74,92 @@ class EtapaTest extends TestCase
         $etapa = fn (string $nome) => $projeto->etapas()->where('nome', $nome)->first();
         $etapa('design')->mudarPara('em_revisao');
 
-        $etapa('validacao')->mudarPara('concluida');
+        $etapa('desenvolvimento')->mudarPara('concluida');
 
         $this->assertSame(
-            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'concluida', 'publicacao' => 'pendente'],
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'pendente'],
             $projeto->etapas()->pluck('estado', 'nome')->all(),
         );
         $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
+
+    private function projetoNovo(): Projeto
+    {
+        return $this->quadroDoSemestre('2026.2')->projetos()->create(['nome' => 'Cascata']);
+    }
+
+    private function estados(Projeto $projeto): array
+    {
+        return $projeto->etapas()->pluck('estado', 'nome')->all();
+    }
+
+    // Caso relatado (14/12/2026): Desenvolvimento em revisão deixava Requisitos e Prototipagem pendentes.
+    public function test_em_revisao_conclui_as_anteriores(): void
+    {
+        $projeto = $this->projetoNovo();
+
+        $projeto->etapas()->where('nome', 'desenvolvimento')->first()->mudarPara('em_revisao');
+
+        $this->assertSame(
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_revisao', 'validacao' => 'pendente'],
+            $this->estados($projeto),
+        );
+        $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
+
+    public function test_em_andamento_conclui_as_anteriores(): void
+    {
+        $projeto = $this->projetoNovo();
+
+        $projeto->etapas()->where('nome', 'validacao')->first()->mudarPara('em_andamento');
+
+        $this->assertSame(
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'concluida', 'validacao' => 'em_andamento'],
+            $this->estados($projeto),
+        );
+        $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
+
+    public function test_em_revisao_reabre_as_seguintes_concluidas(): void
+    {
+        $projeto = $this->projetoNovo();
+        $projeto->moverPara(null);
+        $this->assertSame('concluido', $projeto->fresh()->status);
+
+        $projeto->etapas()->where('nome', 'design')->first()->mudarPara('em_revisao');
+
+        $this->assertSame(
+            ['requisitos' => 'concluida', 'design' => 'em_revisao', 'desenvolvimento' => 'em_andamento', 'validacao' => 'em_andamento'],
+            $this->estados($projeto),
+        );
+        $this->assertSame('em_andamento', $projeto->fresh()->status);
+    }
+
+    public function test_pendente_nao_mexe_nas_outras(): void
+    {
+        $projeto = $this->projetoNovo();
+        $projeto->moverPara('validacao');
+
+        $projeto->etapas()->where('nome', 'desenvolvimento')->first()->mudarPara('pendente');
+
+        $this->assertSame(
+            ['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'pendente', 'validacao' => 'em_andamento'],
+            $this->estados($projeto),
+        );
+    }
+
+    // Para conferir a permissão antes: as etapas que mudarPara mudaria (ela mesma inclusa), na ordem do fluxo.
+    public function test_etapas_alteradas_ao_mudar(): void
+    {
+        $projeto = $this->projetoNovo();
+        $projeto->moverPara('validacao'); // requisitos..desenvolvimento concluídas, validação em andamento
+        $etapa = fn (string $nome) => $projeto->etapas()->where('nome', $nome)->first();
+
+        $this->assertSame(['desenvolvimento'], $etapa('desenvolvimento')->etapasAlteradasAoMudar('em_revisao')); // validação já não estava concluída
+        $this->assertSame(['design'], $etapa('design')->etapasAlteradasAoMudar('pendente'));
+        $this->assertSame([], $etapa('validacao')->etapasAlteradasAoMudar('em_andamento'));
+        $this->assertSame(['validacao'], $etapa('validacao')->etapasAlteradasAoMudar('concluida')); // a última: conclui o projeto
+        $this->assertSame(['requisitos', 'design', 'desenvolvimento'], $this->projetoNovo()->etapas()->where('nome', 'desenvolvimento')->first()->etapasAlteradasAoMudar('em_revisao'));
+        $this->assertSame('em_andamento', $etapa('validacao')->estado, 'só consulta, não muda nada');
     }
 }

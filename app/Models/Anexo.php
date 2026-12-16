@@ -5,15 +5,21 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-// Anexo de um projeto: um arquivo (PDF ou documento, guardado fora da pasta pública e entregue pela
+// Anexo de um projeto: um arquivo (PDF, documento ou .zip com o código-fonte, guardado fora da pasta pública e entregue pela
 // rota anexos.show) ou um link. Substituir troca o arquivo/endereço e descarta o antigo, sem histórico.
 class Anexo extends Model
 {
-    public const EXTENSOES = ['pdf', 'doc', 'docx', 'odt'];
+    public const DOCUMENTOS = ['pdf', 'doc', 'docx', 'odt'];
 
+    public const EXTENSOES = [...self::DOCUMENTOS, 'zip'];
+
+    // Limite dos documentos; o .zip (código-fonte do projeto) tem o próprio, maior.
     public const MAXIMO_KB = 20 * 1024;
+
+    public const MAXIMO_KB_ZIP = 30 * 1024;
 
     // Disco "local": storage/app/private, fora do alcance direto do navegador.
     public const DISCO = 'local';
@@ -25,13 +31,24 @@ class Anexo extends Model
 
     protected static function booted(): void
     {
-        static::deleted(fn (Anexo $anexo) => $anexo->apagarArquivo());
+        static::deleted(fn (Anexo $anexo) => self::apagarDoDiscoDepoisDoCommit($anexo->caminho));
     }
 
-    // Nome e conteúdo conferidos (extensions + mimes). O formulário de registro usa só ['docx'].
-    public static function regrasArquivo(array $extensoes = self::EXTENSOES): array
+    // Nome e conteúdo conferidos (extensions + mimes). O nome .zip só passa com conteúdo de zip e só ele
+    // ganha o limite maior; um documento precisa ter conteúdo de documento (um zip renomeado para .pdf não passa).
+    public static function regrasArquivo(mixed $arquivo = null): array
     {
-        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.implode(',', $extensoes), 'mimes:'.implode(',', $extensoes)];
+        if (self::ehNomeDeZip($arquivo)) {
+            return ['required', 'file', 'max:'.self::MAXIMO_KB_ZIP, 'extensions:zip', 'mimes:zip'];
+        }
+        $documentos = implode(',', self::DOCUMENTOS);
+
+        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.$documentos, 'mimes:'.$documentos];
+    }
+
+    private static function ehNomeDeZip(mixed $arquivo): bool
+    {
+        return $arquivo instanceof UploadedFile && mb_strtolower($arquivo->getClientOriginalExtension()) === 'zip';
     }
 
     // Só http/https: o endereço vira um link clicável (nada de javascript:).
@@ -50,11 +67,13 @@ class Anexo extends Model
         return ['nullable', 'string', 'max:'.self::MAXIMO_APELIDO];
     }
 
-    public static function mensagens(string $campoArquivo): array
+    public static function mensagens(string $campoArquivo, mixed $arquivo = null): array
     {
         return [
-            "{$campoArquivo}.max" => 'O arquivo pode ter no máximo '.(self::MAXIMO_KB / 1024).' MB.',
-            "{$campoArquivo}.*" => 'Envie um PDF ou documento (.pdf, .doc, .docx, .odt).',
+            "{$campoArquivo}.max" => self::ehNomeDeZip($arquivo)
+                ? 'O arquivo .zip pode ter no máximo '.(self::MAXIMO_KB_ZIP / 1024).' MB.'
+                : 'O arquivo pode ter no máximo '.(self::MAXIMO_KB / 1024).' MB.',
+            "{$campoArquivo}.*" => 'Envie um PDF, documento ou .zip (.pdf, .doc, .docx, .odt, .zip).',
             'url.required' => 'Informe o endereço do link.',
             'url.*' => 'Informe um endereço completo, começando com http:// ou https://.',
             'nome.max' => 'O nome pode ter no máximo 255 caracteres.',
@@ -110,7 +129,7 @@ class Anexo extends Model
             Storage::disk(self::DISCO)->delete($this->caminho); // não deixa o novo solto no disco
             throw $erro;
         }
-        Storage::disk(self::DISCO)->delete($antigo);
+        self::apagarDoDiscoDepoisDoCommit($antigo);
     }
 
     public function substituirLink(string $url, ?string $nome): void
@@ -123,39 +142,30 @@ class Anexo extends Model
         $this->save();
     }
 
-    private function apagarArquivo(): void
+    // O arquivo só sai do disco depois que a exclusão (ou a troca) é gravada: se a transação em volta desfaz
+    // tudo, o anexo volta e o arquivo ainda está lá. Fora de transação, apaga na hora.
+    private static function apagarDoDiscoDepoisDoCommit(?string $caminho): void
     {
-        if ($this->caminho) {
-            Storage::disk(self::DISCO)->delete($this->caminho);
+        if ($caminho) {
+            DB::afterCommit(fn () => Storage::disk(self::DISCO)->delete($caminho));
         }
     }
 
     // --- Quem vê ---
 
-    // O formulário de registro confirmado traz CPF, endereço e telefone dos autores (LGPD): só quem muda o
-    // registro (CITEC e Equipe de registro) abre o arquivo. Os outros anexos, quem vê o projeto.
-    public const PERMISSAO_FORMULARIO = 'mudar_etapas_registro';
-
-    public function ehFormularioRegistro(): bool
-    {
-        return RegistroSoftware::where('anexo_id', $this->id)->exists();
-    }
-
-    // O certificado de registro do INPI: enviar, trocar, apelidar e remover só com mudar_etapas_registro.
-    public const PERMISSAO_CERTIFICADO = 'mudar_etapas_registro';
-
-    public function ehCertificadoRegistro(): bool
-    {
-        return Projeto::where('certificado_anexo_id', $this->id)->exists();
-    }
-
+    // Quem vê o projeto abre os anexos dele.
     public function podeSerAbertoPor(Usuario $usuario): bool
     {
-        return ($usuario->pode(self::PERMISSAO_FORMULARIO) || ! $this->ehFormularioRegistro())
-            && $this->projeto->visivelPara($usuario);
+        return $this->projeto->visivelPara($usuario);
     }
 
     // --- Exibição ---
+
+    // O .zip sempre baixa; o resto vai "inline" (o PDF abre no navegador, os documentos o navegador baixa).
+    public function disposicao(): string
+    {
+        return mb_strtolower(pathinfo((string) $this->nome, PATHINFO_EXTENSION)) === 'zip' ? 'attachment' : 'inline';
+    }
 
     public function ehArquivo(): bool
     {

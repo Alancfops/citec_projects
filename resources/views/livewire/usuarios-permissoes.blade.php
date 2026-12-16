@@ -31,10 +31,6 @@
   </header>
 
   <main class="mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-4 pt-6 pb-12 md:px-8 md:pt-7">
-    <p id="aviso-previa" class="mb-5 rounded-md border border-accent-300 bg-accent-50 px-4 py-2 text-sm text-accent-900">
-      <strong>Em construção:</strong> as contas já são de verdade (quem você cadastra recebe a senha por email), mas os perfis ainda são de exemplo: por enquanto todo mundo que entra vê o sistema inteiro, e perfis novos montados aqui não são salvos.
-    </p>
-
     <div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
       <div>
         <span class="sobretitulo">Administração</span>
@@ -77,7 +73,7 @@
         <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
           {{-- Cabeçalho só no computador; no celular cada usuário é um cartão. --}}
           <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold text-slate-600 md:grid">
-            <span>Nome</span><span>Login</span><span>Perfil</span><span>Situação</span><span>Último acesso</span><span class="w-[9.5rem]"></span>
+            <span>Nome</span><span>Login</span><span>Perfil</span><span>Situação</span><span>Último acesso</span><span class="w-[15rem]"></span>
           </div>
           <ul id="lista-usuarios" class="divide-y divide-slate-200">
             @foreach ($usuarios as $usuario)
@@ -103,7 +99,7 @@
                 </p>
                 <p class="order-4 w-full text-xs text-slate-600 md:order-none md:w-auto md:text-[0.8125rem]"><span class="md:sr-only">Último acesso: </span>{{ $usuario['acesso'] }}</p>
                 </div>
-                <div class="col-span-2 flex gap-2 md:col-span-1 md:w-[9.5rem] md:justify-end">
+                <div class="col-span-2 flex flex-wrap gap-2 md:col-span-1 md:w-[15rem] md:flex-nowrap md:justify-end">
                   @if (! $citec || $souCitec)
                   <button type="button" wire:click="editarUsuario({{ $usuario['id'] }})" class="botao-secundario h-8 cursor-pointer px-3 py-0 text-[0.8125rem]">
                     Editar<span class="sr-only"> {{ $usuario['nome'] }}</span>
@@ -115,6 +111,13 @@
                     <button type="button" wire:click="alternarAtivo({{ $usuario['id'] }})" class="botao-texto h-8 cursor-pointer px-3 py-0 text-[0.8125rem] md:w-[5.75rem]">
                       {{ $usuario['ativo'] ? 'Desativar' : 'Reativar' }}<span class="sr-only"> {{ $usuario['nome'] }}</span>
                     </button>
+                    {{-- Excluir: definitivo, sempre com a janela de confirmação do sistema (partials/confirmacao). --}}
+                    <button type="button" wire:click="excluirUsuario({{ $usuario['id'] }})"
+                            data-confirmar-titulo="Excluir usuário?" data-confirmar-botao="Excluir usuário" data-confirmar-perigo
+                            data-confirmar="A conta de “{{ $usuario['nome'] }}” sai do sistema de vez e não dá para desfazer. Recados e confirmações que essa pessoa deixou continuam nos projetos, com o nome dela."
+                            class="botao-perigo h-8">
+                      Excluir<span class="sr-only"> {{ $usuario['nome'] }}</span>
+                    </button>
                   @endif
                 </div>
               </li>
@@ -125,7 +128,7 @@
     @else
       <section id="painel-perfis" role="tabpanel" aria-labelledby="aba-perfis" class="mt-5">
         <p class="mb-4 max-w-2xl text-[0.8125rem] text-slate-600">
-          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os seis primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo. Desenvolvedor e Cliente ficam como estão: eles vão ver só os projetos ligados a cada pessoa.
+          Cada usuário tem um perfil, e o perfil diz o que ele pode fazer. Os cinco primeiros vêm prontos; a CITEC pode ajustá-los, duplicar ou montar um novo. Desenvolvedor e Cliente ficam como estão: eles vão ver só os projetos ligados a cada pessoa.
         </p>
         <ul id="lista-perfis" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           @foreach ($perfis as $perfil)
@@ -148,7 +151,7 @@
               </div>
 
               @if ($perfil['travado'])
-                <p class="mt-4 text-[0.8125rem] text-slate-700">Pode tudo, nas duas áreas e na administração. Não pode ser alterado, para a CITEC nunca perder o acesso.</p>
+                <p class="mt-4 text-[0.8125rem] text-slate-700">Pode tudo no gerenciador e é o único que gerencia usuários e perfis. Não pode ser alterado, para a CITEC nunca perder o acesso.</p>
               @else
                 @isset($perfil['escopo'])
                   <p class="mt-4 text-[0.8125rem] text-slate-700">{{ $perfil['escopo'] }}</p>
@@ -265,8 +268,7 @@
               <legend class="rotulo-campo mb-1.5">Perfil</legend>
               <div class="grid gap-2 sm:grid-cols-2">
                 {{-- Só os perfis prontos: os montados na aba Perfis ainda são prévia e não vão para uma conta. --}}
-                @foreach (PreviaAcessos::perfis() as $perfil)
-                  @continue($perfil['id'] === 'citec' && ! $souCitec)
+                @foreach (PreviaAcessos::perfisAtribuiveis() as $perfil)
                   <label wire:key="opcao-perfil-{{ $perfil['id'] }}" class="flex cursor-pointer gap-3 rounded-md border border-slate-200 px-3 py-2.5 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-focus-visible:outline-2 has-focus-visible:outline-primary">
                     <input type="radio" name="perfil" value="{{ $perfil['id'] }}" wire:model.live="formUsuario.perfil" class="mt-1 accent-[var(--color-primary)]">
                     <span class="min-w-0">
@@ -309,7 +311,7 @@
                 <p class="text-[0.8125rem] text-slate-600">Escolha o que <strong class="text-slate-900">{{ \Illuminate\Support\Str::before(trim($formUsuario['nome'] ?? ''), ' ') ?: 'esta pessoa' }}</strong> pode fazer. Começa tudo desligado.</p>
                 @error('formUsuario.permissoes')<p role="alert" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
                 <div class="mt-2 grid gap-x-6 sm:grid-cols-2 sm:items-start">
-                  @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['registro', 'gerais', 'administracao']] as $coluna => $areas)
+                  @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['gerais']] as $coluna => $areas)
                     <div class="flex flex-col">
                       @foreach ($areas as $area)
                         <fieldset class="mt-3">
@@ -385,7 +387,7 @@
 
             {{-- Gerenciador (a área com mais permissões) à esquerda; as outras empilhadas à direita. --}}
             <div id="permissoes-perfil" class="mt-3 grid gap-3 sm:grid-cols-2 sm:items-start">
-              @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['registro', 'gerais', 'administracao']] as $coluna => $areas)
+              @foreach (['gerenciador' => ['gerenciador'], 'outras' => ['gerais']] as $coluna => $areas)
               <div class="flex flex-col gap-3">
               @foreach ($areas as $area)
                 @php $rotuloArea = PreviaAcessos::AREAS[$area]; @endphp

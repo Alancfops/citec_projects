@@ -119,13 +119,11 @@ class Quadro extends Model implements Stringable
         return $usuario ? $this->projetos()->visiveisPara($usuario) : $this->projetos();
     }
 
-    // Semestres do menu, com projetos_count (e as $contagens extras) só dos projetos que a conta enxerga:
-    // todos; para quem vê só projetos ligados, os que têm algum deles e o aberto.
-    public static function doMenu(Usuario $usuario, self $aberto, array $contagens = []): Collection
+    // Semestres do menu, com projetos_count só dos projetos que a conta enxerga: todos; para quem vê só
+    // projetos ligados, os que têm algum deles e o aberto.
+    public static function doMenu(Usuario $usuario, self $aberto): Collection
     {
-        $contagens = ['projetos' => fn ($projetos) => $projetos, ...$contagens];
-        $quadros = static::recentesPrimeiro()->withCount(array_map(
-            fn (\Closure $filtro) => fn (Builder $projetos) => $filtro($projetos->visiveisPara($usuario)), $contagens))->get();
+        $quadros = static::recentesPrimeiro()->withCount(['projetos' => fn (Builder $projetos) => $projetos->visiveisPara($usuario)])->get();
 
         return $usuario->veSoProjetosLigados()
             ? $quadros->filter(fn (self $quadro) => $quadro->projetos_count > 0 || $quadro->is($aberto))->values()
@@ -154,6 +152,16 @@ class Quadro extends Model implements Stringable
         return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
     }
 
+    // Para o botão "Concluídos sem hash"; null para quem não é da CITEC (não vê hash).
+    public function concluidosSemHash(?Usuario $usuario): ?int
+    {
+        if (! $usuario?->can('hash')) {
+            return null;
+        }
+
+        return $this->projetosVisiveisPara($usuario)->comStatus(Projeto::FILTRO_SEM_HASH)->count();
+    }
+
     // Números do topo do modo apresentação, com as mesmas regras dos cartões (Projeto::apresentavel).
     // Devs e cursos repetidos contam uma vez (sem diferenciar caixa, acento e espaços nas pontas; vazio não conta).
     public function numerosDaApresentacao(): array
@@ -168,13 +176,7 @@ class Quadro extends Model implements Stringable
             'projetos' => (int) $contagens->projetos,
             'devs' => (int) $devs,
             'cursos' => (int) $contagens->cursos,
-            'registrados' => $projetos()->registrado()->count(),
         ];
-    }
-
-    public function pendentesDeRegistro(): int
-    {
-        return $this->projetos()->pendenteDeRegistro()->count();
     }
 
     public function proximoSemestre(): string

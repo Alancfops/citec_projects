@@ -6,7 +6,6 @@
     'projetos' => 'projetos',
     'devs' => 'desenvolvedores',
     'cursos' => 'cursos e setores atendidos',
-    'registrados' => 'softwares registrados no INPI',
   ];
 @endphp
 {{-- Mural da TV. Tudo em "em" sobre um tamanho de letra que acompanha a largura da tela, para caber igual
@@ -118,7 +117,7 @@
     </div>
   </header>
 
-  <dl id="numeros-semestre" class="grid grid-cols-4 gap-[1em]">
+  <dl id="numeros-semestre" class="grid grid-cols-3 gap-[1em]">
     @foreach ($rotulosNumeros as $chave => $rotulo)
       <div class="flex items-baseline gap-[0.6em] rounded-[0.8em] border border-slate-200 bg-white px-[1.1em] py-[0.7em]">
         <dd class="text-[2.4em] leading-none font-extrabold text-primary tabular-nums dark:text-accent">{{ $numeros[$chave] }}</dd>
@@ -148,6 +147,9 @@
               <span data-finalidade class="self-start truncate rounded-full bg-primary-100 px-[0.7em] py-[0.15em] text-[0.78em] font-bold text-primary-700">{{ $finalidade }}</span>
             @endif
             <h2 class="line-clamp-2 text-[1.25em] leading-tight font-extrabold" title="{{ $projeto->nome }}">{{ $projeto->nome }}</h2>
+            @if (filled($projeto->nome_app))
+              <p data-app class="truncate text-[0.85em] font-semibold text-primary-700" title="App: {{ $projeto->nome_app }}"><span class="sr-only">App: </span>{{ $projeto->nome_app }}</p>
+            @endif
             @if ($projeto->devs_texto !== '')
               <p data-devs class="truncate text-[0.95em] text-slate-700">{{ $projeto->devs_texto }}</p>
             @endif

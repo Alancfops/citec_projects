@@ -13,8 +13,8 @@
       <dd class="text-sm font-semibold text-slate-900">@include('partials.valor', ['valor' => $valor])</dd>
     </div>
   @endforeach
-  {{-- Matrícula é dado pessoal: só quem cadastra o projeto vê a lista. --}}
-  @if ($projeto->logins_cesmac !== [] && Gate::allows('editar_projetos'))
+  {{-- Matrícula é dado pessoal: só a CITEC vê a lista. --}}
+  @if ($projeto->logins_cesmac !== [] && Gate::allows('matriculas'))
     <div id="acesso-cesmac" class="flex flex-col gap-1 bg-white p-3 sm:col-span-2">
       <dt class="text-xs font-medium text-slate-500">Acesso CESMAC</dt>
       <dd class="text-sm font-semibold text-slate-900">{{ $projeto->logins_texto }}</dd>

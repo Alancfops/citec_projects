@@ -6,7 +6,7 @@ use App\Planilhas\ImportadorProjetos;
 use Tests\TestCase;
 
 // A coluna "Matrículas" da planilha (16/11/2026): liga o projeto ao login CESMAC dos devs e do cliente,
-// como o campo "Acesso CESMAC" do formulário. Só vale para quem edita projetos (matrícula é dado pessoal).
+// como o campo "Acesso CESMAC" do formulário. Só vale para a CITEC (Gate matriculas; matrícula é dado pessoal).
 class PlanilhaMatriculasTest extends TestCase
 {
     private function analisar(array $linhas, bool $comMatriculas = true)
@@ -57,7 +57,7 @@ class PlanilhaMatriculasTest extends TestCase
 
         $resultado = $this->analisar([['Projeto', 'Matrículas'], ['Biomedcells 2.0', '2021104455, 2021108821']]);
 
-        $this->assertSame([['linhas' => [2], 'id' => $biomed->id, 'nome' => 'Biomedcells 2.0', 'devs' => [], 'logins' => ['2021108821']]], $resultado->atualizados);
+        $this->assertSame([['linhas' => [2], 'id' => $biomed->id, 'nome' => 'Biomedcells 2.0', 'devs' => [], 'logins' => ['2021108821'], 'campos' => [], 'preenchidos' => []]], $resultado->atualizados);
         (new ImportadorProjetos)->importar($quadro, $resultado->novos, $resultado->atualizados);
         $this->assertSame(['2021104455', '2021108821'], $biomed->fresh()->logins_cesmac);
     }
@@ -80,7 +80,7 @@ class PlanilhaMatriculasTest extends TestCase
         $this->assertSame(['Matrículas: tem login que não é matrícula nem usuário CESMAC: ana@cesmac'], $resultado->erros[0]['mensagens']);
     }
 
-    public function test_sem_permissao_de_editar_a_coluna_e_ignorada(): void
+    public function test_sem_a_permissao_de_matriculas_a_coluna_e_ignorada(): void
     {
         $resultado = $this->analisar([['Projeto', 'Matrículas'], ['App novo', '2021104455']], comMatriculas: false);
 
@@ -103,9 +103,9 @@ class PlanilhaMatriculasTest extends TestCase
         $this->assertSame('2021104455, ana.cliente', $biomed[$coluna]);
     }
 
-    public function test_exportacao_de_quem_nao_edita_projetos_nao_traz_as_matriculas(): void
+    public function test_exportacao_fora_da_citec_nao_traz_as_matriculas(): void
     {
-        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: exporta e importa, não edita
+        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: edita projetos, mas matrícula é só da CITEC
         $quadro = $this->quadroDoSemestre('2026.2');
 
         $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv']))->streamedContent());
