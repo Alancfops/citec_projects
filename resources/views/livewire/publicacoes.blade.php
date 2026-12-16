@@ -173,8 +173,10 @@
           @endif
         </div>
       @else
-        <div class="space-y-3 lg:space-y-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-slate-200 lg:bg-white">
-          <div aria-hidden="true" class="hidden border-b border-slate-200 bg-slate-100 px-5 py-3 text-[0.6875rem] font-bold tracking-wide text-slate-600 uppercase lg:grid lg:gap-4 {{ $colunas }}">
+        {{-- Sem overflow-hidden aqui: ele recortava a lista aberta dos seletores da linha em edição. O arredondamento
+             vem do cabeçalho (cantos de cima) e da última linha (cantos de baixo), 1px menor por causa da borda. --}}
+        <div class="space-y-3 lg:space-y-0 lg:rounded-lg lg:border lg:border-slate-200 lg:bg-white">
+          <div aria-hidden="true" class="hidden rounded-t-[calc(var(--radius-lg)-1px)] border-b border-slate-200 bg-slate-100 px-5 py-3 text-[0.6875rem] font-bold tracking-wide text-slate-600 uppercase lg:grid lg:gap-4 {{ $colunas }}">
             <span>Projeto</span><span>Semestre</span>
             @foreach ($campos as $rotulo)<span>{{ $rotulo }}</span>@endforeach
             <span></span>
@@ -186,7 +188,7 @@
               $emEdicao = $editando === $projeto->id;
             @endphp
             <article id="publicacao-{{ $projeto->id }}" wire:key="publicacao-{{ $projeto->id }}" aria-labelledby="publicacao-{{ $projeto->id }}-nome"
-                     class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-4 lg:items-start lg:rounded-none lg:border-0 lg:border-b lg:px-5 lg:py-3.5 lg:last:border-b-0 {{ $colunas }} {{ $emEdicao ? 'border-primary-300 bg-primary-50 shadow-[inset_3px_0_0_var(--color-primary)]' : 'border-slate-200 bg-white' }}">
+                     class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-4 lg:items-start lg:rounded-none lg:border-0 lg:border-b lg:px-5 lg:py-3.5 lg:last:rounded-b-[calc(var(--radius-lg)-1px)] lg:last:border-b-0 {{ $colunas }} {{ $emEdicao ? 'border-primary-300 bg-primary-50 shadow-[inset_3px_0_0_var(--color-primary)]' : 'border-slate-200 bg-white' }}">
               <div class="col-span-2 flex min-w-0 items-start justify-between gap-3 lg:contents">
                 <h2 id="publicacao-{{ $projeto->id }}-nome" class="min-w-0 text-sm leading-snug font-bold lg:pt-0.5">
                   <a href="{{ route('publicacoes', [...$parametros, ...$paginaAtual, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
@@ -198,7 +200,8 @@
               </div>
 
               @if ($emEdicao)
-                {{-- Edição da linha: no computador os campos ficam embaixo das colunas de mesmo nome. --}}
+                {{-- Edição da linha: no computador os campos ficam embaixo das colunas de mesmo nome e Cancelar/Salvar
+                     numa faixa própria, alinhados à direita. --}}
                 <form wire:submit="salvar" class="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-[repeat(4,minmax(0,1fr))_5.5rem] lg:gap-4"
                       x-init="$nextTick(() => $el.querySelector('button')?.focus())">
                   @foreach ($campos as $campo => $rotuloCampo)
@@ -243,9 +246,9 @@
                     </div>
                   @endforeach
 
-                  <div class="flex gap-2 sm:col-span-2 sm:justify-end lg:col-span-1 lg:flex-col lg:gap-1.5 lg:pt-[1.375rem]">
-                    <button type="button" wire:click="cancelar" class="botao-secundario flex-1 cursor-pointer py-2 sm:flex-none lg:px-2">Cancelar</button>
-                    <button type="submit" wire:loading.attr="disabled" wire:target="salvar" class="botao-acao flex-1 cursor-pointer sm:flex-none lg:px-2">Salvar</button>
+                  <div class="flex gap-2 sm:col-span-2 sm:justify-end lg:col-span-full">
+                    <button type="button" wire:click="cancelar" class="botao-secundario flex-1 cursor-pointer py-2 sm:min-w-28 sm:flex-none">Cancelar</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="salvar" class="botao-acao flex-1 cursor-pointer sm:min-w-28 sm:flex-none">Salvar</button>
                   </div>
                 </form>
               @else
