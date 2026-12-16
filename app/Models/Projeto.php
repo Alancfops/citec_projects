@@ -33,11 +33,12 @@ class Projeto extends Model
         'mestrado' => 'Mestrado',
         'doutorado' => 'Doutorado',
         'pos_graduacao' => 'Pós-graduação',
+        'psic' => 'PSIC',
         'uso_interno' => 'Uso interno',
         'outro' => 'Outro',
     ];
 
-    public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'];
+    public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'psic', 'uso_interno', 'outro'];
 
     public const CAMPOS_TEXTO = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];

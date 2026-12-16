@@ -469,7 +469,7 @@ class ImportacaoTest extends TestCase
         ]);
 
         $this->assertSame([], $resultado->erros);
-        $this->assertSame([[null, null], ['outro', 'Psic'], ['uso_interno', null]], $this->finalidades($resultado));
+        $this->assertSame([[null, null], ['psic', null], ['uso_interno', null]], $this->finalidades($resultado));
         $this->assertSame(['titulo' => 'CATEGORIA', 'campo' => 'Finalidade'],
             collect($resultado->colunasLidas)->firstWhere('titulo', 'CATEGORIA'));
     }

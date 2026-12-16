@@ -156,8 +156,8 @@ class ProjetoTest extends TestCase
     public function test_rotulos_em_portugues(): void
     {
         $this->assertSame('Não finalizado', (new Projeto)->forceFill(['status' => 'nao_finalizado'])->rotuloStatus());
-        $this->assertSame(['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'], Projeto::FINALIDADES);
-        $this->assertSame(['TCC', 'Mestrado', 'Doutorado', 'Pós-graduação', 'Uso interno', 'Outro'], array_values(Projeto::ROTULOS_FINALIDADE));
+        $this->assertSame(['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'psic', 'uso_interno', 'outro'], Projeto::FINALIDADES);
+        $this->assertSame(['TCC', 'Mestrado', 'Doutorado', 'Pós-graduação', 'PSIC', 'Uso interno', 'Outro'], array_values(Projeto::ROTULOS_FINALIDADE));
         $this->assertSame(Projeto::FINALIDADES, array_keys(Projeto::ROTULOS_FINALIDADE));
     }
 

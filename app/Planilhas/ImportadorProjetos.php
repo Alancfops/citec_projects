@@ -31,6 +31,7 @@ class ImportadorProjetos
         'pos graduacao' => 'pos_graduacao',
         'posgraduacao' => 'pos_graduacao',
         'pos' => 'pos_graduacao',
+        'psic' => 'psic',
         'uso interno' => 'uso_interno',
         'interno' => 'uso_interno',
         'outro' => 'outro',
