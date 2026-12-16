@@ -40,16 +40,19 @@ class PainelTest extends TestCase
         $this->assertSame('', trim($botao->text()), 'só o ícone');
     }
 
-    // Transferir, Editar e Excluir ficam juntos numa linha no rodapé (Transferir primeiro, os ícones
-    // depois); o cabeçalho só tem o ✕.
-    public function test_transferir_editar_e_excluir_ficam_juntos_no_rodape(): void
+    // Editar, Transferir e Excluir ficam lado a lado numa linha no rodapé, nessa ordem, com os estilos
+    // de sempre (amarelo, secundário, contorno vermelho); Editar e Excluir só com o ícone. O cabeçalho só tem o ✕.
+    public function test_editar_transferir_e_excluir_ficam_juntos_no_rodape(): void
     {
         $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
         $rodape = $this->assertSeletor($html, '[role=dialog] #painel-rodape', 1);
         $this->assertSame(
-            ['Transferir para outro semestre', 'Editar projeto', 'Excluir projeto'],
+            ['Editar projeto', 'Transferir para outro semestre', 'Excluir projeto'],
             $rodape->filter('button[wire\:click=abrir], button[aria-label]')->each(fn ($b) => $b->attr('aria-label') ?? trim(preg_replace('/\s+/', ' ', $b->text()))),
         );
+        $this->assertSeletor($html, '#painel-rodape > button.botao-acao[wire\:click=editar]', 1);
+        $this->assertSeletor($html, '#painel-rodape button.botao-secundario[wire\:click=abrir]', 1);
+        $this->assertSeletor($html, '#painel-rodape > button.botao-perigo[wire\:click=excluir]', 1);
         $this->assertSeletor($html, '#painel-acoes', 0);
         $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1);
         $this->assertSeletor($html, '[role=dialog] button[wire\:click=excluir]', 1);

@@ -24,6 +24,8 @@ class ExclusaoTest extends TestCase
         $botao = $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '#painel-rodape button[wire\:click=excluir]', 1);
         $this->assertSame('Excluir projeto', $botao->attr('aria-label'));
         $this->assertSame('Excluir projeto', $botao->attr('title'));
+        $this->assertStringContainsString('botao-perigo', $botao->attr('class')); // contorno vermelho, só a lixeira
+        $this->assertSame('', trim($botao->text()));
         $this->assertSame('Excluir projeto?', $botao->attr('data-confirmar-titulo'));
         $this->assertSame('Excluir projeto', $botao->attr('data-confirmar-botao'));
         $this->assertNotNull($botao->attr('data-confirmar-perigo'));
