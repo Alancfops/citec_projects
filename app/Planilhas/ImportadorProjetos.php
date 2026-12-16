@@ -46,6 +46,9 @@ class ImportadorProjetos
         'concluido' => 'concluida',
     ];
 
+    // Quem é a linha que ainda falta preencher, para a CITEC reconhecer: o primeiro destes campos que estiver preenchido.
+    private const CAMPOS_DE_QUEM = ['devs_texto', 'aluno_solicitante', 'professor_cliente', 'orientador'];
+
     private const STATUS = [
         'nao iniciado' => 'nao_iniciado',
         'em andamento' => 'em_andamento',
@@ -98,14 +101,20 @@ class ImportadorProjetos
         $colunaFinalidade = array_search('finalidade', $colunas, true);
         $finalidadeVaziaViraTcc = $colunaFinalidade !== false && ColunasProjeto::vazioViraTcc($titulos[$colunaFinalidade]);
         $vistos = [];
+        $tituloDoCampo = []; // campo => título da coluna (a primeira), para dizer o que falta numa linha
         foreach ($colunas as $posicao => $campo) {
             // Coluna repetida: vale a primeira (como na leitura das linhas).
             $rotulo = $campo === null || isset($vistos[$campo]) ? null : ColunasProjeto::rotuloDoCampo($campo, $temTipo);
             if ($rotulo !== null) {
                 $resultado->colunasLidas[] = ['titulo' => $titulos[$posicao], 'campo' => $rotulo];
             }
+            if ($campo !== null) {
+                $tituloDoCampo[$campo] ??= $titulos[$posicao];
+            }
             $vistos[$campo] = true;
         }
+        // A coluna do nome (a que falta) vem primeiro na lista do que falta.
+        $tituloDoCampo = ['nome' => $tituloDoCampo['nome'], ...$tituloDoCampo];
         $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac', ...self::CAMPOS_COMPLETAVEIS, 'finalidade_outro'])
             ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
         $grupos = [];
@@ -123,6 +132,7 @@ class ImportadorProjetos
             if (implode('', $valores) === '') {
                 continue;
             }
+            $lidos = $valores; // como estão na planilha, antes do modelo TCC mover o aluno para Dev(s)
             if ($temTipo) {
                 $tipo = ColunasProjeto::normalizar($valores['tipo'] ?? '');
                 if ($tipo === 'artigo') {
@@ -143,8 +153,15 @@ class ImportadorProjetos
             }
 
             [$item, $mensagens] = $this->interpretar($valores, separarPorE: ! $temTipo);
+            // Sem o nome e sem outro erro, a linha só não foi preenchida por completo: fica na prévia como "faltando".
+            if ($valores['nome'] === '' && array_keys($mensagens) === ['nome']) {
+                $resultado->faltando[] = ['linha' => $numero, 'quem' => $this->quem($lidos),
+                    'faltam' => array_values(array_filter($tituloDoCampo, fn ($titulo, $campo) => $lidos[$campo] === '', ARRAY_FILTER_USE_BOTH))];
+
+                continue;
+            }
             if ($mensagens !== []) {
-                $resultado->erros[] = ['linha' => $numero, 'mensagens' => $mensagens];
+                $resultado->erros[] = ['linha' => $numero, 'mensagens' => array_values($mensagens)];
 
                 continue;
             }
@@ -399,7 +416,19 @@ class ImportadorProjetos
         });
     }
 
-    // [atributos, etapas, nao_finalizado] de uma linha, ou as mensagens de erro dela.
+    // O dev/aluno, o(a) professor(a) ou o orientador de uma linha (o primeiro preenchido), ou null.
+    private function quem(array $valores): ?string
+    {
+        foreach (self::CAMPOS_DE_QUEM as $campo) {
+            if (($valores[$campo] ?? '') !== '') {
+                return $valores[$campo];
+            }
+        }
+
+        return null;
+    }
+
+    // [atributos, etapas, nao_finalizado] de uma linha, ou as mensagens de erro dela (campo => mensagem).
     // $separarPorE: nas planilhas antigas "Arthur e Hugo" são dois devs; no modelo TCC cada célula é
     // um aluno só, e "Ana Silva e Souza" é um nome.
     private function interpretar(array $valores, bool $separarPorE = true): array
@@ -444,14 +473,14 @@ class ImportadorProjetos
             [...Projeto::regras(), 'observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]], Projeto::mensagens());
         foreach ($validador->errors()->messages() as $campo => $lista) {
             $rotulo = ColunasProjeto::ROTULOS[$campo] ?? $campo;
-            $mensagens[] = "{$rotulo}: {$lista[0]}";
+            $mensagens[$campo] = "{$rotulo}: {$lista[0]}";
         }
 
         $status = null;
         if (($valores['status'] ?? '') !== '') {
             $status = self::STATUS[ColunasProjeto::normalizar($valores['status'])] ?? null;
             if ($status === null) {
-                $mensagens[] = "Status: “{$valores['status']}” não é um status válido";
+                $mensagens['status'] = "Status: “{$valores['status']}” não é um status válido";
             }
         }
 
@@ -463,7 +492,7 @@ class ImportadorProjetos
             }
             $estado = self::ESTADOS[ColunasProjeto::normalizar($texto)] ?? null;
             if ($estado === null) {
-                $mensagens[] = Etapa::ROTULOS_NOME[$nome].": “{$texto}” não é um estado válido (use Pendente, Em andamento, Em revisão ou Concluída)";
+                $mensagens["etapa:{$nome}"] = Etapa::ROTULOS_NOME[$nome].": “{$texto}” não é um estado válido (use Pendente, Em andamento, Em revisão ou Concluída)";
             } else {
                 $etapas[$nome] = $estado;
             }

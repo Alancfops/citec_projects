@@ -13,7 +13,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 // Importar planilha no painel do quadro: escolher o semestre e o arquivo → prévia (novos, que vão ser completados, já
-// existentes, erros) → confirmar. Nada é gravado antes da confirmação. O semestre só pode ser um que já existe.
+// existentes, faltando dados, erros) → confirmar. Nada é gravado antes da confirmação. O semestre só pode ser um que já existe.
 class ImportarProjetos extends Component
 {
     use WithFileUploads;
@@ -60,6 +60,10 @@ class ImportarProjetos extends Component
 
     #[Locked]
     public array $errosGerais = [];
+
+    // Linhas ainda sem o nome do projeto: aparecem na prévia com o que falta, não são importadas.
+    #[Locked]
+    public array $faltando = [];
 
     #[Locked]
     public array $colunasIgnoradas = [];
@@ -116,6 +120,7 @@ class ImportarProjetos extends Component
         $this->existentes = $resultado->existentes;
         $this->erros = $resultado->erros;
         $this->errosGerais = $resultado->errosGerais;
+        $this->faltando = $resultado->faltando;
         $this->colunasIgnoradas = $resultado->colunasIgnoradas;
         $this->colunasLidas = $resultado->colunasLidas;
         $this->etapa = 'previa';
@@ -177,7 +182,7 @@ class ImportarProjetos extends Component
     // Mantém o semestre escolhido: quem recomeça costuma importar outra planilha para o mesmo semestre.
     public function recomecar(): void
     {
-        $this->reset('arquivo', 'destinoId', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'colunasIgnoradas', 'colunasLidas', 'importados', 'alterados');
+        $this->reset('arquivo', 'destinoId', 'nomeArquivo', 'novos', 'atualizados', 'existentes', 'erros', 'errosGerais', 'faltando', 'colunasIgnoradas', 'colunasLidas', 'importados', 'alterados');
         $this->etapa = 'escolher';
         $this->resetValidation();
     }

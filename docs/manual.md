@@ -163,6 +163,9 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 ### 4.1 Importar (quem tem "Importar projetos")
 - [ ] Aceita **CSV ou Excel**; escolhe o semestre de destino.
 - [ ] Mostra uma **prévia** (o que entra, o que completa, o que tem erro, colunas ignoradas) antes de gravar.
+- [ ] Linha que **ainda não está preenchida** (ex.: aluno sem título do projeto) não é erro: aparece em **"Ainda
+  faltando dados"**, com o que falta (ex.: TÍTULO, TIPO, ORIENTADOR), e não entra. Preenchida a planilha, basta
+  importar de novo.
 - [ ] Linhas do mesmo projeto viram **um projeto só**.
 - [ ] Projeto que **já existe** ganha só os alunos e matrículas que faltam (reimportar a mesma planilha não duplica
   nem altera nada).

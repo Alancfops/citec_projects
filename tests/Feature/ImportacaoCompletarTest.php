@@ -183,7 +183,8 @@ class ImportacaoCompletarTest extends TestCase
         $resultado = $this->analisar([['Projeto', 'Nome App', 'Curso'], ['', 'Interpretarte', 'Artes'], ['', '', 'Direito']]);
 
         $this->assertSame(['Interpretarte'], array_column(array_column($resultado->novos, 'atributos'), 'nome'));
-        $this->assertSame([['linha' => 3, 'mensagens' => ['Projeto: não pode ficar em branco']]], $resultado->erros);
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame([['linha' => 3, 'quem' => null, 'faltam' => ['Projeto', 'Nome App']]], $resultado->faltando);
     }
 
     public function test_linha_sem_projeto_com_nome_app_completa_o_que_ja_existe(): void
