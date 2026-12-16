@@ -165,6 +165,21 @@ class LembrarDeMimTest extends TestCase
         $this->assertAuthenticatedAs($julia);
     }
 
+    // Voltar pelo cookie conta como acesso (uma vez, quando a sessão é refeita; não a cada página).
+    public function test_voltar_pelo_cookie_registra_o_ultimo_acesso_uma_vez_por_sessao(): void
+    {
+        $julia = Usuario::porEmail('julia.ramos@cesmac.edu.br');
+        $julia->forceFill(['ultimo_acesso_em' => Carbon::now()->subDays(10)])->save();
+        $cookie = $this->cookieDe($julia);
+
+        $this->voltarSoComOCookie($cookie)->assertOk();
+        $this->assertTrue(Carbon::now()->equalTo($julia->refresh()->ultimo_acesso_em));
+
+        $this->travel(5)->minutes();
+        $this->withCookies($cookie)->get(route('raiz'))->assertOk();
+        $this->assertTrue(Carbon::now()->subMinutes(5)->equalTo($julia->refresh()->ultimo_acesso_em));
+    }
+
     public function test_desativar_a_conta_derruba_quem_entrou_com_lembrar(): void
     {
         $julia = Usuario::porEmail('julia.ramos@cesmac.edu.br');
