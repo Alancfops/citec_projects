@@ -102,9 +102,14 @@ class Usuario extends Autenticavel
     // --- Login com a conta CESMAC (SSO) ---
 
     // Usuário CESMAC ou matrícula: minúsculas e sem espaços nas pontas; vazio vira nulo (a coluna é única).
+    // O e-mail institucional vale como o usuário: "alan.farias@cesmac.edu.br" vira "alan.farias". E-mail de
+    // outro domínio fica como está (com o @, que o formato recusa).
     public static function normalizarLoginCesmac(?string $login): ?string
     {
         $login = Str::lower(trim((string) $login));
+        if (str_ends_with($login, '@'.self::DOMINIO)) {
+            $login = Str::beforeLast($login, '@');
+        }
 
         return $login === '' ? null : $login;
     }
@@ -123,6 +128,18 @@ class Usuario extends Autenticavel
         $login = self::normalizarLoginCesmac($login);
 
         return $login === null ? null : self::where('login_cesmac', $login)->first();
+    }
+
+    // A primeira conta achada, na ordem dos logins dados (o "sub" do SSO antes do email).
+    public static function porAlgumLoginCesmac(array $logins): ?self
+    {
+        foreach ($logins as $login) {
+            if ($usuario = self::porLoginCesmac($login)) {
+                return $usuario;
+            }
+        }
+
+        return null;
     }
 
     public function setLoginCesmacAttribute(?string $login): void

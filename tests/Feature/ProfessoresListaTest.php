@@ -125,6 +125,27 @@ class ProfessoresListaTest extends TestCase
         $this->assertSame([['Isabele, Marcos', 'Luiz'], ['Isabele', 'Luiz, Ana']], $atributos);
     }
 
+    public function test_importacao_nao_separa_a_virgula_de_dentro_dos_parenteses_que_nao_sao_de_aluno(): void
+    {
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [
+            ['Projeto', 'Professor(a)'],
+            ['App Coord', 'Ana (coord., CITEC), Bia'],
+        ]);
+
+        $this->assertSame(['Ana (coord., CITEC), Bia', ''],
+            [$resultado->novos[0]['atributos']['professores_texto'], $resultado->novos[0]['atributos']['aluno_solicitante'] ?? '']);
+
+        $importador->importar($this->quadro(), $resultado->novos);
+
+        $this->assertSame(['Ana (coord., CITEC)', 'Bia'], Projeto::where('nome', 'App Coord')->sole()->professor_cliente);
+    }
+
+    public function test_professores_texto_nao_separa_dentro_dos_parenteses(): void
+    {
+        $this->assertSame(['Ana (coord.; CITEC)', 'Bia'], Projeto::professoresDoTexto('Ana (coord.; CITEC), Bia'));
+    }
+
     public function test_importacao_junta_os_professores_das_linhas_do_mesmo_projeto(): void
     {
         $resultado = (new ImportadorProjetos)->analisar($this->quadro(), [

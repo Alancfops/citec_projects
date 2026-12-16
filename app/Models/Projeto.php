@@ -244,7 +244,7 @@ class Projeto extends Model
             'orientador' => ['nullable', 'string', 'max:255'],
             'logins_texto' => ['nullable', 'string', 'max:2000', function (string $campo, mixed $valor, \Closure $falhar) {
                 if ($invalidos = self::errosNosLogins((string) $valor)) {
-                    $falhar('tem login que não é matrícula nem usuário CESMAC: '.implode(', ', $invalidos));
+                    $falhar('tem login que não é matrícula, usuário nem e-mail @'.Usuario::DOMINIO.': '.implode(', ', $invalidos));
                 }
             }],
         ];
@@ -598,9 +598,10 @@ class Projeto extends Model
     }
 
     // Vírgula, ponto e vírgula ou quebra de linha separam as pessoas; "Ana e Bia" é um nome só (como na migração).
+    // Dentro de parênteses não separa: "Ana (coord., CITEC)" é uma pessoa.
     public static function professoresDoTexto(?string $texto): array
     {
-        return array_values(array_filter(array_map('trim', preg_split('/[,;\r\n]+/', (string) $texto)), fn ($nome) => $nome !== ''));
+        return array_values(array_filter(array_map('trim', preg_split('/[,;\r\n]+(?![^(]*\))/u', (string) $texto)), fn ($nome) => $nome !== ''));
     }
 
     protected function professoresTexto(): Attribute

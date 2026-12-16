@@ -31,6 +31,9 @@ class SsoCesmac
 
     public const SESSAO_LOGIN = 'login_cesmac';
 
+    // Se a pessoa marcou "lembrar de mim" antes de ir ao SSO (vale uma vez, como o state).
+    public const SESSAO_LEMBRAR = 'sso_cesmac_lembrar';
+
     private const CACHE_JWKS = 'sso_cesmac_jwks';
 
     private const SEGUNDOS_JWKS = 3600;
@@ -46,10 +49,11 @@ class SsoCesmac
     }
 
     // Abre a sessão de quem entrou pelo SSO (ou pelo "Entrar como" local). A marca na sessão dispensa a
-    // troca da senha temporária: essa pessoa não entra com senha daqui.
-    public static function abrirSessao(Usuario $usuario, Request $request): void
+    // troca da senha temporária: essa pessoa não entra com senha daqui. $lembrar: "lembrar de mim" (cookie de
+    // 30 dias, config/auth.php).
+    public static function abrirSessao(Usuario $usuario, Request $request, bool $lembrar = false): void
     {
-        Auth::login($usuario);
+        Auth::login($usuario, $lembrar);
         $request->session()->regenerate();
         $request->session()->put(self::SESSAO_LOGIN, true);
         $usuario->registrarAcesso();
@@ -74,8 +78,10 @@ class SsoCesmac
         ]);
     }
 
-    // Troca o código pelo token, confere o token e devolve o "sub" (usuário ou matrícula, como veio).
-    public function loginDoCodigo(string $codigo, string $verificador): string
+    // Troca o código pelo token, confere o token e devolve os logins em que a conta pode estar, na ordem em
+    // que valem: o "sub" (usuário, matrícula ou e-mail institucional, como veio) e depois o "email" do token, se
+    // for @cesmac.edu.br. Os dois saem do token já conferido (nada do "user" solto).
+    public function loginsDoCodigo(string $codigo, string $verificador): array
     {
         try {
             $claims = $this->verificar($this->trocarCodigo($codigo, $verificador));
@@ -88,7 +94,10 @@ class SsoCesmac
             throw new SsoCesmacFalhou('token sem "sub"');
         }
 
-        return $sub;
+        // O preferred_username fica de fora: a pessoa pode conseguir editá-lo no SSO.
+        $email = $claims->email ?? null;
+
+        return is_string($email) && Usuario::emailAcademico($email) ? [$sub, $email] : [$sub];
     }
 
     private function trocarCodigo(string $codigo, string $verificador): string

@@ -72,12 +72,20 @@ class PlanilhaMatriculasTest extends TestCase
         $this->assertCount(1, $resultado->existentes);
     }
 
+    public function test_email_cesmac_na_coluna_matriculas_vira_o_login(): void
+    {
+        $resultado = $this->analisar([['Projeto', 'Matrículas'], ['App novo', 'Alan.Farias@cesmac.edu.br; 2021104455']]);
+
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame('alan.farias, 2021104455', $resultado->novos[0]['atributos']['logins_texto']);
+    }
+
     public function test_matricula_invalida_vira_erro_da_linha(): void
     {
         $resultado = $this->analisar([['Projeto', 'Matrículas'], ['App novo', '2021104455, ana@cesmac']]);
 
         $this->assertSame([], $resultado->novos);
-        $this->assertSame(['Matrículas: tem login que não é matrícula nem usuário CESMAC: ana@cesmac'], $resultado->erros[0]['mensagens']);
+        $this->assertSame(['Matrículas: tem login que não é matrícula, usuário nem e-mail @cesmac.edu.br: ana@cesmac'], $resultado->erros[0]['mensagens']);
     }
 
     public function test_sem_a_permissao_de_matriculas_a_coluna_e_ignorada(): void
