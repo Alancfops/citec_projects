@@ -51,7 +51,7 @@ class PermissoesTest extends TestCase
 
         $professora = Usuario::porEmail('ana.souza@cesmac.edu.br');
         $this->assertTrue($professora->pode('mudar_etapas'));
-        $this->assertFalse($professora->pode('excluir_projetos'));
+        $this->assertFalse($professora->pode('transferir_projetos'));
 
         $visitante = $this->visitante();
         $this->assertTrue($visitante->pode('ver_quadro'));
@@ -177,14 +177,14 @@ class PermissoesTest extends TestCase
 
     // --- Perfis prontos ---
 
-    public function test_professora_muda_etapas_mas_nao_exclui(): void
+    // Desde 16/12/2026 a professora também cria, edita e exclui (ver ProfessoraEditaTest); transferir continua com a CITEC.
+    public function test_professora_muda_etapas_mas_nao_transfere(): void
     {
         $this->entrarComo('ana.souza@cesmac.edu.br');
         $projeto = $this->projeto();
 
         Livewire::test(QuadroProjetos::class)->call('moverProjeto', $projeto->id, 'concluido')->assertOk();
         $this->assertSame('concluido', $projeto->fresh()->status);
-        Livewire::withQueryParams(['projeto' => $projeto->id])->test(QuadroProjetos::class)->call('excluir')->assertForbidden();
-        $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '[role=dialog] button[wire\:click=excluir]', 0);
+        Livewire::test(TransferirProjeto::class, ['projeto' => $projeto])->assertForbidden();
     }
 }

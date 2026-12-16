@@ -184,7 +184,7 @@
               </label>
             @endforeach
 
-            {{-- Balanço de hash (só quem edita projetos): separado dos status por um fio, mesmo estilo de chip. --}}
+            {{-- Balanço de hash (só a CITEC): separado dos status por um fio, mesmo estilo de chip. --}}
             @if ($concluidosSemHash !== null)
               <span aria-hidden="true" class="mx-0.5 h-5 w-px self-center bg-slate-200"></span>
               <label class="group relative shrink-0">

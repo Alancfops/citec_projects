@@ -12,7 +12,7 @@ use Livewire\Component;
 
 // Hash do projeto (janela do projeto, coluna da esquerda): texto livre, editável no lugar, para consulta interna
 // e para o balanço de quais projetos concluídos já geraram hash. Só aparece com o status Concluído e só para
-// quem edita projetos; reaberto, o hash continua gravado e só fica escondido.
+// a CITEC (Gate hash); reaberto, o hash continua gravado e só fica escondido.
 class HashProjeto extends Component
 {
     use ConfereAcessoAoProjeto;
@@ -35,7 +35,7 @@ class HashProjeto extends Component
 
     public function editar(): void
     {
-        $this->authorize('editar_projetos');
+        $this->authorize('hash');
         $this->hash = $this->projeto->hash;
         $this->editando = true;
     }
@@ -49,7 +49,7 @@ class HashProjeto extends Component
 
     public function salvar(): void
     {
-        $this->authorize('editar_projetos');
+        $this->authorize('hash');
         $hash = trim((string) $this->hash);
         $this->hash = $hash === '' ? null : $hash;
         $this->validate(['hash' => ['nullable', 'string', 'max:'.self::MAXIMO]], [], ['hash' => 'hash']);
@@ -81,10 +81,10 @@ class HashProjeto extends Component
         }
     }
 
-    // Concluído e a conta edita projetos.
+    // Concluído e a conta é da CITEC (Gate hash).
     private function visivel(): bool
     {
-        return $this->projeto->status === 'concluido' && Gate::allows('editar_projetos');
+        return $this->projeto->status === 'concluido' && Gate::allows('hash');
     }
 
     // A propriedade vai no estado do componente (HTML da página): o hash só sai do servidor quando a seção aparece.

@@ -111,7 +111,7 @@ class ImportarProjetos extends Component
 
         $extensao = strtolower($this->arquivo->getClientOriginalExtension());
         $resultado = $importador->analisar($destino, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao),
-            comMatriculas: Gate::allows('editar_projetos'), por: auth()->user());
+            comMatriculas: Gate::allows('matriculas'), por: auth()->user());
 
         $this->destinoId = $destino->id;
         $this->nomeArquivo = $this->arquivo->getClientOriginalName();

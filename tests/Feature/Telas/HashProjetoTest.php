@@ -9,8 +9,8 @@ use App\Models\Usuario;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Hash do projeto (14/12/2026): texto livre na janela do projeto, só com o status Concluído e só para quem
-// edita projetos. Reaberto, o hash fica guardado e só some da tela.
+// Hash do projeto (14/12/2026): texto livre na janela do projeto, só com o status Concluído e só para
+// a CITEC (Gate hash). Reaberto, o hash fica guardado e só some da tela.
 class HashProjetoTest extends TestCase
 {
     private const SECAO = '[data-hash-projeto]';
@@ -150,7 +150,7 @@ class HashProjetoTest extends TestCase
         $this->assertSame('guardado', $projeto->fresh()->hash);
     }
 
-    public function test_sem_editar_projetos_nao_ve_nem_salva(): void
+    public function test_fora_da_citec_nao_ve_nem_salva(): void
     {
         $projeto = $this->concluido();
         $projeto->update(['hash' => 'segredo', 'logins_texto' => '2021104455']);

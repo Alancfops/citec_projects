@@ -80,11 +80,13 @@
       @include('projetos.campo-texto', ['campo' => 'orientador', 'rotulo' => 'Orientador', 'dica' => null, 'valor' => $orientador])
 
       {{-- Quem entra pelo login acadêmico com o perfil Desenvolvedor ou Cliente vê só os projetos com o login dele. --}}
+      @can('matriculas')
       <div class="sm:col-span-2">
         @include('projetos.campo-texto', ['campo' => 'logins_texto', 'rotulo' => 'Acesso CESMAC',
           'dica' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só este projeto.',
           'valor' => $logins_texto])
       </div>
+      @endcan
 
       @unless ($projeto)
       {{-- Só no projeto novo: vira o primeiro recado das observações. --}}

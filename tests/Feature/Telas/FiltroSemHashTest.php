@@ -9,7 +9,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 // Filtro "Concluídos sem hash" (14/12/2026): o balanço de quais concluídos ainda não têm hash, direto no quadro.
-// Só para quem edita projetos; para os outros o valor é ignorado, como um status desconhecido.
+// Só para a CITEC (Gate hash, 16/12/2026); para os outros o valor é ignorado, como um status desconhecido.
 class FiltroSemHashTest extends TestCase
 {
     // 2026.2 tem dois concluídos: "Identifica foto" (ganha hash aqui) e "Frontend acessível...".
@@ -28,9 +28,9 @@ class FiltroSemHashTest extends TestCase
         return $this->assertSeletor($html, '#projetos-linhas a', null)->each(fn ($no) => trim($no->filter('span')->first()->text()));
     }
 
-    private function entrarSemEditarProjetos(): void
+    private function entrarForaDaCitec(): void
     {
-        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: vê e exporta, não edita
+        $this->entrarComo('ana.souza@cesmac.edu.br'); // Professora de TCC: edita projetos, mas o hash é só da CITEC
     }
 
     private function exportarCsv(array $filtros): array
@@ -74,9 +74,9 @@ class FiltroSemHashTest extends TestCase
             ->assertViewHas('contagens', fn (array $contagens) => array_keys($contagens) === Projeto::STATUS);
     }
 
-    public function test_sem_editar_projetos_o_filtro_e_ignorado_e_a_contagem_nao_vem(): void
+    public function test_fora_da_citec_o_filtro_e_ignorado_e_a_contagem_nao_vem(): void
     {
-        $this->entrarSemEditarProjetos();
+        $this->entrarForaDaCitec();
         $todos = $this->nomes('/');
 
         $this->assertSame($todos, $this->nomes('/?status=concluido_sem_hash'));
@@ -92,14 +92,14 @@ class FiltroSemHashTest extends TestCase
         return $janela->filter('input[type=radio][value='.Projeto::FILTRO_SEM_HASH.']')->count();
     }
 
-    public function test_janela_do_celular_mostra_o_filtro_para_quem_edita(): void
+    public function test_janela_do_celular_mostra_o_filtro_para_a_citec(): void
     {
         $this->assertSame(1, $this->radiosSemHashNoCelular());
     }
 
-    public function test_janela_do_celular_nao_mostra_o_filtro_sem_editar_projetos(): void
+    public function test_janela_do_celular_nao_mostra_o_filtro_fora_da_citec(): void
     {
-        $this->entrarSemEditarProjetos();
+        $this->entrarForaDaCitec();
 
         $this->assertSame(0, $this->radiosSemHashNoCelular());
     }
@@ -112,9 +112,9 @@ class FiltroSemHashTest extends TestCase
         $this->assertSame([self::SEM_HASH], array_column(array_slice($linhas, 2), 1));
     }
 
-    public function test_exportacao_sem_editar_projetos_ignora_o_filtro(): void
+    public function test_exportacao_fora_da_citec_ignora_o_filtro(): void
     {
-        $this->entrarSemEditarProjetos();
+        $this->entrarForaDaCitec();
         $semFiltro = $this->exportarCsv([]);
 
         $this->assertSame($semFiltro, $this->exportarCsv(['status' => Projeto::FILTRO_SEM_HASH]));
@@ -129,9 +129,9 @@ class FiltroSemHashTest extends TestCase
         $this->assertSame([self::SEM_HASH], $nomes);
     }
 
-    public function test_busca_geral_sem_editar_projetos_ignora_o_filtro(): void
+    public function test_busca_geral_fora_da_citec_ignora_o_filtro(): void
     {
-        $this->entrarSemEditarProjetos();
+        $this->entrarForaDaCitec();
         $busca = fn (string $status) => Livewire::test(BuscaProjetos::class, ['quadro' => $this->quadroDoSemestre('2026.2')])
             ->set('escopo', 'semestre')->set('status', $status)->viewData('projetos')->pluck('nome')->all();
 

@@ -9,6 +9,7 @@ use App\Models\Quadro;
 use App\Models\Recado;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -27,6 +28,13 @@ class FormularioProjeto extends Component
 
     private const CAMPOS = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
+
+    // Matrículas são só da CITEC (Gate matriculas): para os outros o campo não carrega (não vai no estado do
+    // componente), não valida e não grava — o valor salvo no projeto fica como está.
+    private function campos(): array
+    {
+        return Gate::allows('matriculas') ? self::CAMPOS : array_values(array_diff(self::CAMPOS, ['logins_texto']));
+    }
 
     #[Locked]
     public Quadro $quadro;
@@ -68,7 +76,7 @@ class FormularioProjeto extends Component
         $this->etapa = Etapa::destinoValido($etapa) ? $etapa : Etapa::NOMES[0];
 
         if ($projeto) {
-            foreach (self::CAMPOS as $campo) {
+            foreach ($this->campos() as $campo) {
                 $this->{$campo} = $projeto->{$campo};
             }
         }
@@ -76,13 +84,15 @@ class FormularioProjeto extends Component
 
     public function salvar(): void
     {
-        foreach (Projeto::normalizarEntrada($this->only(self::CAMPOS)) as $campo => $valor) {
+        $campos = $this->campos();
+        foreach (Projeto::normalizarEntrada($this->only($campos)) as $campo => $valor) {
             $this->{$campo} = $valor;
         }
 
         $novo = ! $this->projeto;
         $this->observacao = $novo ? trim((string) $this->observacao) : '';
-        $regras = Projeto::regras($this->quadro, $this->projeto) + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
+        $regras = array_intersect_key(Projeto::regras($this->quadro, $this->projeto), array_flip($campos))
+            + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
 
         try {
             $dados = $this->validate($regras, Projeto::mensagens());

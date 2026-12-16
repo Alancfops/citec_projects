@@ -71,7 +71,7 @@ class Projeto extends Model
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
     public const FILTRO_SEM_FINALIDADE = 'nenhuma';
 
-    // Valor extra do filtro de status: concluídos ainda sem hash (o balanço). Só para quem edita projetos.
+    // Valor extra do filtro de status: concluídos ainda sem hash (o balanço). Só para a CITEC (Gate hash).
     public const FILTRO_SEM_HASH = 'concluido_sem_hash';
 
     public const ROTULO_FILTRO_SEM_HASH = 'Concluídos sem hash';
@@ -325,10 +325,10 @@ class Projeto extends Model
         }
     }
 
-    // O status do filtro que a conta pode usar: sem editar projetos, "concluídos sem hash" vira nenhum (mostra todos).
+    // O status do filtro que a conta pode usar: fora da CITEC (Gate hash), "concluídos sem hash" vira nenhum (mostra todos).
     public static function filtroDeStatusPara(?string $status, ?Usuario $usuario): ?string
     {
-        return $status === self::FILTRO_SEM_HASH && ! $usuario?->can('editar_projetos') ? null : $status;
+        return $status === self::FILTRO_SEM_HASH && ! $usuario?->can('hash') ? null : $status;
     }
 
     public function scopeComFinalidades(Builder $query, ?array $finalidades): void

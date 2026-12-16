@@ -22,11 +22,11 @@ class ColunasProjeto
         'orientador' => 'Orientador',
     ];
 
-    // Matrículas e usuários CESMAC com acesso ao projeto: só na planilha de quem edita projetos (dado pessoal),
+    // Matrículas e usuários CESMAC com acesso ao projeto: só na planilha da CITEC (Gate matriculas; dado pessoal),
     // antes da última coluna.
     public const MATRICULAS = 'Matrículas';
 
-    // Hash do projeto: na exportação de quem edita projetos, logo depois das Matrículas. Não entra no modelo
+    // Hash do projeto: na exportação da CITEC (Gate hash), logo depois das Matrículas. Não entra no modelo
     // de importação e a importação não lê (ver SINONIMOS).
     public const HASH = 'Hash';
 
@@ -58,7 +58,7 @@ class ColunasProjeto
         ['coluna' => 'Tipo', 'obrigatoria' => false, 'tambem' => '', 'valores' => 'Planilha de TCC: Projeto ou Artigo; os artigos ficam de fora.'],
     ];
 
-    // O guia da tela de importar: sem a linha das matrículas para quem não edita projetos (a coluna é ignorada).
+    // O guia da tela de importar: sem a linha das matrículas fora da CITEC (a coluna é ignorada).
     public static function guia(bool $comMatriculas): array
     {
         return array_values(array_filter(self::GUIA, fn (array $coluna) => $comMatriculas || $coluna['coluna'] !== self::MATRICULAS));

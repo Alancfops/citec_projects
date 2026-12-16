@@ -57,8 +57,9 @@ class PreviaAcessos
 
         return [
             ['id' => 'citec', 'nome' => 'CITEC', 'cor' => 'azul', 'travado' => true, 'permissoes' => array_keys(self::PERMISSOES)],
+            // Alimenta o sistema (16/12/2026): cria, edita e exclui projetos; transferir e semestres ficam com a CITEC.
             ['id' => 'professora', 'nome' => 'Professora de TCC', 'cor' => 'amarelo', 'travado' => false,
-                'permissoes' => ['ver_quadro', 'mudar_etapas', ...$etapas, 'importar', 'exportar', ...$gerais]],
+                'permissoes' => ['ver_quadro', 'mudar_etapas', ...$etapas, 'importar', 'exportar', 'editar_projetos', 'excluir_projetos', ...$gerais]],
             ['id' => 'design', 'nome' => 'Equipe de design', 'cor' => 'verde', 'travado' => false,
                 'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', ...$gerais]],
             ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,

@@ -53,7 +53,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              @foreach (\App\Planilhas\ColunasProjeto::guia(Gate::allows('editar_projetos')) as $coluna)
+              @foreach (\App\Planilhas\ColunasProjeto::guia(Gate::allows('matriculas')) as $coluna)
                 <tr class="max-sm:block max-sm:py-2" wire:key="guia-{{ $loop->index }}">
                   <th scope="row" class="py-2 pr-3 align-top font-normal max-sm:block max-sm:py-0 sm:w-2/5">
                     <span class="font-semibold text-slate-900">{{ $coluna['coluna'] }}</span>
