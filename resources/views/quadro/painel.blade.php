@@ -6,8 +6,6 @@
   @php
     $detalhe = $aberto && $painel === '';
     $titulo = match ($painel) { 'novo' => 'Novo projeto', 'editar' => 'Editar projeto', 'importar' => 'Importar projetos', default => $aberto->nome };
-    $atual = $detalhe ? $aberto->etapaAtual() : null;
-    $concluidas = $detalhe ? $aberto->etapasConcluidas() : 0;
     $importar = $painel === 'importar';
   @endphp
   <div class="fixed inset-0 z-40 flex justify-center {{ $importar ? 'items-center p-4' : 'items-stretch sm:items-center' }} sm:p-6" data-trava-rolagem wire:key="painel-{{ $painel }}-{{ $aberto?->id }}"
@@ -20,11 +18,8 @@
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">
             <span class="sobretitulo tabular-nums">{{ $painel === 'importar' ? 'Arquivos' : "Semestre {$quadro}" }}</span>
-            @if ($detalhe && $aberto->rotuloFinalidade())
-              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600">{{ $aberto->rotuloFinalidade() }}</span>
-            @endif
-            @if ($detalhe && $aberto->quadroOrigem)
-              <span class="rounded bg-accent-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-accent-800">Transferido de {{ $aberto->quadroOrigem->semestre }}</span>
+            @if ($detalhe)
+              @include('projetos.detalhe-selos', ['projeto' => $aberto])
             @endif
           </div>
           <button type="button" x-ref="fechar" wire:click="fecharPainel" aria-label="Fechar" class="botao-icone -mt-2 -mr-2">
@@ -34,24 +29,8 @@
 
         <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $titulo }}</h2>
 
-        {{-- Nome do app em selo logo abaixo do título; o texto quebra (até 120 caracteres) em vez de estourar a janela. --}}
-        @if ($detalhe && filled($aberto->nome_app))
-          <p id="painel-nome-app" class="mt-2 inline-flex max-w-full items-start gap-1.5 rounded-md bg-primary-50 px-2 py-1 text-[0.8125rem] leading-snug font-bold text-primary-700">
-            <svg aria-hidden="true" class="mt-0.5 size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.8"/><path d="M7 12.25h2" stroke-linecap="round"/></svg>
-            <span class="min-w-0 break-words"><span class="font-semibold">App:</span> {{ $aberto->nome_app }}</span>
-          </p>
-        @endif
-
         @if ($detalhe)
-          <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <span class="shrink-0 text-[0.8125rem] font-semibold text-slate-700">{{ $atual ? "Etapa atual: {$atual->rotuloNome()}" : 'Todas as etapas concluídas' }}</span>
-            <div class="flex h-1.5 flex-1 gap-1" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuenow="{{ $concluidas }}" aria-valuemax="{{ count(\App\Models\Etapa::NOMES) }}">
-              @foreach ($aberto->etapas as $etapa)
-                <span class="flex-1 rounded-full {{ $etapa->estado === 'pendente' ? 'bg-slate-200' : \App\Support\Cores::ponto($etapa->estado) }}"></span>
-              @endforeach
-            </div>
-            <span class="shrink-0 text-[0.8125rem] text-slate-600 tabular-nums">{{ $concluidas }} de {{ count(\App\Models\Etapa::NOMES) }} concluídas</span>
-          </div>
+          @include('projetos.detalhe-resumo', ['projeto' => $aberto])
         @elseif ($painel === 'novo')
           <p class="mt-1 text-[0.8125rem] text-slate-600">Entra no semestre {{ $quadro }}; escolha a etapa em que ele começa.</p>
         @elseif ($painel === 'importar')
@@ -69,19 +48,12 @@
         @else
           <div class="grid gap-5 lg:grid-cols-2">
             <div class="flex min-w-0 flex-col gap-5">
-              <div class="rounded-lg border border-slate-200 bg-white p-4">
-                @include('projetos.status', ['projeto' => $aberto])
-              </div>
-              <livewire:etapas-projeto :projeto="$aberto" :key="'etapas-resumo-'.$aberto->id" />
-              <livewire:hash-projeto :projeto="$aberto" :key="'hash-'.$aberto->id" />
-              <livewire:observacao-projeto :projeto="$aberto" :key="'observacao-'.$aberto->id" />
+              @include('projetos.detalhe-principal', ['projeto' => $aberto])
             </div>
 
             {{-- Anexos na coluna da direita: as duas colunas ficam com alturas parecidas, sem vão acima dos botões. --}}
             <div class="flex min-w-0 flex-col gap-5">
-              @include('projetos.campos', ['projeto' => $aberto])
-              <livewire:anexos-projeto :projeto="$aberto" :key="'anexos-'.$aberto->id" />
-              <livewire:confirmacoes-cliente :projeto="$aberto" :key="'confirmacoes-'.$aberto->id" />
+              @include('projetos.detalhe-dados', ['projeto' => $aberto])
               @canany(['editar_projetos', 'transferir_projetos'])
                 <div class="mt-auto flex flex-col gap-2 sm:flex-row sm:items-start">
                   @can('editar_projetos')

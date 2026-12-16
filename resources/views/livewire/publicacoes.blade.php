@@ -12,6 +12,8 @@
   $filtrado = $semestreFiltrado !== null || $q !== '';
   $contagem = fn (int $n) => $n === 1 ? '1 projeto concluído' : "{$n} projetos concluídos";
   $parametros = array_filter(['semestre' => $semestreFiltrado?->id, 'q' => $q !== '' ? $q : null]);
+  // Link do nome: abre o detalhe por cima da aba mantendo filtros e página (sem JS, recarrega na mesma tela).
+  $paginaAtual = (int) $page > 1 ? ['page' => (int) $page] : [];
   $descricaoFiltros = collect([
       $semestreFiltrado ? "semestre {$semestreFiltrado->semestre}" : null,
       $q !== '' ? "busca “{$q}”" : null,
@@ -30,7 +32,8 @@
      um foi publicado (Android, iOS, Web) e registrado no INPI. Mesma moldura do painel de dados. Edição por
      linha: "Editar" abre, no lugar das quatro situações, as listas de seleção (motivo e número só aparecem
      quando a situação pede); Salvar/Cancelar fecham. Filtros (semestre e busca) na URL; a exportação segue
-     os filtros da tela. --}}
+     os filtros da tela. O nome do projeto abre o detalhe (?projeto=) por cima da aba, na mesma janela do quadro,
+     sem editar/transferir/excluir. --}}
 <div class="flex min-h-dvh" x-data="{ menu: false, novoSemestre: false, exportar: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false; exportar = false">
   @include('partials.menu-lateral', ['area' => 'publicacoes'])
 
@@ -186,7 +189,8 @@
                      class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-4 lg:items-start lg:rounded-none lg:border-0 lg:border-b lg:px-5 lg:py-3.5 lg:last:border-b-0 {{ $colunas }} {{ $emEdicao ? 'border-primary-300 bg-primary-50 shadow-[inset_3px_0_0_var(--color-primary)]' : 'border-slate-200 bg-white' }}">
               <div class="col-span-2 flex min-w-0 items-start justify-between gap-3 lg:contents">
                 <h2 id="publicacao-{{ $projeto->id }}-nome" class="min-w-0 text-sm leading-snug font-bold lg:pt-0.5">
-                  <a href="{{ route('projetos.show', $projeto) }}" class="text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $projeto->nome }}</a>
+                  <a href="{{ route('publicacoes', [...$parametros, ...$paginaAtual, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
+                     aria-haspopup="dialog" class="text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $projeto->nome }}</a>
                 </h2>
                 <p class="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums lg:self-start lg:justify-self-start lg:border-0 lg:bg-transparent lg:px-0 lg:text-[0.8125rem] lg:font-semibold lg:text-slate-700">
                   <span class="sr-only">Semestre </span>{{ $projeto->quadro->semestre }}
@@ -275,4 +279,50 @@
     </section>
   </main>
   </div>
+
+  {{-- Detalhe do projeto por cima da aba: a mesma janela do detalhe no quadro (tela toda no celular, centrada
+       e em duas colunas no computador). Fecha com ✕, Esc ou clique no fundo; "Abrir no quadro" leva à página
+       do projeto. --}}
+  @if ($aberto)
+    <div class="fixed inset-0 z-40 flex items-stretch justify-center sm:items-center sm:p-6" data-trava-rolagem wire:key="painel-publicacao-{{ $aberto->id }}"
+         x-data x-init="$nextTick(() => $refs.fechar.focus({ preventScroll: true }))"
+         x-on:keydown.escape.window="$wire.fecharPainel()">
+      <div class="absolute inset-0 bg-slate-950/50" wire:click="fecharPainel" aria-hidden="true"></div>
+      <aside id="painel-publicacao" role="dialog" aria-modal="true" aria-labelledby="painel-titulo"
+             class="relative flex w-full flex-col overflow-y-auto overscroll-contain bg-slate-50 shadow-[0_24px_64px_rgba(15,23,43,0.25)] sm:max-h-[calc(100dvh-3rem)] sm:max-w-5xl sm:rounded-lg sm:border sm:border-slate-200">
+        <div class="border-b border-slate-200 bg-white px-6 pt-5 pb-4 sm:px-7">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="sobretitulo tabular-nums">Semestre {{ $aberto->quadro->semestre }}</span>
+              @include('projetos.detalhe-selos', ['projeto' => $aberto])
+            </div>
+            <button type="button" x-ref="fechar" wire:click="fecharPainel" aria-label="Fechar" class="botao-icone -mt-2 -mr-2">
+              <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+            </button>
+          </div>
+
+          <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $aberto->nome }}</h2>
+          @include('projetos.detalhe-resumo', ['projeto' => $aberto])
+        </div>
+
+        <div class="px-6 py-5 sm:px-7">
+          <div class="grid gap-5 lg:grid-cols-2">
+            <div class="flex min-w-0 flex-col gap-5">
+              @include('projetos.detalhe-principal', ['projeto' => $aberto, 'somenteLeitura' => true])
+            </div>
+            <div class="flex min-w-0 flex-col gap-5">
+              @include('projetos.detalhe-dados', ['projeto' => $aberto])
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-auto flex border-t border-slate-200 bg-white px-6 py-4 sm:justify-end sm:px-7">
+          <a id="abrir-no-quadro" href="{{ route('projetos.show', $aberto) }}" class="botao-secundario w-full sm:w-auto">
+            Abrir no quadro
+            <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10m0 0-4-4m4 4-4 4"/></svg>
+          </a>
+        </div>
+      </aside>
+    </div>
+  @endif
 </div>
