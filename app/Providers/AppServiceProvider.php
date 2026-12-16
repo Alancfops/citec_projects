@@ -5,6 +5,10 @@ namespace App\Providers;
 use App\Http\Middleware\VerificarConta;
 use App\Models\Usuario;
 use App\Support\PreviaAcessos;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -44,6 +48,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('ver_painel_dados', fn (Usuario $usuario) => $usuario->ehCitec());
         // Publicações (lojas, web e registro no INPI dos concluídos): só o perfil CITEC, inclusive a exportação.
         Gate::define('ver_publicacoes', fn (Usuario $usuario) => $usuario->ehCitec());
+
+        // Quem volta pelo cookie do "Lembre de mim" também conta como acesso. O guard só refaz a sessão pelo
+        // cookie (e dispara o Login com viaRemember) uma vez; depois o usuário vem da sessão. Os logins explícitos
+        // (senha, SSO) já registram o acesso por conta própria.
+        Event::listen(Login::class, function (Login $evento) {
+            $guard = Auth::guard($evento->guard);
+            if ($guard instanceof SessionGuard && $guard->viaRemember() && $evento->user instanceof Usuario) {
+                $evento->user->registrarAcesso();
+            }
+        });
 
         // As ações do Livewire passam pela mesma verificação da conta que a página.
         Livewire::addPersistentMiddleware([VerificarConta::class]);

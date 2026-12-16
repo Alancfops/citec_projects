@@ -48,13 +48,13 @@ class Projeto extends Model
 
     private const PROFESSORES_SQL = "array_to_string(projetos.professor_cliente, ', ')";
 
-    // O título exibido onde o nome do app aparece no lugar do nome (aba Publicações).
+    // O título que as telas mostram: o nome do app quando existe, senão o nome (ordenação por "nome").
     private const TITULO_SQL = "coalesce(nullif(projetos.nome_app, ''), projetos.nome)";
 
     private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', self::PROFESSORES_SQL, self::DEVS_SQL];
 
     private const COLUNAS_ORDENACAO_SQL = [
-        'nome' => 'projetos.nome',
+        'nome' => self::TITULO_SQL,
         'professor' => self::PROFESSORES_SQL,
         'devs' => self::DEVS_SQL,
     ];
