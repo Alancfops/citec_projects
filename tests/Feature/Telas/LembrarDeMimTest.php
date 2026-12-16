@@ -59,6 +59,30 @@ class LembrarDeMimTest extends TestCase
         return $this->withCookies($cookie)->get(route('raiz'));
     }
 
+    // --- Tela ---
+
+    // A caixa fica embaixo dos dois jeitos de entrar, com a label clicável e a explicação ligada a ela; o botão
+    // "Entrar com CESMAC" troca o href para ?lembrar=1 enquanto ela estiver marcada.
+    public function test_tela_de_entrar_tem_a_caixa_para_os_dois_jeitos(): void
+    {
+        $html = $this->get(route('login'))->assertOk()->getContent();
+
+        $this->assertSeletor($html, 'label[for=lembrar] input#lembrar[type=checkbox][wire\:model=lembrar][aria-describedby=lembrar-explica]', 1);
+        $this->assertSeletor($html, '#lembrar-explica', 1, '/email e senha e para o login CESMAC/');
+        $this->assertSeletor($html, '#cartao-login #lembrar', 0, 'fora do formulário de senha, vale para os dois');
+        $cesmac = $this->assertSeletor($html, 'a#entrar-cesmac', 1);
+        $this->assertSame(route('login.cesmac'), $cesmac->attr('href'));
+        $this->assertStringContainsString('$wire.lembrar', $cesmac->attr('x-bind:href'));
+        $this->assertStringContainsString('lembrar=1', $cesmac->attr('x-bind:href'));
+    }
+
+    public function test_senha_nova_do_esqueci_tambem_tem_a_caixa(): void
+    {
+        $html = Livewire::test(Entrar::class)->set('etapa', 'nova-senha')->set('lembrar', true)->html();
+
+        $this->assertSeletor($html, '#cartao-nova-senha input#lembrar[wire\:model=lembrar]', 1);
+    }
+
     // --- E-mail e senha ---
 
     public function test_lembrar_comeca_desmarcado_e_sem_ele_nao_ha_cookie(): void

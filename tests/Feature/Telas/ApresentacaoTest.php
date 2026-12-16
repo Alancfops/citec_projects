@@ -135,15 +135,40 @@ class ApresentacaoTest extends TestCase
         $this->assertStringNotContainsString('wire:poll', $html);
     }
 
-    // Tela grande (monitor 2K/4K) mostra 15 cartões por página (5×3) em vez de 8 (4×2): menos páginas.
-    public function test_tela_grande_mostra_mais_cartoes_por_pagina(): void
+    // Cartões por página conforme a tela (o Alpine escolhe o modo): TV deitada 8 (4×2), tela grande 15 (5×3),
+    // TV em pé 8 (2×4), celular 3 (1×3; 2 se for baixo) e tela baixa 3 (3×1). A grade de cada modo vem do CSS.
+    public function test_cartoes_por_pagina_conforme_a_tela(): void
     {
-        $mural = $this->assertSeletor($this->pagina(), '[data-recarregar-segundos]', 1);
+        $html = $this->pagina();
+        $mural = $this->assertSeletor($html, '#mural[data-recarregar-segundos]', 1);
 
         $this->assertSame('11', $mural->attr('data-total'));
+        $this->assertSame('paisagem', $mural->attr('data-modo'));
         $this->assertSame('8', $mural->attr('data-por-pagina'));
         $this->assertSame('15', $mural->attr('data-por-pagina-tela-grande'));
+        $this->assertSame('8', $mural->attr('data-por-pagina-retrato'));
+        $this->assertSame('3', $mural->attr('data-por-pagina-celular'));
+        $this->assertSame('2', $mural->attr('data-por-pagina-celular-curto'));
+        $this->assertSame('3', $mural->attr('data-por-pagina-baixa'));
         $this->assertSame('10', $mural->attr('data-segundos-por-pagina'));
+        foreach (["celular: '(max-width: 639px)'", "baixa: '(max-height: 559px)'", "retrato: '(orientation: portrait)'"] as $consulta) {
+            $this->assertStringContainsString($consulta, $mural->attr('x-data'));
+        }
+
+        $grade = $this->assertSeletor($html, 'ul:has(> [data-cartao])', 1)->attr('class');
+        foreach (['grid-cols-4 grid-rows-2', 'group-data-[modo=tela-grande]/mural:grid-cols-5', 'group-data-[modo=retrato]/mural:grid-cols-2',
+            'group-data-[modo=retrato]/mural:grid-rows-4', 'group-data-[modo=celular]/mural:grid-cols-1', 'group-data-[modo=baixa]/mural:grid-cols-3'] as $classe) {
+            $this->assertStringContainsString($classe, $grade);
+        }
+    }
+
+    // No celular os botões ficam só com o ícone, mas com o nome para leitor de tela.
+    public function test_no_celular_os_controles_mantem_o_nome_acessivel(): void
+    {
+        $html = $this->pagina();
+        foreach (['#tela-cheia', '#voltar-ao-sistema', '#pausar-apresentacao', '#alternar-tema-apresentacao'] as $botao) {
+            $this->assertSeletor($html, "{$botao} span.group-data-\[modo\=celular\]\/mural\:sr-only", 1);
+        }
     }
 
     public function test_barra_segue_o_estado_de_cada_etapa(): void

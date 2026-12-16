@@ -245,10 +245,10 @@
               @if ($academico)
                 <div wire:key="campo-login-cesmac">
                   <label for="usuario-login-cesmac" class="rotulo-campo mb-1.5">Usuário CESMAC ou matrícula</label>
-                  <input type="text" id="usuario-login-cesmac" wire:model="formUsuario.login_cesmac" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome.sobrenome ou 20261234"
+                  <input type="text" id="usuario-login-cesmac" wire:model="formUsuario.login_cesmac" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nome.sobrenome, 20261234 ou nome@cesmac.edu.br"
                          @error('formUsuario.login_cesmac') aria-invalid="true" aria-describedby="usuario-login-cesmac-erro" @enderror class="campo @error('formUsuario.login_cesmac') campo-com-erro @enderror">
                   @error('formUsuario.login_cesmac')<p id="usuario-login-cesmac-erro" class="mt-1.5 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
-                  <p class="mt-1.5 text-xs text-slate-600">O mesmo que a pessoa usa no login da CESMAC.</p>
+                  <p class="mt-1.5 text-xs text-slate-600">Matrícula, usuário ou e-mail @cesmac.edu.br: o mesmo que a pessoa usa no login da CESMAC.</p>
                 </div>
               @endif
               <div wire:key="campo-email" class="{{ $academico ? '' : 'sm:col-span-2' }}">

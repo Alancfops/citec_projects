@@ -383,7 +383,8 @@ class UsuariosTest extends TestCase
 
         $this->assertSeletor($html, 'input[type=radio][wire\:model\.live="formUsuario.acesso"]', 2);
         $this->assertSeletor($html, 'label[for=usuario-login-cesmac]', 1, 'Usuário CESMAC ou matrícula');
-        $this->assertSeletor($html, 'input#usuario-login-cesmac[placeholder="nome.sobrenome ou 20261234"]', 1);
+        $this->assertSeletor($html, 'input#usuario-login-cesmac[placeholder="nome.sobrenome, 20261234 ou nome@cesmac.edu.br"]', 1);
+        $this->assertStringContainsString('Matrícula, usuário ou e-mail @cesmac.edu.br', $html);
         $this->assertSeletor($html, 'label[for=usuario-email]', 1, '/Email\s*\(opcional\)/');
         $this->assertSeletor($html, '#explica-senha', 0, 'conta acadêmica não tem senha');
     }

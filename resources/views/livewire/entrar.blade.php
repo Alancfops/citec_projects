@@ -35,12 +35,17 @@
     <div class="my-5 flex items-center gap-3 text-xs font-semibold text-slate-600" aria-hidden="true">
       <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
     </div>
-    <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
+    <a id="entrar-cesmac" href="{{ route('login.cesmac') }}"
+       x-bind:href="$wire.lembrar ? @js(route('login.cesmac', ['lembrar' => 1])) : @js(route('login.cesmac'))" data-fala="Use o mesmo login da CESMAC."
        class="botao-secundario botao-cesmac h-11 w-full">
       {{-- Ícone do moodboard do Citec HUB (77×90). Decorativo: o texto do botão já diz tudo. --}}
       <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
       Entrar com CESMAC
     </a>
+
+    {{-- Fora dos dois jeitos de entrar, embaixo deles, para valer para ambos: no email e senha vai pelo
+         wire:model; no CESMAC, o botão acima leva ?lembrar=1 enquanto a caixa estiver marcada. --}}
+    @include('partials.lembrar-de-mim', ['explica' => 'Vale para email e senha e para o login CESMAC. Não marque em computador compartilhado.'])
 
   @elseif ($etapa === 'esqueci')
     <form id="cartao-esqueci" wire:submit="enviarCodigo" novalidate>
@@ -87,6 +92,8 @@
 
       @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova', 'requisitos' => true])
       @include('partials.campo-senha', ['id' => 'confirmar-senha', 'modelo' => 'novaSenha_confirmation', 'autocomplete' => 'new-password', 'rotulo' => 'Digite a senha de novo'])
+
+      @include('partials.lembrar-de-mim', ['explica' => 'Não marque em computador compartilhado.'])
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Salvar e entrar</button>
     </form>
