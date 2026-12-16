@@ -139,7 +139,7 @@ cria a conta já com ela, sem depender do e-mail. É uma conta externa: entra po
 | `RESEND_API_KEY` | chave do Resend (seção 7) | execução |
 | `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | `nao-responda@<domínio>` / `Gerenciador CITEC` | execução |
 | `SSO_CESMAC_BASE_URL` | `https://sso.cesmac.edu.br` | execução |
-| `SSO_CESMAC_CLIENT_ID` | emitido pelo SSO (sem ele o botão "Entrar com CESMAC" não aparece) | execução |
+| `SSO_CESMAC_CLIENT_ID` | emitido pelo SSO (sem ele o botão "Entrar com CESMAC" aparece, mas avisa que o login CESMAC ainda não está disponível) | execução |
 | `SSO_CESMAC_REDIRECT_URI` | `https://<domínio>/login/cesmac/retorno` (igual ao cadastrado no SSO) | execução |
 | `SSO_CESMAC_ISSUER` | o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration` | execução |
 | `LOG_LEVEL` | `info` (a imagem vem com `debug`; o log sai na aba *Logs*) | execução |
