@@ -4,7 +4,7 @@ Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CES
 
 **Stack:** Laravel 13 (PHP 8.4), Livewire 4, Tailwind e PostgreSQL. Em produção, o Coolify (build pack Railpack) atrás da Cloudflare ([`docs/deploy.md`](docs/deploy.md)); no desenvolvimento, sem Docker.
 
-**Estado atual (novembro de 2026):** o MVP está completo e em uso interno. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Em produção, os e-mails saem pelo Resend, de um endereço do domínio do sistema.
+**Estado atual (dezembro de 2026):** o MVP está completo e pronto para a primeira subida em produção. O sistema tem login de verdade, com a conta CESMAC (SSO) para o pessoal da instituição e e-mail e senha para a CITEC e os parceiros de fora. As permissões variam por perfil, e alunos e professoras clientes veem só os próprios projetos. Em produção, os e-mails saem pelo Resend, de um endereço do domínio do sistema.
 
 ## Sumário
 
@@ -12,6 +12,8 @@ Aplicação web interna do setor de Inovação e Tecnologia (**CITEC**) da **CES
 - [O que o sistema faz](#o-que-o-sistema-faz)
 - [Contas, login e perfis](#contas-login-e-perfis)
 - [Modelo de dados](#modelo-de-dados)
+- [Rodar localmente](#rodar-localmente)
+- [Produção (primeira subida)](#produção-primeira-subida)
 - [Stack técnica](#stack-técnica)
 - [Documentação](#documentação)
 
@@ -36,7 +38,7 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
   - O status do projeto é **calculado pelas etapas**: Não iniciado, Em andamento ou Concluído. "Não finalizado" é marcado à mão.
   - Concluir uma etapa conclui as anteriores. Reabrir uma etapa reabre as seguintes.
 - **Recados (observações):** cada recado mostra o autor, a data e a equipe, com uma etiqueta na cor do perfil. Recado não se edita. Quem escreveu pode remover, e a CITEC remove qualquer um.
-- **Anexos:** arquivos (PDF, DOC, DOCX ou ODT, até 20 MB) e links. O arquivo pode ganhar um apelido, e o link, um nome.
+- **Anexos:** arquivos (PDF, DOC, DOCX ou ODT, até 20 MB; `.zip` do código-fonte, ligado ao hash, até 30 MB) e links. O arquivo pode ganhar um apelido, e o link, um nome.
 - **Confirmações do cliente:** a professora cliente confirma que **validou o protótipo** e que **libera o projeto para apresentação**.
   - Antes de gravar, o sistema pergunta "Você tem certeza?".
   - A confirmação vira um selo e um recado. Só a CITEC pode desfazer.
@@ -46,15 +48,19 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
 - O código está guardado na branch `feat/registro`. As tabelas e colunas do registro continuam no banco, sem uso, para o registro voltar só com um merge.
 
 ### Planilhas
-- **Importação** das planilhas do setor (CSV ou Excel), com prévia antes de gravar. Linhas do mesmo projeto viram um projeto só, e um projeto que já existe ganha só os alunos e as matrículas que faltam.
+- **Importação** das planilhas do setor (CSV ou Excel), com prévia antes de gravar. Aceita tanto a planilha da CITEC quanto a da professora de TCC, sem exigir um modelo padrão: as colunas são reconhecidas pelo nome.
+  - Linhas do mesmo projeto viram um projeto só, e um projeto que já existe ganha só o que falta (alunos, matrículas, dados vazios), sem sobrescrever.
+  - Linha incompleta não é erro: entra na lista **"Ainda faltando dados"** dizendo o que falta.
+  - **Nome do app:** a planilha da CITEC chega primeiro (com a ideia do projeto) e o nome do app vem depois, em qualquer uma das duas. O projeto é encontrado pelo nome ou pelo nome do app, que é único no semestre.
 - **Exportação** em CSV, Excel ou PDF (com as logos do CESMAC e do CITEC) do que está na tela, com a busca e os filtros aplicados. O sistema avisa quantos projetos vão sair antes de baixar.
 - Coluna **"Matrículas":** só aparece para quem pode editar projetos, porque matrícula é dado pessoal.
 
 ### Publicações
 - Aba só do perfil CITEC com os projetos **concluídos** de todos os semestres: como cada um saiu no **Android**, no **iOS** e na **Web** (Sim, Não, Não publicável, Recusado com motivo, Incompatível com motivo, Suspenso, Abandonado, Doado, Aguardando teste) e o **registro no INPI** (Solicitado, Registrado com o número, Não registrável).
+- Clicar no projeto abre o detalhe por cima da própria aba (com um link "Abrir no quadro" para editar).
 - Filtro por semestre e busca pelo nome. Exportação em Excel e em PDF com as logos do CESMAC e da CITEC.
 - Projeto reaberto sai da aba, mas os dados ficam guardados e voltam quando ele concluir de novo.
-- **Hash:** projeto concluído ganha um campo de hash (consulta interna), e o filtro "Concluídos sem hash" do quadro mostra os que ainda faltam.
+- **Hash:** projeto concluído ganha um campo de hash (consulta interna, só a CITEC preenche), e o filtro "Concluídos sem hash" do quadro mostra os que ainda faltam.
 
 ### Modo apresentação
 - Um mural do semestre para a TV da CITEC: só leitura, com troca automática de páginas e recarga ao fim de cada volta. Só o perfil CITEC abre.
@@ -66,7 +72,7 @@ O controle dependia de duas fontes soltas: um quadro físico com os dados de cad
 
 ## Contas, login e perfis
 
-Toda conta é criada **à mão pela CITEC**, na tela **Usuários**. Ninguém se cadastra sozinho, e estar ligado a um projeto não cria conta.
+Toda conta é criada **à mão pela CITEC**, na tela **Usuários**. Ninguém se cadastra sozinho, e estar ligado a um projeto não cria conta. Existe **uma única conta CITEC** (a do e-mail do setor), criada no servidor pelo comando `usuarios:criar-citec` (ver [`docs/deploy.md`](docs/deploy.md)); só ela gerencia usuários.
 
 ### Dois jeitos de entrar
 
@@ -84,11 +90,11 @@ Toda conta é criada **à mão pela CITEC**, na tela **Usuários**. Ninguém se 
 ### Login com e-mail e senha
 - A CITEC cria a conta e a pessoa recebe por e-mail uma **senha temporária**, que vale 7 dias. No primeiro acesso, o sistema pede para trocar a senha.
 - **"Esqueceu a senha?"** manda um código por e-mail. O código vale 15 minutos e aceita 5 tentativas. Dá para pedir no máximo 3 códigos a cada 10 minutos.
-- Depois de 5 senhas erradas, o login fica bloqueado por 1 minuto.
+- Depois de 5 senhas erradas, o login fica bloqueado por 1 minuto; há também limites por e-mail (10 erros em 15 minutos) e por endereço de rede (30 em 15 minutos). O código por e-mail aceita no máximo 5 pedidos por hora.
 - A senha precisa ter pelo menos 8 caracteres: 4 letras (com pelo menos 1 maiúscula e 1 minúscula) e 4 números. A senha nova não pode ser igual à atual.
 
 ### Tela de usuários (só CITEC)
-- Criar, editar e **desativar** contas. Uma conta desativada é desconectada na hora e não entra mais, até ser reativada.
+- Criar, editar, **desativar** e **excluir** contas. Uma conta desativada é desconectada na hora e não entra mais, até ser reativada.
 - O nome da conta é livre, para a CITEC dar o apelido que quiser.
 - A lista mostra o último acesso de cada pessoa.
 - A aba **Perfis** mostra o que cada perfil pode fazer. Montar ou editar um perfil ali ainda é uma **prévia**: não fica salvo. Cada conta recebe um dos perfis prontos ou o Personalizado.
@@ -100,13 +106,13 @@ O que cada pessoa faz depende do perfil. Cada ação é conferida no servidor, e
 | Perfil | O que faz |
 |---|---|
 | **CITEC** | Tudo: criar, editar, excluir e transferir projetos, criar semestres, gerenciar usuários, abrir o modo apresentação e desfazer confirmações do cliente. Não pode ser alterado, para ninguém se trancar do lado de fora. |
-| **Professora de TCC** | Vê o quadro, muda todas as etapas, importa e exporta, escreve recados e anexa. |
+| **Professora de TCC** | Cria, edita e exclui projetos (é quem alimenta o quadro), muda todas as etapas, importa e exporta, escreve recados e anexa. O **hash** e as **matrículas** só a CITEC preenche. |
 | **Equipe de design** | Vê o quadro e muda só as etapas **Requisitos** e **Prototipagem**. Também escreve recados e anexa. |
 | **Desenvolvedor** | Vê **só os projetos com a matrícula dele**. Escreve recados e anexa. |
 | **Cliente** | Vê **só os projetos com o login dele**. Escreve recados e faz as confirmações do cliente. |
 | **Personalizado** | A CITEC liga as permissões uma a uma. Uma conta externa com esse perfil aparece nos recados como **"Visitante"**. |
 
-**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, link direto para o projeto, anexos e exportação.
+**Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, só a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, link direto para o projeto, anexos e exportação.
 
 ## Modelo de dados
 
@@ -117,7 +123,7 @@ classDiagram
         semestre: string
     }
     class Projeto {
-        nome, professor_cliente, aluno_solicitante
+        nome, nome_app, professor_cliente, aluno_solicitante
         devs_responsaveis: string[]
         logins_cesmac: string[]
         curso_setor_solicitante, orientador
@@ -157,6 +163,24 @@ classDiagram
 - **`logins_cesmac`** diz quais contas Desenvolvedor e Cliente enxergam o projeto. Tem índice GIN.
 - **Recados e confirmações** guardam o autor também como texto, para manter o nome se a conta for apagada.
 - **Regras essenciais** ficam repetidas no banco, como restrições CHECK, chaves únicas e chaves estrangeiras.
+
+## Rodar localmente
+
+Pré-requisitos: PHP 8.4 (versão no `.tool-versions`) com `pdo_pgsql`, `zip` e `gd`; Composer; Node/npm; PostgreSQL 16 na porta 5432. Sem Docker.
+
+```bash
+make install   # dependências, .env a partir do .env.example, banco com dados de exemplo
+make start     # http://localhost:3001
+make test      # suíte em paralelo
+```
+
+## Produção (primeira subida)
+
+Coolify com build pack Railpack, atrás da Cloudflare; passo a passo em [`docs/deploy.md`](docs/deploy.md). A `main` vai **sem** `Dockerfile`/`.dockerignore`/`docker/` (esses ficam só na `develop`).
+
+- O banco começa **vazio**: as migrações rodam sozinhas na subida do container e não há dados de exemplo.
+- A conta CITEC é criada uma vez, no terminal do container: `php artisan usuarios:criar-citec <email do setor> "CITEC" --senha` (a senha é digitada duas vezes, sem aparecer).
+- No primeiro acesso, o semestre vigente é criado sozinho; a CITEC cria as outras contas e importa as planilhas.
 
 ## Stack técnica
 
