@@ -40,17 +40,19 @@ class Projeto extends Model
 
     public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'psic', 'uso_interno', 'outro'];
 
-    public const CAMPOS_TEXTO = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+    public const CAMPOS_TEXTO = ['nome', 'nome_app', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];
 
     // Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
     private const DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')";
 
-    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', 'projetos.professor_cliente', self::DEVS_SQL];
+    private const PROFESSORES_SQL = "array_to_string(projetos.professor_cliente, ', ')";
+
+    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', self::PROFESSORES_SQL, self::DEVS_SQL];
 
     private const COLUNAS_ORDENACAO_SQL = [
         'nome' => 'projetos.nome',
-        'professor' => 'projetos.professor_cliente',
+        'professor' => self::PROFESSORES_SQL,
         'devs' => self::DEVS_SQL,
     ];
 
@@ -59,14 +61,14 @@ class Projeto extends Model
     protected $table = 'projetos';
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
-    protected $fillable = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
+    protected $fillable = ['nome', 'nome_app', 'professores_texto', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
         'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto', 'hash'];
 
-    protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
+    protected $attributes = ['status' => 'nao_iniciado', 'professor_cliente' => '{}', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
 
     protected function casts(): array
     {
-        return ['devs_responsaveis' => ListaPostgres::class, 'logins_cesmac' => ListaPostgres::class, 'transferido_em' => 'datetime'];
+        return ['professor_cliente' => ListaPostgres::class, 'devs_responsaveis' => ListaPostgres::class, 'logins_cesmac' => ListaPostgres::class, 'transferido_em' => 'datetime'];
     }
 
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
@@ -225,7 +227,15 @@ class Projeto extends Model
                 ...self::regraLivreNoQuadro($quadro, $projeto, 'nome', ['nome_app'], 'já é o nome do app de outro projeto deste semestre')],
             'nome_app' => ['nullable', 'string', 'max:'.self::MAXIMO_NOME_APP,
                 ...self::regraLivreNoQuadro($quadro, $projeto, 'nome_app', ['nome', 'nome_app'], 'já é o nome ou o nome do app de outro projeto deste semestre')],
-            'professor_cliente' => ['nullable', 'string', 'max:255'],
+            'professores_texto' => ['nullable', 'string', function (string $campo, mixed $valor, \Closure $falhar) {
+                foreach (self::professoresDoTexto((string) $valor) as $nome) {
+                    if (mb_strlen($nome) > 255) {
+                        $falhar('tem nome muito longo (máximo de 255 caracteres por pessoa)');
+
+                        return;
+                    }
+                }
+            }],
             'aluno_solicitante' => ['nullable', 'string', 'max:255'],
             'devs_texto' => ['nullable', 'string'],
             'curso_setor_solicitante' => ['nullable', 'string', 'max:255'],
@@ -309,7 +319,7 @@ class Projeto extends Model
     // Valida o projeto como está (ex.: antes de marcar "Não finalizado"); [] quando está tudo certo.
     public function errosDeValidacao(): array
     {
-        $dados = $this->only(['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+        $dados = $this->only(['nome', 'nome_app', 'aluno_solicitante', 'curso_setor_solicitante',
             'finalidade', 'finalidade_outro', 'orientador']);
 
         return Validator::make($dados, self::regras(), self::mensagens())->errors()->toArray();
@@ -583,6 +593,22 @@ class Projeto extends Model
             set: fn (?string $texto) => [
                 'devs_responsaveis' => (new ListaPostgres)->set($this, 'devs_responsaveis',
                     array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== '')), []),
+            ],
+        );
+    }
+
+    // Vírgula, ponto e vírgula ou quebra de linha separam as pessoas; "Ana e Bia" é um nome só (como na migração).
+    public static function professoresDoTexto(?string $texto): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/[,;\r\n]+/', (string) $texto)), fn ($nome) => $nome !== ''));
+    }
+
+    protected function professoresTexto(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => implode(', ', $this->professor_cliente),
+            set: fn (?string $texto) => [
+                'professor_cliente' => (new ListaPostgres)->set($this, 'professor_cliente', self::professoresDoTexto($texto), []),
             ],
         );
     }

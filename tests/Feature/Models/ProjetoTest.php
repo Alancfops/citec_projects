@@ -186,7 +186,7 @@ class ProjetoTest extends TestCase
     {
         $this->assertStringContainsString('Inclusão digital', implode(' ', $this->nomes($this->filtrar(['q' => 'inclusao']))));
         $this->assertStringContainsString('Inclusão digital', implode(' ', $this->nomes($this->filtrar(['q' => 'INCLUSÃO']))));
-        $this->assertContains('Wagner', $this->filtrar(['q' => 'WAGNER'])->pluck('professor_cliente'));
+        $this->assertContains('Wagner', $this->filtrar(['q' => 'WAGNER'])->get()->map->professores_texto);
         $this->assertContains('Identifica foto', $this->nomes($this->filtrar(['q' => 'bia'])));
         $this->assertStringContainsString('Inclusão digital', implode(' ', $this->nomes($this->filtrar(['q' => 'joao lima']))));
     }

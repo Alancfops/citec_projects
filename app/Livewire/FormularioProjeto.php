@@ -26,7 +26,7 @@ class FormularioProjeto extends Component
         $this->authorize('editar_projetos');
     }
 
-    private const CAMPOS = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
+    private const CAMPOS = ['nome', 'nome_app', 'professores_texto', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
 
     // Matrículas são só da CITEC (Gate matriculas): para os outros o campo não carrega (não vai no estado do
@@ -47,7 +47,8 @@ class FormularioProjeto extends Component
     // Nome curto do app (ex.: "Sênior teste funcional"); o nome fica com o título do projeto.
     public ?string $nome_app = '';
 
-    public ?string $professor_cliente = '';
+    // Professor(es)/cliente(s) separados por vírgula, como os devs.
+    public ?string $professores_texto = '';
 
     public ?string $aluno_solicitante = '';
 

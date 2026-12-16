@@ -15,7 +15,7 @@
         'atributos' => 'maxlength="'.\App\Models\Projeto::MAXIMO_NOME_APP.'"'])
 
       @foreach ([
-        'professor_cliente' => ['Professor / Cliente', null],
+        'professores_texto' => ['Professor / Cliente', 'Separe os nomes por vírgula'],
         'curso_setor_solicitante' => ['Curso / Setor', null],
         'devs_texto' => ['Dev(s)', 'Separe os nomes por vírgula'],
       ] as $campo => [$rotulo, $dica])

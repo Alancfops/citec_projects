@@ -9,7 +9,6 @@ trait AlternaNaoFinalizado
 {
     private const ROTULOS_CAMPO = [
         'nome' => 'Nome do projeto',
-        'professor_cliente' => 'Professor / Cliente',
         'aluno_solicitante' => 'Aluno solicitante',
         'curso_setor_solicitante' => 'Curso / Setor',
         'finalidade' => 'Finalidade',

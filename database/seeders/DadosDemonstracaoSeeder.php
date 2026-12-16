@@ -18,25 +18,25 @@ class DadosDemonstracaoSeeder extends Seeder
     // concluídas); 'revisao' = a etapa atual está em revisão; 'transferido_de' = semestre de origem.
     public const PROJETOS = [
         '2025.2' => [
-            ['nome' => 'Portal de estágios da Saúde', 'professor_cliente' => 'Juliana Prado', 'curso_setor_solicitante' => 'Enfermagem', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Lucas Pereira', 'Bia Rocha'], 'etapa' => 'concluido'],
-            ['nome' => 'App de monitoria acadêmica', 'professor_cliente' => 'Rodrigo Alves', 'curso_setor_solicitante' => 'Pedagogia', 'finalidade' => 'tcc', 'aluno_solicitante' => 'Fernanda Lima', 'devs_responsaveis' => ['Marina Costa'], 'etapa' => 'concluido'],
-            ['nome' => 'Jogo educativo de anatomia', 'professor_cliente' => 'Paulo Henrique', 'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'devs_responsaveis' => ['João Lima'], 'etapa' => 'desenvolvimento', 'nao_finalizado' => true,
+            ['nome' => 'Portal de estágios da Saúde', 'professores_texto' => 'Juliana Prado', 'curso_setor_solicitante' => 'Enfermagem', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Lucas Pereira', 'Bia Rocha'], 'etapa' => 'concluido'],
+            ['nome' => 'App de monitoria acadêmica', 'professores_texto' => 'Rodrigo Alves', 'curso_setor_solicitante' => 'Pedagogia', 'finalidade' => 'tcc', 'aluno_solicitante' => 'Fernanda Lima', 'devs_responsaveis' => ['Marina Costa'], 'etapa' => 'concluido'],
+            ['nome' => 'Jogo educativo de anatomia', 'professores_texto' => 'Paulo Henrique', 'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'devs_responsaveis' => ['João Lima'], 'etapa' => 'desenvolvimento', 'nao_finalizado' => true,
                 'observacao' => 'Pausado: o cliente pediu para retomar quando houver bolsista de design.'],
         ],
         '2026.1' => [
-            ['nome' => 'Chatbot de matrícula', 'professor_cliente' => 'Secretaria Acadêmica', 'curso_setor_solicitante' => 'Secretaria', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Pedro Alves'], 'etapa' => 'concluido'],
+            ['nome' => 'Chatbot de matrícula', 'professores_texto' => 'Secretaria Acadêmica', 'curso_setor_solicitante' => 'Secretaria', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Pedro Alves'], 'etapa' => 'concluido'],
         ],
         '2026.2' => [
-            ['nome' => 'Telemonitoramento de gestantes', 'professor_cliente' => 'Luciana Melo', 'curso_setor_solicitante' => 'Enfermagem', 'finalidade' => 'mestrado', 'orientador' => 'Luciana Melo', 'devs_responsaveis' => ['Ana Souza', 'Pedro Alves'], 'etapa' => 'design',
+            ['nome' => 'Telemonitoramento de gestantes', 'professores_texto' => 'Luciana Melo', 'curso_setor_solicitante' => 'Enfermagem', 'finalidade' => 'mestrado', 'orientador' => 'Luciana Melo', 'devs_responsaveis' => ['Ana Souza', 'Pedro Alves'], 'etapa' => 'design',
                 'observacao' => 'Protótipo no Figma em revisão com a orientadora; reunião toda quinta.'],
-            ['nome' => 'Plataforma de extensão comunitária', 'professor_cliente' => 'Pró-reitoria de Extensão', 'curso_setor_solicitante' => 'Extensão', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Carla Mendes'], 'etapa' => 'design', 'revisao' => true],
-            ['nome' => 'Dashboard de evasão escolar', 'professor_cliente' => 'Wagner', 'curso_setor_solicitante' => 'Sistemas de Informação', 'finalidade' => 'tcc', 'aluno_solicitante' => 'Beatriz Nunes', 'devs_responsaveis' => ['João Lima'], 'etapa' => 'desenvolvimento', 'revisao' => true],
-            ['nome' => 'Prontuário odontológico digital', 'professor_cliente' => 'Henrique', 'curso_setor_solicitante' => 'Odontologia', 'finalidade' => 'pos_graduacao', 'devs_responsaveis' => ['Bia Rocha', 'Marina Costa'], 'etapa' => 'validacao',
+            ['nome' => 'Plataforma de extensão comunitária', 'professores_texto' => 'Pró-reitoria de Extensão', 'curso_setor_solicitante' => 'Extensão', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Carla Mendes'], 'etapa' => 'design', 'revisao' => true],
+            ['nome' => 'Dashboard de evasão escolar', 'professores_texto' => 'Wagner', 'curso_setor_solicitante' => 'Sistemas de Informação', 'finalidade' => 'tcc', 'aluno_solicitante' => 'Beatriz Nunes', 'devs_responsaveis' => ['João Lima'], 'etapa' => 'desenvolvimento', 'revisao' => true],
+            ['nome' => 'Prontuário odontológico digital', 'professores_texto' => 'Henrique', 'curso_setor_solicitante' => 'Odontologia', 'finalidade' => 'pos_graduacao', 'devs_responsaveis' => ['Bia Rocha', 'Marina Costa'], 'etapa' => 'validacao',
                 'observacao' => 'Testes com 3 turmas da clínica escola em outubro.'],
-            ['nome' => 'Agenda da clínica de fisioterapia', 'professor_cliente' => 'Erika', 'curso_setor_solicitante' => 'Fisioterapia', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Lucas Pereira'], 'etapa' => 'validacao', 'revisao' => true],
-            ['nome' => 'Mapa de acessibilidade do campus', 'professor_cliente' => 'Tacy', 'curso_setor_solicitante' => 'Arquitetura', 'finalidade' => 'tcc', 'aluno_solicitante' => 'Igor Santos', 'devs_responsaveis' => ['Rafa Torres'], 'etapa' => 'validacao', 'transferido_de' => '2026.1'],
-            ['nome' => 'Quiz de farmacologia', 'professor_cliente' => 'Renata Dias', 'curso_setor_solicitante' => 'Farmácia', 'finalidade' => 'outro', 'finalidade_outro' => 'Projeto de monitoria', 'etapa' => 'requisitos'],
-            ['nome' => 'Site do laboratório de inovação', 'professor_cliente' => 'CITEC', 'curso_setor_solicitante' => 'CITEC', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Ana Souza'], 'etapa' => 'concluido'],
+            ['nome' => 'Agenda da clínica de fisioterapia', 'professores_texto' => 'Erika', 'curso_setor_solicitante' => 'Fisioterapia', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Lucas Pereira'], 'etapa' => 'validacao', 'revisao' => true],
+            ['nome' => 'Mapa de acessibilidade do campus', 'professores_texto' => 'Tacy', 'curso_setor_solicitante' => 'Arquitetura', 'finalidade' => 'tcc', 'aluno_solicitante' => 'Igor Santos', 'devs_responsaveis' => ['Rafa Torres'], 'etapa' => 'validacao', 'transferido_de' => '2026.1'],
+            ['nome' => 'Quiz de farmacologia', 'professores_texto' => 'Renata Dias', 'curso_setor_solicitante' => 'Farmácia', 'finalidade' => 'outro', 'finalidade_outro' => 'Projeto de monitoria', 'etapa' => 'requisitos'],
+            ['nome' => 'Site do laboratório de inovação', 'professores_texto' => 'CITEC', 'curso_setor_solicitante' => 'CITEC', 'finalidade' => 'uso_interno', 'devs_responsaveis' => ['Ana Souza'], 'etapa' => 'concluido'],
         ],
     ];
 

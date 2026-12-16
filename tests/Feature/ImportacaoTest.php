@@ -40,7 +40,7 @@ class ImportacaoTest extends TestCase
         $this->assertSame([], $resultado->erros);
         $this->assertCount(1, $resultado->novos);
         $this->assertSame([
-            'nome' => 'App Novo', 'nome_app' => null, 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
+            'nome' => 'App Novo', 'nome_app' => null, 'professores_texto' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
             'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'finalidade_outro' => null, 'orientador' => 'Prof. Reis',
             'logins_texto' => null,
         ], $resultado->novos[0]['atributos']);
@@ -75,8 +75,8 @@ class ImportacaoTest extends TestCase
         $this->assertSame([['outro', 'CNPq'], [null, null]],
             [[$primeiro['finalidade'], $primeiro['finalidade_outro']], [$segundo['finalidade'], $segundo['finalidade_outro']]]);
         $this->assertSame(['Plataforma de ensino clínico', 'Joana Prado', null, 'Arthur, Hugo', 'Odontologia'],
-            [$primeiro['nome'], $primeiro['professor_cliente'], $primeiro['aluno_solicitante'], $primeiro['devs_texto'], $primeiro['curso_setor_solicitante']]);
-        $this->assertSame(['Evelin', 'Thaís', 'Gabriel'], [$segundo['professor_cliente'], $segundo['aluno_solicitante'], $segundo['devs_texto']]);
+            [$primeiro['nome'], $primeiro['professores_texto'], $primeiro['aluno_solicitante'], $primeiro['devs_texto'], $primeiro['curso_setor_solicitante']]);
+        $this->assertSame(['Evelin', 'Thaís', 'Gabriel'], [$segundo['professores_texto'], $segundo['aluno_solicitante'], $segundo['devs_texto']]);
     }
 
     // A prévia mostra de qual coluna da planilha veio cada campo; Semestre (do arquivo exportado) não entra.

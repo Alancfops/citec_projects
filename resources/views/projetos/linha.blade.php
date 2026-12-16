@@ -7,7 +7,7 @@
     @include('projetos.selo-origem', ['projeto' => $projeto])
   </span>
   <span class="col-start-1 row-start-2 text-slate-600 md:col-start-2 md:row-start-1 md:truncate lg:pr-4">
-    <span class="md:hidden">Prof.: </span>@include('partials.valor', ['valor' => $projeto->professor_cliente])
+    <span class="md:hidden">Prof.: </span>@include('partials.valor', ['valor' => $projeto->professores_texto])
   </span>
   <span class="col-start-1 row-start-3 text-slate-600 md:col-start-3 md:row-start-1 md:truncate lg:pr-4">
     <span class="md:hidden">Dev: </span>@include('partials.valor', ['valor' => $projeto->devs_texto])

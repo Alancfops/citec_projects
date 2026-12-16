@@ -135,7 +135,7 @@
       @foreach ($projetos as $projeto)
         @php
           $atual = $projeto->etapaAtual();
-          $solicitante = collect([$projeto->professor_cliente, $projeto->curso_setor_solicitante])->filter()->implode(' · ');
+          $solicitante = collect([$projeto->professores_texto, $projeto->curso_setor_solicitante])->filter()->implode(' · ');
           $finalidade = $projeto->rotuloFinalidade();
         @endphp
         <li wire:key="cartao-{{ $projeto->id }}" data-cartao data-indice="{{ $loop->index }}" x-show="visivel({{ $loop->index }})"

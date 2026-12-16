@@ -29,8 +29,8 @@
   @if ($projeto->quadro_origem_id)
     <div class="mt-1">@include('projetos.selo-origem', ['projeto' => $projeto])</div>
   @endif
-  @if (filled($projeto->professor_cliente))
-    <p class="mt-2 truncate text-[0.6875rem] text-slate-600">{{ $projeto->professor_cliente }}</p>
+  @if (filled($projeto->professores_texto))
+    <p class="mt-2 truncate text-[0.6875rem] text-slate-600">{{ $projeto->professores_texto }}</p>
   @endif
   @if (filled($projeto->curso_setor_solicitante))
     <p class="mt-0.5 truncate text-[0.625rem] text-slate-600">{{ $projeto->curso_setor_solicitante }}</p>

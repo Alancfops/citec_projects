@@ -48,7 +48,7 @@
       @foreach ($projetos as $projeto)
         <tr>
           <td class="nome">{{ $projeto->nome }}</td>
-          @foreach ([$projeto->devs_texto, $projeto->professor_cliente, $projeto->aluno_solicitante, $projeto->curso_setor_solicitante, $projeto->orientador] as $valor)
+          @foreach ([$projeto->devs_texto, $projeto->professores_texto, $projeto->aluno_solicitante, $projeto->curso_setor_solicitante, $projeto->orientador] as $valor)
             <td>@if (filled($valor)){{ $valor }}@else<span class="vazio">—</span>@endif</td>
           @endforeach
           <td><span class="pilula {{ $projeto->status }}">{{ $projeto->rotuloStatus() }}</span></td>
