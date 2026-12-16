@@ -42,7 +42,7 @@ return [
         'client_id' => env('SSO_CESMAC_CLIENT_ID'),
         'redirect_uri' => env('SSO_CESMAC_REDIRECT_URI'),
         // O "iss" dos tokens (o issuer de /.well-known/openid-configuration), conferido no login.
-        'issuer' => env('SSO_CESMAC_ISSUER', 'https://sso.citeccesmac.com.br'),
+        'issuer' => env('SSO_CESMAC_ISSUER', 'https://sso.cesmac.edu.br'),
     ],
 
 ];
