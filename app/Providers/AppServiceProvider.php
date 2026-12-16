@@ -30,7 +30,9 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($permissao, fn (Usuario $usuario) => $usuario->pode($permissao));
         }
         Gate::define('mudar-etapa', fn (Usuario $usuario, string $etapa) => $usuario->podeMudarEtapa($etapa));
+        // Gerenciar usuários: só o perfil CITEC (não é mais permissão configurável).
         Gate::define('gerenciar-usuarios', fn (Usuario $usuario) => $usuario->podeGerenciarUsuarios());
+        Gate::define('usuarios', fn (Usuario $usuario) => $usuario->podeGerenciarUsuarios());
         // Modo apresentação (TV do setor): só o perfil CITEC.
         Gate::define('apresentar', fn (Usuario $usuario) => $usuario->ehCitec());
         // Painel de dados: por ora só o perfil CITEC; a sidebar usa @can('ver_painel_dados').

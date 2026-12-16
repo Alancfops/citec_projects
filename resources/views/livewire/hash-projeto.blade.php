@@ -41,5 +41,8 @@
         <p class="mt-1.5 text-sm text-slate-500">Nenhum hash registrado.</p>
       @endif
     </section>
+  @elseif ($errors->has('hash'))
+    {{-- O projeto deixou de estar concluído durante a edição: a seção some, mas o motivo do erro fica à vista. --}}
+    <p role="alert" data-hash-erro class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">{{ $errors->first('hash') }}</p>
   @endif
 </div>

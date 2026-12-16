@@ -152,7 +152,8 @@ class UsuarioTest extends TestCase
     {
         $this->assertTrue(new Usuario(['perfil' => 'citec'])->podeGerenciarUsuarios());
         $this->assertFalse(new Usuario(['perfil' => 'design'])->podeGerenciarUsuarios());
-        $this->assertTrue(new Usuario(['perfil' => 'personalizado', 'permissoes' => ['usuarios']])->podeGerenciarUsuarios());
+        // Só a CITEC desde 16/12/2026: a chave "usuarios" gravada num Personalizado não vale.
+        $this->assertFalse(new Usuario(['perfil' => 'personalizado', 'permissoes' => ['usuarios']])->podeGerenciarUsuarios());
         $this->assertFalse(new Usuario(['perfil' => 'personalizado', 'permissoes' => ['ver_quadro']])->podeGerenciarUsuarios());
     }
 

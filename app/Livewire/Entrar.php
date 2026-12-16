@@ -19,12 +19,15 @@ use Livewire\Component;
 // As mensagens são para quem não é da área de tecnologia: dizem o que aconteceu e o que fazer.
 class Entrar extends Component
 {
-    private const TENTATIVAS_LOGIN = 5;
+    // Falhas de login: por email + IP (5 por minuto), por email sozinho (quem troca de IP para testar senhas
+    // numa conta) e por IP sozinho (quem testa uma senha em muitas contas). [máximo, segundos].
+    private const LIMITES_LOGIN = ['email_ip' => [5, 60], 'email' => [10, 900], 'ip' => [30, 900]];
 
     // Hash bcrypt (custo 12, como o padrão) de um texto aleatório descartado: ninguém acerta essa senha.
     private const HASH_FALSO = '$2y$12$lomtkhxxK9JhlJ7tgcmBkebch74eXDZ5csOmOl2kXtmokcw/E1OFG';
 
-    private const PEDIDOS_DE_CODIGO = 3; // por email, a cada 10 minutos
+    // Pedidos de código: por email + IP (3 a cada 10 minutos) e por email sozinho (5 por hora). [máximo, segundos].
+    private const LIMITES_CODIGO = ['email_ip' => [3, 600], 'email' => [5, 3600]];
 
     public string $email = '';
 
@@ -54,9 +57,9 @@ class Entrar extends Component
             ['email.required' => 'Informe o seu email.', 'senha.required' => 'Informe a senha.'],
         );
 
-        $chave = 'login|'.Usuario::normalizarEmail($this->email).'|'.request()->ip();
-        if (RateLimiter::tooManyAttempts($chave, self::TENTATIVAS_LOGIN)) {
-            $this->recusar('senha', 'Muitas tentativas erradas. Espere '.$this->esperar($chave).' e tente de novo.');
+        $chaves = $this->chavesDeLimite('login', self::LIMITES_LOGIN);
+        if ($bloqueada = $this->chaveEsgotada($chaves)) {
+            $this->recusar('senha', 'Muitas tentativas erradas. Espere '.$this->esperar($bloqueada).' e tente de novo.');
 
             return;
         }
@@ -66,7 +69,7 @@ class Entrar extends Component
         $usuario = Usuario::contaComSenhaPorEmail($this->email);
         $senhaCerta = Hash::check($this->senha, $usuario?->password ?? self::HASH_FALSO);
         if (! $usuario || ! $senhaCerta) {
-            RateLimiter::hit($chave, 60);
+            $this->contar($chaves);
             $this->recusar('senha', 'Email ou senha incorretos.');
 
             return;
@@ -82,7 +85,9 @@ class Entrar extends Component
             return;
         }
 
-        RateLimiter::clear($chave);
+        // Acertou: zera os contadores do email; o do IP continua (senão uma conta válida limparia o rastro).
+        RateLimiter::clear($chaves['email_ip'][0]);
+        RateLimiter::clear($chaves['email'][0]);
         $this->abrirSessao($usuario);
         $usuario->precisaTrocarSenha() ? $this->redirectRoute('senha.trocar') : $this->redirectIntended(route('raiz'));
     }
@@ -104,13 +109,13 @@ class Entrar extends Component
             ['email.required' => 'Informe o seu email.', 'email.email' => 'Confira o email: falta algo, como o @.'],
         );
 
-        $chave = 'codigo|'.Usuario::normalizarEmail($this->email).'|'.request()->ip();
-        if (RateLimiter::tooManyAttempts($chave, self::PEDIDOS_DE_CODIGO)) {
-            $this->recusar('email', 'Você já pediu vários códigos. Espere '.$this->esperar($chave).' e peça de novo.');
+        $chaves = $this->chavesDeLimite('codigo', self::LIMITES_CODIGO);
+        if ($bloqueada = $this->chaveEsgotada($chaves)) {
+            $this->recusar('email', 'Você já pediu vários códigos. Espere '.$this->esperar($bloqueada).' e peça de novo.');
 
             return;
         }
-        RateLimiter::hit($chave, 600);
+        $this->contar($chaves);
 
         // Falha no envio fica no log, mas a tela responde igual (não revela quem tem conta).
         $usuario = Usuario::contaComSenhaPorEmail($this->email);
@@ -193,6 +198,36 @@ class Entrar extends Component
     {
         $this->addError($campo, $mensagem);
         $this->dispatch('login-erro');
+    }
+
+    // [tipo => [chave do RateLimiter, máximo, segundos]] para os limites dados (email_ip, email, ip). O email
+    // conta igual tendo conta ou não, para o bloqueio não revelar quem tem acesso.
+    private function chavesDeLimite(string $acao, array $limites): array
+    {
+        $email = Usuario::normalizarEmail($this->email);
+        $ip = (string) request()->ip();
+        $partes = ['email_ip' => "{$email}|{$ip}", 'email' => "email|{$email}", 'ip' => "ip|{$ip}"];
+
+        return collect($limites)->map(fn (array $limite, string $tipo) => ["{$acao}|{$partes[$tipo]}", ...$limite])->all();
+    }
+
+    // A chave de um limite já esgotado, ou null.
+    private function chaveEsgotada(array $chaves): ?string
+    {
+        foreach ($chaves as [$chave, $maximo]) {
+            if (RateLimiter::tooManyAttempts($chave, $maximo)) {
+                return $chave;
+            }
+        }
+
+        return null;
+    }
+
+    private function contar(array $chaves): void
+    {
+        foreach ($chaves as [$chave, , $segundos]) {
+            RateLimiter::hit($chave, $segundos);
+        }
     }
 
     private function esperar(string $chave): string

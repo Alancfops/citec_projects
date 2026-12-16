@@ -45,13 +45,15 @@ class ExportadorProjetos
             $escritor->openToFile('php://output');
             $escritor->getCurrentSheet()->setName(mb_substr($nomeAba, 0, 31));
             if ($resumo !== null) {
-                $escritor->addRow(Row::fromValuesWithStyle([ColunasProjeto::semFormula($resumo)], new Style(fontItalic: true)));
+                $escritor->addRow(Row::fromValuesWithStyle([$resumo], new Style(fontItalic: true), detectFormulas: false));
             }
             foreach ($linhas as $indice => $linha) {
-                $valores = array_map(fn ($valor) => (string) ColunasProjeto::semFormula($valor), $linha);
+                // Texto sempre como célula de texto (detectFormulas: false): "=..." não vira fórmula e não precisa
+                // do apóstrofo do CSV.
+                $valores = array_map(fn ($valor) => (string) $valor, $linha);
                 $escritor->addRow($indice === 0
-                    ? Row::fromValuesWithStyle($valores, new Style(fontBold: true, backgroundColor: 'EEF2FA'))
-                    : Row::fromValues($valores));
+                    ? Row::fromValuesWithStyle($valores, new Style(fontBold: true, backgroundColor: 'EEF2FA'), detectFormulas: false)
+                    : Row::fromValues($valores, detectFormulas: false));
             }
             $escritor->close();
         }, $nomeArquivo, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);

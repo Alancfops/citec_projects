@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\ConfirmacaoCliente;
 use App\Models\Projeto;
 use Illuminate\Contracts\View\View;
@@ -13,6 +14,8 @@ use Livewire\Component;
 // a CITEC pode desfazer; os outros veem o selo ou "Aguardando o cliente". Cada mudança deixa um recado.
 class ConfirmacoesCliente extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     #[Locked]
     public Projeto $projeto;
 

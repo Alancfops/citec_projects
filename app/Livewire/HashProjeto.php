@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Projeto;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -14,7 +15,11 @@ use Livewire\Component;
 // quem edita projetos; reaberto, o hash continua gravado e só fica escondido.
 class HashProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     public const MAXIMO = 500;
+
+    public const SO_CONCLUIDO = 'O projeto não está concluído: o hash só é salvo em projeto concluído.';
 
     #[Locked]
     public Projeto $projeto;
@@ -48,6 +53,13 @@ class HashProjeto extends Component
         $hash = trim((string) $this->hash);
         $this->hash = $hash === '' ? null : $hash;
         $this->validate(['hash' => ['nullable', 'string', 'max:'.self::MAXIMO]], [], ['hash' => 'hash']);
+        // Só projeto concluído tem hash (ação forjada, ou o projeto reaberto por outra pessoa durante a edição).
+        $this->projeto->refresh();
+        if ($this->projeto->status !== 'concluido') {
+            $this->addError('hash', self::SO_CONCLUIDO);
+
+            return;
+        }
 
         $this->projeto->update(['hash' => $this->hash]);
         $this->editando = false;

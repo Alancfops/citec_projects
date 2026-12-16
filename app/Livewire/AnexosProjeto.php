@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Livewire\Concerns\EnvioComPermissao;
 use App\Models\Anexo;
 use App\Models\Projeto;
@@ -15,6 +16,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 // pode ser substituído (arquivo por arquivo, link por link) ou removido.
 class AnexosProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
     use EnvioComPermissao;
 
     #[Locked]

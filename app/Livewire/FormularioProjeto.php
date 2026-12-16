@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
@@ -16,6 +17,8 @@ use Livewire\Component;
 // projeto novo começa "Não iniciado" e depois segue as etapas.
 class FormularioProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
     public function boot(): void
     {
@@ -86,6 +89,14 @@ class FormularioProjeto extends Component
         }
 
         unset($dados['observacao']);
+        // Criar já numa etapa adiantada muda as etapas como "Mudar etapas": só quem pode mudar todas elas.
+        $bloqueadas = $novo ? auth()->user()->etapasQueNaoPodeMudar(Etapa::alteradasAoCriarEm($this->etapa)) : [];
+        if ($bloqueadas !== []) {
+            $this->addError('etapa', Etapa::semPermissaoPara($bloqueadas).'. Crie o projeto em '.Etapa::ROTULOS_NOME[Etapa::NOMES[0]].'.');
+            $this->dispatch('formulario-com-erro');
+
+            return;
+        }
         $projeto = $this->projeto ?? new Projeto;
         $projeto->fill($dados);
         // Criar e já levar à etapa escolhida: tudo ou nada, para não sobrar projeto na etapa errada.

@@ -12,7 +12,7 @@ class PreviaAcessos
     public const AREAS = [
         'gerenciador' => 'Gerenciador',
         'gerais' => 'Observações e anexos',
-        'administracao' => 'Administração',
+        'administracao' => 'Administração', // sem permissões configuráveis desde 16/12/2026 (gerenciar usuários é só da CITEC)
     ];
 
     // chave => [rótulo, área, permissão de que depende (ou null)]. Não dá para mexer no que não se vê.
@@ -32,7 +32,7 @@ class PreviaAcessos
         'semestres' => ['Criar e excluir semestres', 'gerenciador', 'ver_quadro'],
         'observacoes' => ['Escrever observações', 'gerais', null],
         'anexos' => ['Anexar arquivos', 'gerais', null],
-        'usuarios' => ['Gerenciar usuários e perfis', 'administracao', null],
+        // "Gerenciar usuários e perfis" saiu daqui em 16/12/2026: é só do perfil CITEC (Usuario::podeGerenciarUsuarios).
     ];
 
     // Permissão que é uma lista de itens: marcá-la sem nenhum item marca todos; desmarcar o último item a tira.
@@ -66,6 +66,12 @@ class PreviaAcessos
             ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
                 'permissoes' => ['ver_quadro', 'observacoes']],
         ];
+    }
+
+    // Perfis que a tela de Usuários pode dar a uma conta: todos menos o CITEC, que é de uma conta só (a do setor).
+    public static function perfisAtribuiveis(): array
+    {
+        return array_values(array_filter(self::perfis(), fn (array $perfil) => $perfil['id'] !== 'citec'));
     }
 
     // Marcou uma permissão: entra também a que ela depende. Desmarcou: saem as que dependem dela.

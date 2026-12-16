@@ -25,6 +25,17 @@ class Etapa extends Model
         return $destino === 'concluido' || in_array($destino, self::NOMES, true);
     }
 
+    // Etapas que criar um projeto já no destino muda (ele nasce com todas pendentes): na primeira etapa, nenhuma
+    // (fica "Não iniciado"); numa adiantada, as anteriores (concluídas) e ela (em andamento); "concluido", todas.
+    public static function alteradasAoCriarEm(string $destino): array
+    {
+        if (! self::destinoValido($destino) || $destino === self::NOMES[0]) {
+            return [];
+        }
+
+        return $destino === 'concluido' ? self::NOMES : array_slice(self::NOMES, 0, array_search($destino, self::NOMES, true) + 1);
+    }
+
     public const ROTULOS_ESTADO = [
         'pendente' => 'Pendente',
         'em_andamento' => 'Em andamento',

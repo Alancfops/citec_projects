@@ -6,6 +6,7 @@ use App\Models\Projeto;
 use App\Models\Quadro;
 use App\Models\Usuario;
 use Database\Seeders\DadosExemploSeeder;
+use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Carbon;
@@ -29,6 +30,17 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
         $this->withoutVite(); // os testes não dependem do CSS compilado
         $this->entrarComo('citec@cesmac.edu.br'); // as telas pedem login; quem testa o login sai antes
+    }
+
+    // Trocar de conta no meio do teste é como entrar por outro navegador: a marca da senha que a sessão guarda
+    // (AuthenticateSession) é da conta anterior e derrubaria a nova.
+    public function actingAs(UserContract $user, $guard = null)
+    {
+        if ($this->app['auth']->guard($guard)->user()?->isNot($user)) {
+            $this->app['session']->forget('password_hash_'.($guard ?? $this->app['auth']->getDefaultDriver()));
+        }
+
+        return parent::actingAs($user, $guard);
     }
 
     protected function entrarComo(string $email): Usuario

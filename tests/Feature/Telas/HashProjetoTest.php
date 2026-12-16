@@ -43,6 +43,16 @@ class HashProjetoTest extends TestCase
         $this->assertSeletor($tela->html(), self::SECAO, 1, '/a3f5c9e1d2b4/');
     }
 
+    // Auditoria de 16/12/2026: a seção some fora do Concluído, mas a ação forjada também não grava.
+    public function test_salvar_forjado_em_projeto_que_nao_esta_concluido_nao_grava(): void
+    {
+        $projeto = $this->emAndamento();
+
+        $this->tela($projeto)->set('hash', 'forjado')->call('salvar')->assertHasErrors('hash');
+
+        $this->assertNull($projeto->fresh()->hash);
+    }
+
     public function test_cancelar_volta_ao_hash_gravado(): void
     {
         $projeto = $this->concluido();

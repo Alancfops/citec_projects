@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use App\Planilhas\ColunasProjeto;
@@ -12,6 +13,8 @@ use Livewire\Component;
 // "Transferir para outro semestre", na janela do projeto: escolhe o semestre e confirma.
 class TransferirProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     // Só abre para quem tem a permissão; o boot roda na montagem e em cada ação.
     public function boot(): void
     {

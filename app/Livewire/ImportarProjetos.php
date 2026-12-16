@@ -107,7 +107,7 @@ class ImportarProjetos extends Component
 
         $extensao = strtolower($this->arquivo->getClientOriginalExtension());
         $resultado = $importador->analisar($destino, $importador->lerArquivo($this->arquivo->getRealPath(), $extensao),
-            comMatriculas: Gate::allows('editar_projetos'));
+            comMatriculas: Gate::allows('editar_projetos'), por: auth()->user());
 
         $this->destinoId = $destino->id;
         $this->nomeArquivo = $this->arquivo->getClientOriginalName();
@@ -138,6 +138,8 @@ class ImportarProjetos extends Component
         if ($this->etapa !== 'previa' || ($this->novos === [] && $this->atualizados === [])) {
             return;
         }
+        // A permissão pode ter mudado entre a prévia e a confirmação.
+        abort_if(collect($this->novos)->contains(fn (array $novo) => $importador->recusasPorPermissao($novo, auth()->user()) !== []), 403);
 
         // O semestre pode ter sido apagado depois da prévia (antes da busca, ou entre ela e a gravação, quando a
         // chave estrangeira recusa e a transação do importador desfaz tudo): volta para a escolha sem gravar nada.

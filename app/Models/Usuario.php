@@ -294,9 +294,16 @@ class Usuario extends Autenticavel
         return $this->pode('mudar_etapas') && $this->pode("etapa_{$etapa}");
     }
 
+    // Das etapas dadas, as que a conta não pode mudar (na ordem dada).
+    public function etapasQueNaoPodeMudar(array $etapas): array
+    {
+        return array_values(array_filter($etapas, fn (string $etapa) => ! $this->podeMudarEtapa($etapa)));
+    }
+
+    // Só o perfil CITEC (16/12/2026): a chave "usuarios" que um Personalizado tenha gravada não vale.
     public function podeGerenciarUsuarios(): bool
     {
-        return $this->pode('usuarios');
+        return $this->ehCitec();
     }
 
     // Desenvolvedor e Cliente: o perfil é ligado a projetos e a conta só enxerga os que têm o login dela
