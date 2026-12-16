@@ -40,7 +40,7 @@ class ImportacaoTest extends TestCase
         $this->assertSame([], $resultado->erros);
         $this->assertCount(1, $resultado->novos);
         $this->assertSame([
-            'nome' => 'App Novo', 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
+            'nome' => 'App Novo', 'nome_app' => null, 'professor_cliente' => 'Lima', 'aluno_solicitante' => 'Bia', 'devs_texto' => 'Ana, João',
             'curso_setor_solicitante' => 'Medicina', 'finalidade' => 'pos_graduacao', 'finalidade_outro' => null, 'orientador' => 'Prof. Reis',
             'logins_texto' => null,
         ], $resultado->novos[0]['atributos']);

@@ -147,6 +147,9 @@
               <span data-finalidade class="self-start truncate rounded-full bg-primary-100 px-[0.7em] py-[0.15em] text-[0.78em] font-bold text-primary-700">{{ $finalidade }}</span>
             @endif
             <h2 class="line-clamp-2 text-[1.25em] leading-tight font-extrabold" title="{{ $projeto->nome }}">{{ $projeto->nome }}</h2>
+            @if (filled($projeto->nome_app))
+              <p data-app class="truncate text-[0.85em] font-semibold text-primary-700" title="App: {{ $projeto->nome_app }}"><span class="sr-only">App: </span>{{ $projeto->nome_app }}</p>
+            @endif
             @if ($projeto->devs_texto !== '')
               <p data-devs class="truncate text-[0.95em] text-slate-700">{{ $projeto->devs_texto }}</p>
             @endif

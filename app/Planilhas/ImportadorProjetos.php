@@ -17,8 +17,8 @@ class ImportadorProjetos
     public const MAXIMO_LINHAS = 1000;
 
     // Campos que a importação preenche num projeto que já existe, só quando estão vazios nele (nunca sobrescreve).
-    // A finalidade leva junto o texto de "Outro".
-    private const CAMPOS_COMPLETAVEIS = ['professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante', 'orientador', 'finalidade'];
+    // A finalidade leva junto o texto de "Outro"; o nome do app só entra se não for o nome ou o app de outro projeto.
+    private const CAMPOS_COMPLETAVEIS = ['nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante', 'orientador', 'finalidade'];
 
     // Até onde procurar o cabeçalho (acima dele pode vir a linha de resumo da exportação).
     private const LINHAS_ANTES_DO_CABECALHO = 5;
@@ -115,8 +115,11 @@ class ImportadorProjetos
         }
         // A coluna do nome (a que falta) vem primeiro na lista do que falta.
         $tituloDoCampo = ['nome' => $tituloDoCampo['nome'], ...$tituloDoCampo];
-        $existentes = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac', ...self::CAMPOS_COMPLETAVEIS, 'finalidade_outro'])
-            ->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
+        $doQuadro = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac', ...self::CAMPOS_COMPLETAVEIS, 'finalidade_outro']);
+        $porNome = $doQuadro->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
+        $porApp = $doQuadro->filter(fn (Projeto $projeto) => filled($projeto->nome_app))->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome_app));
+        // Um texto da planilha (Projeto ou Nome App) acha o projeto pelo nome e, se não, pelo nome do app guardado.
+        $acharExistente = fn (string $chave) => $chave === '' ? null : $porNome[$chave] ?? $porApp[$chave] ?? null;
         $grupos = [];
         $casados = []; // chave do grupo => projeto que já existe
         $novosPorNome = []; // nome ou Nome App normalizado => chave do grupo novo
@@ -166,12 +169,13 @@ class ImportadorProjetos
                 continue;
             }
 
-            // A linha casa com um projeto do semestre pelo Projeto ou, se não, pelo Nome App. Linhas que casam com
+            // A linha casa com um projeto do semestre pelo Projeto ou, se não, pelo Nome App (cada um comparado com o nome
+            // e com o nome do app guardado). Linhas que casam com
             // o mesmo projeto, ou títulos repetidos (dupla/trio, um aluno por linha), viram um grupo só.
             // Projeto novo: também se junta a um grupo novo anterior cujo nome ou Nome App é o Projeto ou o Nome App da linha.
             $nome = ColunasProjeto::normalizar($item['atributos']['nome']);
             $app = ColunasProjeto::normalizar($nomeApp);
-            $existente = $existentes[$nome] ?? $existentes[$app] ?? null;
+            $existente = $acharExistente($nome) ?? $acharExistente($app);
             $chave = $existente ? "existente:{$existente->id}" : $novosPorNome[$nome] ?? $novosPorNome[$app] ?? "novo:{$nome}";
             $grupos[$chave] = isset($grupos[$chave]) ? $this->juntar($grupos[$chave], $numero, $item) : ['linhas' => [$numero], ...$item];
             if ($existente) {
@@ -184,6 +188,12 @@ class ImportadorProjetos
             }
         }
 
+        // Nomes e apps já tomados (dos projetos do semestre e dos novos da planilha): o nome do app que completa um
+        // projeto existente não pode ser um deles.
+        $tomados = $this->nomesTomados($doQuadro);
+        foreach (array_diff_key($grupos, $casados) as $grupo) {
+            $this->tomar($tomados, $grupo['atributos']['nome'], $grupo['atributos']['nome_app'] ?? null);
+        }
         foreach ($grupos as $chave => $grupo) {
             $existente = $casados[$chave] ?? null;
             if ($existente === null) {
@@ -199,7 +209,7 @@ class ImportadorProjetos
             // Projeto que já existe: ganha os alunos e as matrículas que faltam e os campos que estão vazios nele.
             $faltam = $this->devsQueFaltamPorCelula($existente->devs_responsaveis, $grupo['celulas_devs']);
             $loginsQueFaltam = array_values(array_diff(Projeto::loginsDoTexto($grupo['atributos']['logins_texto'] ?? null), $existente->logins_cesmac));
-            $campos = $this->camposQueFaltam($existente, $grupo['atributos']);
+            $campos = $this->camposQueFaltam($existente, $grupo['atributos'], $tomados);
             if ($faltam === [] && $loginsQueFaltam === [] && $campos === []) {
                 // Casou pelo Nome App: mostra o nome que está no sistema, não o da planilha.
                 $nome = ColunasProjeto::normalizar($grupo['atributos']['nome']) === ColunasProjeto::normalizar($existente->nome) ? $grupo['atributos']['nome'] : $existente->nome;
@@ -234,11 +244,12 @@ class ImportadorProjetos
     }
 
     // Os campos completáveis que estão vazios no projeto e preenchidos na planilha (a finalidade leva o texto de "Outro").
-    private function camposQueFaltam(Projeto $projeto, array $atributos): array
+    // $tomados: o nome do app que entra passa a ser tomado.
+    private function camposQueFaltam(Projeto $projeto, array $atributos, array &$tomados): array
     {
         $campos = [];
         foreach (self::CAMPOS_COMPLETAVEIS as $campo) {
-            if (blank($projeto->{$campo}) && filled($atributos[$campo] ?? null)) {
+            if ($this->podeCompletar($projeto, $campo, $atributos[$campo] ?? null, $tomados)) {
                 $campos[$campo] = $atributos[$campo];
                 if ($campo === 'finalidade') {
                     $campos['finalidade_outro'] = $atributos['finalidade_outro'] ?? null;
@@ -263,12 +274,51 @@ class ImportadorProjetos
         return $descricao;
     }
 
+    // O campo está vazio no projeto e preenchido na planilha; o nome do app, também livre (não é o nome nem o app de
+    // nenhum projeto, nem o nome do próprio), e então fica tomado.
+    private function podeCompletar(Projeto $projeto, string $campo, ?string $valor, array &$tomados): bool
+    {
+        if (filled($projeto->{$campo}) || blank($valor)) {
+            return false;
+        }
+        if ($campo !== 'nome_app') {
+            return true;
+        }
+        $chave = ColunasProjeto::normalizar($valor);
+        if (isset($tomados[$chave])) {
+            return false;
+        }
+        $tomados[$chave] = true;
+
+        return true;
+    }
+
+    // Nome e nome do app (normalizados) de cada projeto => true.
+    private function nomesTomados(iterable $projetos): array
+    {
+        $tomados = [];
+        foreach ($projetos as $projeto) {
+            $this->tomar($tomados, $projeto->nome, $projeto->nome_app);
+        }
+
+        return $tomados;
+    }
+
+    private function tomar(array &$tomados, ?string ...$textos): void
+    {
+        foreach ($textos as $texto) {
+            if (filled($texto)) {
+                $tomados[ColunasProjeto::normalizar($texto)] = true;
+            }
+        }
+    }
+
     // Preenche no projeto os campos de $campos que ainda estão vazios nele (só os completáveis); true se mudou algum.
-    private function completar(Projeto $projeto, array $campos): bool
+    private function completar(Projeto $projeto, array $campos, array &$tomados): bool
     {
         $mudou = false;
         foreach (self::CAMPOS_COMPLETAVEIS as $campo) {
-            if (blank($projeto->{$campo}) && filled($campos[$campo] ?? null)) {
+            if ($this->podeCompletar($projeto, $campo, $campos[$campo] ?? null, $tomados)) {
                 $projeto->{$campo} = $campos[$campo];
                 if ($campo === 'finalidade') {
                     $projeto->finalidade_outro = $campos['finalidade_outro'] ?? null;
@@ -371,7 +421,8 @@ class ImportadorProjetos
     public function importar(Quadro $quadro, array $novos, array $atualizados = []): array
     {
         return DB::transaction(function () use ($quadro, $novos, $atualizados) {
-            $existentes = $this->nomesExistentes($quadro);
+            // Nome e nome do app de cada projeto do semestre: projeto novo com um deles já existe; app já tomado não entra.
+            $existentes = $this->nomesTomados($quadro->projetos()->get(['nome', 'nome_app']));
             $importados = 0;
             $alterados = 0;
 
@@ -382,7 +433,7 @@ class ImportadorProjetos
                 }
                 $faltam = $this->devsQueFaltam($projeto->devs_responsaveis, $atualizado['devs']);
                 $loginsQueFaltam = array_values(array_diff($atualizado['logins'] ?? [], $projeto->logins_cesmac));
-                $completou = $this->completar($projeto, $atualizado['campos'] ?? []);
+                $completou = $this->completar($projeto, $atualizado['campos'] ?? [], $existentes);
                 if ($faltam !== [] || $loginsQueFaltam !== [] || $completou) {
                     $projeto->devs_responsaveis = [...$projeto->devs_responsaveis, ...$faltam];
                     $projeto->logins_cesmac = [...$projeto->logins_cesmac, ...$loginsQueFaltam];
@@ -392,13 +443,16 @@ class ImportadorProjetos
             }
 
             foreach ($novos as $novo) {
-                $chave = ColunasProjeto::normalizar($novo['atributos']['nome']);
-                if (isset($existentes[$chave])) {
+                $atributos = $novo['atributos'];
+                if (isset($existentes[ColunasProjeto::normalizar($atributos['nome'])])) {
                     continue;
                 }
-                $existentes[$chave] = true;
+                if (isset($existentes[ColunasProjeto::normalizar($atributos['nome_app'] ?? null)])) {
+                    $atributos['nome_app'] = null; // cadastrado em outro projeto entre a prévia e a confirmação
+                }
+                $this->tomar($existentes, $atributos['nome'], $atributos['nome_app'] ?? null);
 
-                $projeto = new Projeto($novo['atributos']);
+                $projeto = new Projeto($atributos);
                 $quadro->projetos()->save($projeto); // nasce com as etapas pendentes
 
                 foreach ($novo['etapas'] as $nome => $estado) {
@@ -450,6 +504,8 @@ class ImportadorProjetos
         $chaveFinalidade = self::FINALIDADES[ColunasProjeto::normalizar($finalidade)] ?? null;
         $atributos = Projeto::normalizarEntrada([
             'nome' => $valores['nome'] ?? '',
+            // Longo demais para guardar (ex.: a coluna trouxe uma descrição): só serve para casar e como nome.
+            'nome_app' => mb_strlen($valores['nome_app'] ?? '') > Projeto::MAXIMO_NOME_APP ? '' : $valores['nome_app'] ?? '',
             'professor_cliente' => $professor,
             'aluno_solicitante' => $aluno,
             // Devs separados por vírgula, ponto e vírgula ou " e " ("Arthur e Hugo").
@@ -518,11 +574,6 @@ class ImportadorProjetos
         }
 
         return $valores;
-    }
-
-    private function nomesExistentes(Quadro $quadro): array
-    {
-        return $quadro->projetos()->pluck('nome')->mapWithKeys(fn ($nome) => [ColunasProjeto::normalizar($nome) => true])->all();
     }
 
     // CSV salvo pelo Excel brasileiro costuma vir com ";" e em Windows-1252; o nosso sai em UTF-8 com BOM.

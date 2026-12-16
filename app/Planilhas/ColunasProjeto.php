@@ -11,9 +11,10 @@ use Normalizer;
 class ColunasProjeto
 {
     // Campo => rótulo exportado, na ordem da planilha: só o que aparece nos dois modelos do setor
-    // (sem Contato). A última coluna é o Status.
+    // (sem Contato), mais o Nome App (para a planilha exportada voltar sem duplicar). A última coluna é o Status.
     public const CAMPOS = [
         'nome' => 'Projeto',
+        'nome_app' => 'Nome App',
         'devs_texto' => 'Dev(s)',
         'professor_cliente' => 'Professor(a)',
         'aluno_solicitante' => 'Aluno solicitante',
@@ -33,7 +34,6 @@ class ColunasProjeto
     public const ROTULOS = [
         ...self::CAMPOS,
         'logins_texto' => self::MATRICULAS,
-        'nome_app' => 'Nome App',
         'finalidade' => 'Finalidade',
         'finalidade_outro' => 'Finalidade',
         'observacao' => 'Observação',
@@ -44,7 +44,7 @@ class ColunasProjeto
     // que escrever nela. Só a primeira é obrigatória. Acompanha SINONIMOS e as listas do ImportadorProjetos.
     public const GUIA = [
         ['coluna' => 'Projeto', 'obrigatoria' => true, 'tambem' => 'Nome do projeto, Título', 'valores' => 'O nome do projeto. Nome repetido em várias linhas vira um projeto só.'],
-        ['coluna' => 'Nome App', 'obrigatoria' => false, 'tambem' => 'Nome do app, App, Aplicativo', 'valores' => 'Nome curto do app; também serve para achar o projeto que já existe.'],
+        ['coluna' => 'Nome App', 'obrigatoria' => false, 'tambem' => 'Nome do app, App, Aplicativo', 'valores' => 'Nome curto do app (até 120 caracteres), guardado no projeto. Acha o projeto que já existe pelo nome ou pelo nome do app; num projeto sem nome do app, preenche.'],
         ['coluna' => 'Dev(s)', 'obrigatoria' => false, 'tambem' => 'Devs, Desenvolvedores', 'valores' => 'Nomes separados por vírgula, ponto e vírgula ou “e”.'],
         ['coluna' => 'Professor(a)', 'obrigatoria' => false, 'tambem' => 'Professor, Professora responsável, Cliente', 'valores' => '“Isabele (aluno Luiz)” separa professora e aluno solicitante.'],
         ['coluna' => 'Aluno solicitante', 'obrigatoria' => false, 'tambem' => 'Aluno, Solicitante', 'valores' => 'Na planilha de TCC (com a coluna Tipo), o Aluno entra como dev.'],
@@ -67,7 +67,7 @@ class ColunasProjeto
     // Grafias aceitas no cabeçalho (já normalizadas: minúsculas, sem acento, só letras e números).
     private const SINONIMOS = [
         'nome' => ['nome', 'nomedoprojeto', 'projeto', 'nomeprojeto', 'titulo'],
-        // Nome curto do app (planilha da CITEC): acha o projeto que já existe e é o nome quando o Projeto está vazio.
+        // Nome curto do app (planilha da CITEC): fica guardado, acha o projeto que já existe e é o nome quando o Projeto está vazio.
         'nome_app' => ['nomeapp', 'nomedoapp', 'app', 'aplicativo'],
         'professor_cliente' => ['professorcliente', 'professor', 'cliente', 'professoracliente', 'professora', 'professorresponsavel', 'professoraresponsavel', 'responsavel'],
         'aluno_solicitante' => ['alunosolicitante', 'aluno', 'alunoa', 'solicitante'],
@@ -109,6 +109,7 @@ class ColunasProjeto
         return [
             ...($comSemestre ? [(string) $projeto->quadro?->semestre] : []),
             $projeto->nome,
+            $projeto->nome_app,
             $projeto->devs_texto,
             $projeto->professor_cliente,
             $projeto->aluno_solicitante,

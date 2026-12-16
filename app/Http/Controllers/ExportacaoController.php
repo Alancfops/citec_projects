@@ -82,7 +82,7 @@ class ExportacaoController extends Controller
         $comMatriculas = Gate::allows('editar_projetos');
         $linhas = [
             ColunasProjeto::cabecalho(comSemestre: false, comMatriculas: $comMatriculas),
-            ['Sistema de reserva de salas', 'Ana Lima, João Silva', 'Prof. Paula Reis', 'Maria Souza', 'Sistemas de Informação', 'Prof. Carlos',
+            ['Sistema de reserva de salas', 'Reserva Fácil', 'Ana Lima, João Silva', 'Prof. Paula Reis', 'Maria Souza', 'Sistemas de Informação', 'Prof. Carlos',
                 ...($comMatriculas ? ['2021104455, paula.reis'] : []), 'Em andamento'],
         ];
 
