@@ -8,13 +8,18 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-// Anexo de um projeto: um arquivo (PDF ou documento, guardado fora da pasta pública e entregue pela
+// Anexo de um projeto: um arquivo (PDF, documento ou .zip com o código-fonte, guardado fora da pasta pública e entregue pela
 // rota anexos.show) ou um link. Substituir troca o arquivo/endereço e descarta o antigo, sem histórico.
 class Anexo extends Model
 {
-    public const EXTENSOES = ['pdf', 'doc', 'docx', 'odt'];
+    public const DOCUMENTOS = ['pdf', 'doc', 'docx', 'odt'];
 
+    public const EXTENSOES = [...self::DOCUMENTOS, 'zip'];
+
+    // Limite dos documentos; o .zip (código-fonte do projeto) tem o próprio, maior.
     public const MAXIMO_KB = 20 * 1024;
+
+    public const MAXIMO_KB_ZIP = 30 * 1024;
 
     // Disco "local": storage/app/private, fora do alcance direto do navegador.
     public const DISCO = 'local';
@@ -29,12 +34,21 @@ class Anexo extends Model
         static::deleted(fn (Anexo $anexo) => self::apagarDoDiscoDepoisDoCommit($anexo->caminho));
     }
 
-    // Nome e conteúdo conferidos (extensions + mimes).
-    public static function regrasArquivo(): array
+    // Nome e conteúdo conferidos (extensions + mimes). O nome .zip só passa com conteúdo de zip e só ele
+    // ganha o limite maior; um documento precisa ter conteúdo de documento (um zip renomeado para .pdf não passa).
+    public static function regrasArquivo(mixed $arquivo = null): array
     {
-        $extensoes = implode(',', self::EXTENSOES);
+        if (self::ehNomeDeZip($arquivo)) {
+            return ['required', 'file', 'max:'.self::MAXIMO_KB_ZIP, 'extensions:zip', 'mimes:zip'];
+        }
+        $documentos = implode(',', self::DOCUMENTOS);
 
-        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.$extensoes, 'mimes:'.$extensoes];
+        return ['required', 'file', 'max:'.self::MAXIMO_KB, 'extensions:'.$documentos, 'mimes:'.$documentos];
+    }
+
+    private static function ehNomeDeZip(mixed $arquivo): bool
+    {
+        return $arquivo instanceof UploadedFile && mb_strtolower($arquivo->getClientOriginalExtension()) === 'zip';
     }
 
     // Só http/https: o endereço vira um link clicável (nada de javascript:).
@@ -53,11 +67,13 @@ class Anexo extends Model
         return ['nullable', 'string', 'max:'.self::MAXIMO_APELIDO];
     }
 
-    public static function mensagens(string $campoArquivo): array
+    public static function mensagens(string $campoArquivo, mixed $arquivo = null): array
     {
         return [
-            "{$campoArquivo}.max" => 'O arquivo pode ter no máximo '.(self::MAXIMO_KB / 1024).' MB.',
-            "{$campoArquivo}.*" => 'Envie um PDF ou documento (.pdf, .doc, .docx, .odt).',
+            "{$campoArquivo}.max" => self::ehNomeDeZip($arquivo)
+                ? 'O arquivo .zip pode ter no máximo '.(self::MAXIMO_KB_ZIP / 1024).' MB.'
+                : 'O arquivo pode ter no máximo '.(self::MAXIMO_KB / 1024).' MB.',
+            "{$campoArquivo}.*" => 'Envie um PDF, documento ou .zip (.pdf, .doc, .docx, .odt, .zip).',
             'url.required' => 'Informe o endereço do link.',
             'url.*' => 'Informe um endereço completo, começando com http:// ou https://.',
             'nome.max' => 'O nome pode ter no máximo 255 caracteres.',
@@ -144,6 +160,12 @@ class Anexo extends Model
     }
 
     // --- Exibição ---
+
+    // O .zip sempre baixa; o resto vai "inline" (o PDF abre no navegador, os documentos o navegador baixa).
+    public function disposicao(): string
+    {
+        return mb_strtolower(pathinfo((string) $this->nome, PATHINFO_EXTENSION)) === 'zip' ? 'attachment' : 'inline';
+    }
 
     public function ehArquivo(): bool
     {

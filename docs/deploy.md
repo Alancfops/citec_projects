@@ -53,8 +53,8 @@ flowchart LR
 |---|---|
 | `composer.json` | `php ^8.4` e as extensões (`ext-bcmath`, `ext-gd`, `ext-mbstring`, `ext-pdo_pgsql`, `ext-zip`): o Railpack monta o PHP a partir delas |
 | `start-container.sh` | Subida do container: cria as pastas de `storage/` (volume novo vem vazio), `config:clear`, **`migrate --force`**, `storage:link`, `optimize` e inicia o servidor |
-| `Caddyfile` | Servidor web: raiz `/app/public`, corpo até 26 MB, IP real vindo da Cloudflare, esconde `.env` e `.git` |
-| `php.ini` | Upload de 25 MB, post de 26 MB, memória 256 MB, `expose_php` desligado |
+| `Caddyfile` | Servidor web: raiz `/app/public`, corpo até 36 MB (anexos de 20 MB; .zip de 30 MB), IP real vindo da Cloudflare, esconde `.env` e `.git` |
+| `php.ini` | Upload de 35 MB, post de 36 MB, memória 256 MB, `expose_php` desligado |
 | `mise.toml` | Impede o Railpack de tentar compilar o PHP do `.tool-versions` (sem ele o build quebra) |
 
 **Migrações:** rodam **sozinhas a cada deploy**, na subida do container (`start-container.sh`). Se uma migração falhar,
@@ -116,7 +116,7 @@ cria a conta já com ela, sem depender do e-mail. É uma conta externa: entra po
 - [ ] A tela de entrar carrega com o visual (CSS/JS do `/build`).
 - [ ] Login com a conta CITEC entra no quadro.
 - [ ] Criar uma conta externa de teste: o e-mail da senha temporária chega (painel do Resend, *Emails*).
-- [ ] Anexar um PDF de ~20 MB num projeto de teste e baixar de volta.
+- [ ] Anexar um PDF de ~20 MB e um .zip de ~25 MB num projeto de teste e baixar de volta.
 - [ ] Depois de um *Redeploy*, você continua logado e o anexo continua lá (volume funcionando).
 
 ## 6. Variáveis de ambiente

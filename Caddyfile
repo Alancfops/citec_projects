@@ -35,9 +35,9 @@
 :{$PORT:80} {
 	root * /app/public
 
-	# Anexos de até 20 MB (o PHP aceita 25M por arquivo e 26M por envio: php.ini).
+	# Anexos de até 20 MB e .zip de até 30 MB (o PHP aceita 35M por arquivo e 36M por envio: php.ini).
 	request_body {
-		max_size 26MB
+		max_size 36MB
 	}
 
 	encode zstd br gzip

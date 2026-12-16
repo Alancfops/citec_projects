@@ -1,6 +1,7 @@
 @php
   $aceita = collect(\App\Models\Anexo::EXTENSOES)->map(fn ($extensao) => ".{$extensao}")->implode(',');
   $limite = (\App\Models\Anexo::MAXIMO_KB / 1024).' MB';
+  $limiteZip = (\App\Models\Anexo::MAXIMO_KB_ZIP / 1024).' MB';
   $erroArquivo = $errors->first('arquivo') ?: $errors->first('substituto');
   $mexeNosAnexos = Gate::allows('anexos');
   $acaoPequena = 'cursor-pointer rounded-md px-2 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary';
@@ -36,7 +37,7 @@
   @endif
 
   @if ($anexos->isEmpty())
-    <p class="mt-1.5 text-sm text-slate-500">Nenhum anexo. PDFs e documentos até {{ $limite }}, ou links.</p>
+    <p class="mt-1.5 text-sm text-slate-500">Nenhum anexo. PDFs e documentos até {{ $limite }}, ZIP até {{ $limiteZip }}, ou links.</p>
   @else
     <ul class="mt-1.5 divide-y divide-slate-100">
       @foreach ($anexos as $anexo)

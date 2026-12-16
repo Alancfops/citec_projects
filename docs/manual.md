@@ -138,7 +138,8 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 - [ ] Recado **não se edita**. Quem escreveu pode **remover** o seu; a CITEC remove qualquer um.
 
 ### 3.6 Anexos (quem tem "Anexar arquivos")
-- [ ] **Arquivo**: PDF, DOC, DOCX ou ODT, até **20 MB**. Outro tipo ou maior: recusado com mensagem.
+- [ ] **Arquivo**: PDF, DOC, DOCX ou ODT, até **20 MB**; **ZIP** (código-fonte do projeto, ligado ao hash) até
+  **30 MB**. Outro tipo ou maior: recusado com mensagem. Arquivo renomeado (ex.: texto com nome `.zip`) é recusado.
 - [ ] **Link**: endereço com nome opcional.
 - [ ] O arquivo pode ganhar um **apelido**; o link, um **nome**.
 - [ ] **Substituir** o arquivo e **remover** anexo.
