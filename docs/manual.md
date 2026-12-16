@@ -20,7 +20,8 @@ Professores, equipes, alunos e professoras clientes entram com a conta da instit
 - [ ] Conta CESMAC **sem cadastro** no sistema: volta para a tela de entrar com "Sua conta CESMAC ainda não tem
   acesso ao gerenciador. Peça à equipe CITEC."
 - [ ] Conta CESMAC **desativada**: não entra.
-- [ ] Sem o `SSO_CESMAC_CLIENT_ID` configurado, o botão **não aparece**.
+- [ ] O botão aparece sempre. Sem o `SSO_CESMAC_CLIENT_ID` configurado, o clique volta para a tela de entrar com
+  "O login com a conta CESMAC ainda não está disponível. Tente de novo mais tarde."
 
 ### 1.2 E-mail e senha (CITEC e parceiros de fora)
 - [ ] E-mail e senha certos: entra.

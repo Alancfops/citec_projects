@@ -440,7 +440,7 @@ class LoginCesmacTest extends TestCase
 
     // --- O botão na tela de login ---
 
-    public function test_botao_aparece_na_tela_de_login_quando_o_sso_esta_configurado(): void
+    public function test_botao_aparece_na_tela_de_login(): void
     {
         $html = $this->get(route('login'))->assertOk()->getContent();
 
@@ -452,13 +452,21 @@ class LoginCesmacTest extends TestCase
         $this->assertSeletor($html, '#cartao-login #entrar-cesmac', 0);
     }
 
-    public function test_sem_client_id_o_botao_nao_aparece(): void
+    public function test_sem_client_id_o_botao_aparece_e_o_clique_volta_ao_login_com_aviso(): void
     {
         config(['services.sso_cesmac.client_id' => '']);
+        $indisponivel = 'O login com a conta CESMAC ainda não está disponível. Tente de novo mais tarde.';
 
         $html = $this->get(route('login'))->assertOk()->getContent();
-        $this->assertSeletor($html, '#entrar-cesmac', 0);
+        $botao = $this->assertSeletor($html, 'a#entrar-cesmac', 1, '/^\s*Entrar com CESMAC\s*$/');
         $this->assertSeletor($html, '#cartao-login', 1);
+
+        $this->assertRecusado($this->get($botao->attr('href')), $indisponivel);
+        Http::assertNothingSent();
+
+        $html = $this->get(route('login'))->assertOk()->getContent();
+        $this->assertSeletor($html, '#aviso-acesso[role=alert]', 1, $indisponivel);
+        $this->assertSeletor($html, '#entrar-cesmac', 1);
     }
 
     public function test_botao_some_nas_etapas_de_esqueci_a_senha(): void
