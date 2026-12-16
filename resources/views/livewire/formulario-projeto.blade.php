@@ -16,15 +16,21 @@
       @endforeach
 
       @unless ($projeto)
+        {{-- Erro de etapa vem do servidor (etapa sem permissão para criar nela). --}}
+        @php $erroEtapa = $errors->first('etapa'); @endphp
         <div class="space-y-1.5">
-          <label for="etapa" class="rotulo-campo">Etapa</label>
+          <label for="etapa" class="rotulo-campo {{ $erroEtapa ? 'text-red-600' : '' }}">Etapa</label>
           @include('partials.seletor-lista', [
-            'id' => 'etapa', 'rotulo' => 'Etapa', 'descricao' => 'etapa_ajuda',
+            'id' => 'etapa', 'rotulo' => 'Etapa', 'descricao' => $erroEtapa ? 'etapa_erro etapa_ajuda' : 'etapa_ajuda',
             'opcoes' => [...\App\Models\Etapa::ROTULOS_NOME, 'concluido' => 'Concluídos'],
             'atual' => $etapa,
             'acao' => fn ($valor) => "\$set('etapa', '{$valor}')",
-            'classe' => 'campo',
+            'erro' => (bool) $erroEtapa,
+            'classe' => 'campo '.($erroEtapa ? 'campo-com-erro' : ''),
           ])
+          @if ($erroEtapa)
+            <p id="etapa_erro" class="text-xs font-medium text-red-600">{{ $erroEtapa }}</p>
+          @endif
           <p id="etapa_ajuda" class="text-xs text-slate-500">As etapas anteriores entram como concluídas.</p>
         </div>
       @endunless

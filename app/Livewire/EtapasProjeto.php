@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Etapa;
 use App\Models\Projeto;
 use Illuminate\Contracts\View\View;
@@ -15,6 +16,8 @@ use Livewire\Component;
 // poder mudar todas as etapas que a troca alteraria; senão nada muda e a etapa mostra o motivo.
 class EtapasProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     #[Locked]
     public Projeto $projeto;
 

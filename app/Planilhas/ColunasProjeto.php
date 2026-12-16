@@ -184,9 +184,20 @@ class ColunasProjeto
         return implode('. ', $partes);
     }
 
-    // Evita que o Excel trate o texto como fórmula (=, +, -, @ no início).
+    // Começos de texto que o Excel/LibreOffice podem ler como fórmula num CSV.
+    private const INICIOS_DE_FORMULA = "\t\r=+-@";
+
+    // CSV: evita que o Excel trate o texto como fórmula (tab, \r, =, +, -, @ no início) pondo um apóstrofo na
+    // frente. O .xlsx não usa: lá o texto vai como célula de texto (ExportadorProjetos), que nunca é fórmula.
     public static function semFormula(?string $valor): ?string
     {
-        return $valor !== null && $valor !== '' && str_contains('=+-@', $valor[0]) ? "'{$valor}" : $valor;
+        return $valor !== null && $valor !== '' && str_contains(self::INICIOS_DE_FORMULA, $valor[0]) ? "'{$valor}" : $valor;
+    }
+
+    // Na importação, desfaz o semFormula(): tira o apóstrofo que vem antes de um começo de fórmula, para a
+    // planilha exportada (CSV, ou .xlsx antigo, que também levava o apóstrofo) voltar sem duplicar projeto.
+    public static function comoEscrito(string $valor): string
+    {
+        return strlen($valor) > 1 && $valor[0] === "'" && str_contains(self::INICIOS_DE_FORMULA, $valor[1]) ? substr($valor, 1) : $valor;
     }
 }

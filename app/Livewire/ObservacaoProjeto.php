@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ConfereAcessoAoProjeto;
 use App\Models\Projeto;
 use App\Models\Recado;
 use Illuminate\Contracts\View\View;
@@ -13,6 +14,8 @@ use Livewire\Component;
 // novo no topo. Mostra os 3 últimos e "Ver todas". Recado não é editado; quem pode remover vê "Remover".
 class ObservacaoProjeto extends Component
 {
+    use ConfereAcessoAoProjeto;
+
     public const VISIVEIS = 3;
 
     #[Locked]

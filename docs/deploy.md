@@ -1,314 +1,225 @@
-# Arquitetura e deploy — Coolify + Cloudflare
+# Deploy — Coolify (Railpack) + Cloudflare + Resend
 
-Este documento descreve **o Gerenciador de Projetos da CITEC na primeira versão**: como ele é montado (backend e
-frontend) e como sobe em produção no **Coolify**, com o domínio atrás da **Cloudflare**.
+Como o Gerenciador de Projetos da CITEC sobe em produção: **Coolify** construindo direto do código com o build pack
+**Railpack** (sem Dockerfile), domínio atrás da **Cloudflare** e e-mails pelo **Resend**.
 
-> **Estado (14/12/2026):** tudo pronto para o primeiro deploy, mas nada foi executado no servidor ainda. O projeto
-> continua recebendo mudanças pequenas: o fluxo previsto é *push na branch de produção → o Coolify reconstrói a imagem
-> e sobe a versão nova sozinho* (seção 7).
+> **Estado (16/12/2026):** configuração pronta e testada localmente com o Railpack (build, migrações na subida, login,
+> upload de 20 MB, IP real). Ainda não foi executado no servidor. A branch de produção é a `main`, **sem** os arquivos
+> do Docker (`Dockerfile`, `.dockerignore`, `docker/`), que ficam só na `develop` (seção 9).
 
-## 1. Escopo: o sistema, sem a API
+---
 
-O deploy é **só do gerenciador** (as telas internas usadas pela CITEC, professores, alunos e professoras clientes).
+## 1. Visão por parte
 
-Ficam **de fora** da primeira versão (decisão de 04/12/2026), guardados na branch `feat/registro`:
-
-| Fora da v1 | O que é | Onde está |
+| Parte | O que é | Onde roda |
 |---|---|---|
-| API do Hub de Aplicativos | API pública JSON (`/api/aplicativos`), sem login, com CORS aberto, lida pelo site do Hub | `feat/registro`, documentada em [`api.md`](api.md) |
-| Fotos do Hub | Logo e prints dos aplicativos servidos pela API | `feat/registro` |
-| Registro de software | Etapas do INPI, certificado, formulário do NIT | `feat/registro` |
+| Sistema (telas + backend) | Laravel 13 + Livewire 4, PHP 8.4 | Aplicação no Coolify, build pack **Railpack** (FrankenPHP/Caddy na porta 80) |
+| Assets (JS/CSS) | Vite + Tailwind | Compilados no build pelo próprio Railpack (`npm run build` → `public/build`) |
+| Banco | PostgreSQL 16 | Recurso PostgreSQL do Coolify, mesma rede interna |
+| Arquivos (anexos, sessões, cache, logs) | `storage/` | **Volume persistente** montado em `/app/storage` |
+| E-mail | Senha temporária e código de recuperação | API do Resend, remetente no domínio do sistema |
+| Login institucional | SSO CESMAC (OAuth2 + PKCE) | `sso.cesmac.edu.br`, chamado de dentro da aplicação |
+| DNS, HTTPS, proteção | Cloudflare | Proxy na frente do Traefik do Coolify |
 
-Consequências para o deploy:
+Não há fila, worker, agendador (cron) nem Redis: `QUEUE_CONNECTION=sync`, sessão e cache em arquivo. Fora da v1
+(guardados na branch `feat/registro`): API do Hub de Aplicativos, Fotos do Hub e registro de software. As tabelas deles
+continuam no banco, sem uso.
 
-- **Não existe rota `/api`** nesta versão: não há CORS, token nem endpoint público para configurar, e a Cloudflare não
-  precisa de regra especial para a API.
-- As **tabelas do registro e das fotos continuam no banco** (as migrações rodam), só sem uso. Quando o registro voltar,
-  é um merge de `feat/registro` e um novo deploy; a API passa a responder no mesmo domínio, em `/api/aplicativos`, e aí
-  vale rever cache e limites na Cloudflare para ela (seção 6).
-- Tudo o que é público na v1 é a tela de entrar. O resto pede login.
+## 2. Caminho de uma atualização
 
-## 2. Visão geral
+```mermaid
+flowchart LR
+    DEV["develop\n(validada e testada)"]
+    MAIN["main\n(sem arquivos Docker)"]
+    COOLIFY["Coolify\nRailpack build"]
+    START["Subida do container\nmigrate --force + optimize"]
+    CF["Cloudflare\n(HTTPS, proxy)"]
+    USER["Navegador"]
 
-```
-                       HTTPS                         HTTP (rede interna do Docker)
- navegador ──────────> Cloudflare ─────────> Traefik (proxy do Coolify) ──────────> container "app"
-                       (DNS, TLS,             (TLS de origem,                         nginx :8080
-                        proteção)              roteamento pelo domínio)               └─ PHP-FPM (Laravel)
-                                                                                         │
-                                                                    rede interna ────────┤
-                                                                                         ▼
-                                                                         container PostgreSQL 16 (Coolify)
-
- volume persistente "storage" ── montado em /var/www/html/storage (anexos, sessões, logs)
- SSO CESMAC (sso.cesmac.edu.br) e API do Resend (e-mail) ── chamados de dentro do container "app"
+    DEV -->|"merge + push"| MAIN -->|"webhook Auto Deploy"| COOLIFY --> START
+    USER --> CF --> START
 ```
 
-São **dois recursos no Coolify**: a aplicação (construída pelo `Dockerfile` da raiz do repositório) e um banco
-PostgreSQL. Não há fila, worker, agendador (cron), Redis nem serviço de arquivos externo: o sistema é pequeno, com
-poucos usuários ao mesmo tempo, e tudo roda no mesmo container.
+```
+ navegador ──HTTPS──> Cloudflare ──HTTPS──> Traefik (Coolify) ──HTTP──> container app (FrankenPHP :80, Laravel)
+                                                                              │
+                                                    rede interna ─────────────┴──> PostgreSQL 16 (Coolify)
+ volume persistente ── /app/storage (anexos, sessões, cache, logs)
+```
 
-## 3. Backend
+## 3. Arquivos do deploy (raiz do repositório)
 
-| Item | Escolha |
+| Arquivo | Para quê |
 |---|---|
-| Linguagem/framework | PHP 8.4, Laravel 13 |
-| Telas interativas | Livewire 4 (componentes PHP em `app/Livewire`, renderizados no servidor) |
-| Banco | PostgreSQL 16 (usa a extensão `unaccent` para busca sem acento, criada pela primeira migração) |
-| Login | SSO CESMAC (OAuth2 com PKCE, token JWT RS256 via `firebase/php-jwt`) e e-mail/senha para a CITEC e parceiros |
-| E-mail | Resend (API), remetente no domínio do sistema (senha temporária e código de "esqueci a senha") |
-| Planilhas | `openspout/openspout` (CSV/Excel) e `barryvdh/laravel-dompdf` (PDF, usa a extensão `gd`) |
-| Sessão, cache, fila | Sessão e cache em arquivo (`storage/`), fila `sync` (nada roda em segundo plano) |
+| `composer.json` | `php ^8.4` e as extensões (`ext-bcmath`, `ext-gd`, `ext-mbstring`, `ext-pdo_pgsql`, `ext-zip`): o Railpack monta o PHP a partir delas |
+| `start-container.sh` | Subida do container: cria as pastas de `storage/` (volume novo vem vazio), `config:clear`, **`migrate --force`**, `storage:link`, `optimize` e inicia o servidor |
+| `Caddyfile` | Servidor web: raiz `/app/public`, corpo até 26 MB, IP real vindo da Cloudflare, esconde `.env` e `.git` |
+| `php.ini` | Upload de 25 MB, post de 26 MB, memória 256 MB, `expose_php` desligado |
+| `mise.toml` | Impede o Railpack de tentar compilar o PHP do `.tool-versions` (sem ele o build quebra) |
 
-Organização do código:
+**Migrações:** rodam **sozinhas a cada deploy**, na subida do container (`start-container.sh`). Se uma migração falhar,
+o container novo não sobe e o Coolify mantém a versão anterior no ar; o erro aparece em *Logs*. Para pular uma vez:
+variável `RAILPACK_SKIP_MIGRATIONS=true` (e *Restart*). O `config:clear` antes do `migrate` é necessário: o build do
+Railpack deixa um cache de configuração feito sem as variáveis de produção.
 
-- `routes/web.php` — todas as rotas; a raiz (`/`) é o quadro do semestre. Não há `routes/api.php` nesta versão.
-- `app/Livewire/` — as telas: quadro (tabela e kanban), formulário do projeto, etapas, anexos, recados,
-  confirmações do cliente, importação, painel de dados, usuários e permissões, entrar e trocar senha.
-- `app/Http/Controllers/` — o que não é tela Livewire: download de anexo, exportação (CSV/Excel/PDF), login pelo SSO
-  (ida e volta), sair, criar semestre.
-- `app/Models/` — `Quadro` (semestre), `Projeto`, `Etapa`, `Recado`, `Anexo`, `ConfirmacaoCliente`, `Usuario`.
-- `app/Support/` — regras de apoio: permissões por perfil (`PreviaAcessos`), cliente do SSO (`SsoCesmac`), números do
-  painel.
-- `app/Planilhas/` — importação e exportação.
-- Permissões: cada permissão é um *Gate* (`AppServiceProvider`), conferido nas rotas (`can:...`) e nas ações dos
-  componentes. O middleware `VerificarConta` barra conta inativa ou com senha temporária, inclusive nas ações do
-  Livewire.
+## 4. Cloudflare
 
-Arquivos: os **anexos** (PDF, DOC, DOCX, ODT, até 20 MB) ficam em `storage/app/private/anexos`, nunca em `public/`.
-O banco guarda só o nome e o caminho, e o download passa pelo `AnexoController`, que confere a permissão.
-
-## 4. Frontend
-
-Não existe um frontend separado (React, Vue, SPA): o HTML sai do próprio Laravel, e o navegador só recebe CSS e um
-pouco de JS.
-
-| Item | Escolha |
-|---|---|
-| Templates | Blade (`resources/views`: `layouts/`, `livewire/`, `partials/`, `projetos/`, `quadro/`) |
-| Interatividade | Livewire 4 + Alpine.js (o Alpine vem junto com o Livewire) |
-| CSS | Tailwind 4, compilado pelo Vite (`resources/css/app.css`) |
-| JS próprio | `resources/js/app.js`: SortableJS (arrastar e soltar no kanban e nas etapas) e Chart.js (painel de dados) |
-| Fonte | Manrope, carregada do Google Fonts |
-| Tema | Claro e escuro (classe `.dark` no `<html>`), pensado primeiro para o celular |
-
-O **Node só existe no build**: o `Dockerfile` roda `npm ci && npm run build` num estágio separado e copia apenas
-`public/build` (arquivos com hash no nome) para a imagem final. Em produção não há servidor Node nem Vite.
-
-Comunicação com o servidor: as ações das telas vão por requisições do Livewire (`POST /livewire/update`), e os envios
-de anexo usam o upload temporário do Livewire (`/livewire/upload-file`, URL assinada). Por isso o Laravel precisa saber
-que a requisição original é HTTPS (seção 6).
-
-## 5. A imagem (Dockerfile)
-
-Arquivos no repositório:
-
-- `Dockerfile` — dois estágios: `node:22` compila o CSS/JS; a imagem final é `serversideup/php:8.4-fpm-nginx`
-  (Debian, nginx + PHP-FPM, usuário `www-data`), com as extensões `intl`, `bcmath` e `gd` além das que ela já traz
-  (`pdo_pgsql`, `zip`, `mbstring`, `opcache`...). Dependências do Composer sem as de desenvolvimento.
-- `.dockerignore` — fora da imagem: `.env`, `vendor`, `node_modules`, `tests`, `docs`, `.git`, o conteúdo de `storage/`.
-- `docker/entrypoint.d/45-pastas-storage.sh` — recria a estrutura de `storage/` quando o volume está vazio.
-
-O que acontece **toda vez que o container sobe** (automações da imagem, `AUTORUN_ENABLED=true`):
-
-1. `php artisan storage:link`;
-2. espera o banco responder (até 30 s) e roda `php artisan migrate --force`;
-3. `php artisan optimize` (cache de config, rotas, views e eventos);
-4. só então o nginx começa a atender. Se a migração falhar, o container não sobe e o Coolify mantém a versão anterior
-   no ar.
-
-Padrões já definidos na imagem (dá para sobrescrever nas variáveis do Coolify):
-
-| Variável | Valor | Para quê |
-|---|---|---|
-| `PHP_OPCACHE_ENABLE` | `1` | Desempenho |
-| `PHP_UPLOAD_MAX_FILE_SIZE` / `PHP_POST_MAX_SIZE` | `25M` / `26M` | Anexos de até 20 MB |
-| `NGINX_CLIENT_MAX_BODY_SIZE` | `26M` | O mesmo limite no nginx |
-| `TRUSTED_PROXY` | `cloudflare` | O nginx confia nas faixas da Cloudflare e na rede interna, e lê o IP real do `CF-Connecting-IP` |
-| `AUTORUN_ENABLED` | `true` | Migrações e caches na subida |
-| `HEALTHCHECK_PATH` | `/up` | Health check do container (rota do Laravel, 200 quando a aplicação sobe) |
-
-Para testar a imagem na máquina de desenvolvimento:
-
-```
-docker build -t citec-projetos .
-```
-
-## 6. Cloudflare
-
-- **DNS:** registro `A` (ou `CNAME`) do domínio do sistema apontando para o servidor do Coolify, **com proxy ligado**
-  (nuvem laranja).
-- **SSL/TLS → modo `Full (strict)`**. O Traefik do Coolify emite o certificado de origem pelo Let's Encrypt (funciona
-  com a nuvem laranja). Alternativa: um *Origin Certificate* da Cloudflare instalado no Coolify. Nunca use o modo
-  `Flexible`: a Cloudflare falaria HTTP com a origem e o Traefik entraria em loop de redirecionamento.
+- **DNS:** registro `A` do domínio apontando para o servidor do Coolify, **com proxy** (nuvem laranja).
+- **SSL/TLS → `Full (strict)`**. O Traefik do Coolify emite o certificado de origem (Let's Encrypt). Nunca `Flexible`
+  (loop de redirecionamento).
 - **Always Use HTTPS:** ligado.
-- **Rocket Loader:** **desligado**. Ele reescreve os `<script>` e quebra o Livewire e o Alpine.
-- **Cache:** o padrão da Cloudflare já está certo: guarda só arquivos estáticos (`/build/*`, imagens) e não guarda
-  HTML. Não crie regra de "Cache Everything": as páginas dependem de quem está logado.
-- **Limite de upload:** o plano gratuito aceita até 100 MB por requisição, acima dos 26 MB usados aqui.
-- **IP real e limites de tentativas:** o login tem limites por IP (`throttle`) e o campus inteiro sai por poucos IPs.
-  O nginx do container já troca o IP da Cloudflare pelo do visitante (`TRUSTED_PROXY=cloudflare`), e o Laravel confia
-  no cabeçalho do proxy só para o protocolo (`X-Forwarded-Proto`, em `bootstrap/app.php`), nunca para IP, host ou
-  porta.
-- **Links sempre no `APP_URL`:** em produção, todas as URLs geradas (links dos e-mails, retorno do SSO) saem do
-  `APP_URL` (`AppServiceProvider`), nunca do `Host` da requisição. O `APP_URL` precisa ser exatamente o domínio
-  público, com `https://`.
-- **Origem fechada (recomendado):** no firewall do servidor, aceitar 80/443 só das faixas da Cloudflare
-  (<https://www.cloudflare.com/ips/>). Sem isso, quem descobrir o IP do servidor pode falar direto com ele e
-  forjar o `CF-Connecting-IP`. Alternativa mais simples: *Cloudflare Tunnel*, que o Coolify suporta, sem abrir
-  portas.
+- **Rocket Loader: desligado.** Ele reescreve os `<script>` e quebra o Livewire e o Alpine.
+- **Cache:** o padrão (só estáticos). Nada de "Cache Everything": as páginas dependem de quem está logado.
+- **IP real:** o `Caddyfile` confia no `CF-Connecting-IP` só quando a requisição vem das faixas da Cloudflare ou da
+  rede privada do Traefik; de qualquer outro lugar o cabeçalho é ignorado. Os limites de tentativa do login usam esse
+  IP. Se a Cloudflare publicar faixas novas (<https://www.cloudflare.com/ips/>), atualize o `Caddyfile`.
+- **Origem fechada (fazer):** no firewall do servidor, aceitar 80/443 **só das faixas da Cloudflare**, ou usar
+  *Cloudflare Tunnel* (o Coolify suporta). Sem isso, quem descobrir o IP do servidor fala direto com o Traefik, forja o
+  `CF-Connecting-IP` e contorna os limites de tentativa.
 
-## 7. Coolify — passo a passo do primeiro deploy
+## 5. Coolify — primeiro deploy
 
-### 7.1 Banco
+### 5.1 Banco
+1. *New Resource → Database → PostgreSQL 16*, no mesmo projeto/servidor da aplicação.
+2. Anote host interno, porta, banco, usuário e senha (vão nas variáveis `DB_*`). Não exponha a porta publicamente.
+3. *Backups*: agende backup diário, de preferência para um S3 externo.
 
-1. *New Resource → Database → PostgreSQL*, versão **16**, no mesmo servidor e projeto da aplicação.
-2. Anote o **nome do serviço** (host interno), o usuário, a senha e o banco. **Não** marque "Make it publicly
-   available": o banco só é acessado pela rede interna do Docker.
-3. Em *Backups*, agende backup diário (ex.: `0 3 * * *`), de preferência enviando para um S3 externo. Os backups locais
-   protegem contra erro humano, não contra perda do servidor.
+### 5.2 Aplicação
+1. *New Resource → Application → GitHub* (`Alancfops/citec_projects`), branch **`main`**.
+2. **Build pack: Railpack** (Beta no Coolify; o servidor precisa de Docker Buildx). Tipo: aplicação web, **porta 80**.
+3. **Domínio:** `https://<domínio>`.
+4. **Volume persistente:** *Storages → Add* → caminho no container **`/app/storage`** (o `storage/` inteiro: anexos,
+   sessões, cache e limites de tentativa sobrevivem ao deploy).
+5. **Health check:** caminho `/up`, porta 80.
+6. **Variáveis** (seção 6). Marque como *Build time* **só** o `COMPOSER_NO_DEV`.
+7. **Auto Deploy** ligado (webhook do GitHub).
+8. *Deploy*. O primeiro build leva ~10 minutos.
 
-### 7.2 Aplicação
+### 5.3 Conta CITEC (uma só, a do setor)
 
-1. *New Resource → Application → GitHub (private repository)* com o repositório
-   `Alancfops/citec_projects`, branch de produção (`main`).
-2. **Build Pack:** `Dockerfile` (o da raiz).
-3. **Ports Exposes:** `8080`.
-4. **Domains:** `https://<domínio do sistema>`.
-5. **Health check:** caminho `/up`, porta `8080`.
-6. **Persistent Storage:** volume com destino `/var/www/html/storage`. Guarda os anexos, as sessões e os logs entre
-   um deploy e outro. Sem ele, cada deploy apaga os anexos e desloga todo mundo.
-7. **Variáveis de ambiente** (seção 8). Marque `APP_KEY`, `DB_PASSWORD` e `RESEND_API_KEY` como segredos. Desmarque
-   "Build Variable" nelas: a imagem não precisa delas no build, só na execução.
-8. *Deploy*. Acompanhe em *Deployments* (build) e *Logs* (subida: migrações e caches).
-
-### 7.3 Primeira conta
-
-Depois do primeiro deploy, no *Terminal* do Coolify (container da aplicação):
+Ela **não vem cadastrada**: em produção os dados de exemplo não rodam. Depois do primeiro deploy, no *Terminal* do
+container da aplicação no Coolify, rode uma vez:
 
 ```
-php artisan usuarios:criar-citec nome.sobrenome@cesmac.edu.br "Equipe CITEC"
+php artisan usuarios:criar-citec roboticacesmac@gmail.com "CITEC" --senha
 ```
 
-A conta recebe a senha temporária por e-mail e cadastra as demais na tela de Usuários e permissões. **Não** rode
-`db:seed` em produção: os dados de exemplo são só de desenvolvimento (o `DatabaseSeeder` recusa
-`APP_ENV=production`).
+O comando pede a senha duas vezes (8+ caracteres, com pelo menos 4 letras, 1 maiúscula e 1 minúscula, e 4 números) e
+cria a conta já com ela, sem depender do e-mail. É uma conta externa: entra por **e-mail e senha** na tela de entrar.
 
-### 7.4 Verificação
+- O sistema tem **uma só conta CITEC**: o comando recusa criar outra, e a tela de Usuários não oferece o perfil CITEC.
+- Sem `--senha`, o comando cria a conta com senha temporária enviada por e-mail (exige o Resend funcionando).
+- As outras contas (professoras, equipes, desenvolvedores, clientes, parceiros) a CITEC cria na tela **Usuários**.
 
-```
-curl -sI https://<domínio>/up      # 200
-curl -sI https://<domínio>/login   # 200, com cookie "secure"
-```
+### 5.4 Conferir
+- [ ] `https://<domínio>/up` responde 200.
+- [ ] A tela de entrar carrega com o visual (CSS/JS do `/build`).
+- [ ] Login com a conta CITEC entra no quadro.
+- [ ] Criar uma conta externa de teste: o e-mail da senha temporária chega (painel do Resend, *Emails*).
+- [ ] Anexar um PDF de ~20 MB num projeto de teste e baixar de volta.
+- [ ] Depois de um *Redeploy*, você continua logado e o anexo continua lá (volume funcionando).
 
-No navegador: entrar, abrir um projeto, enviar um anexo (testa o upload do Livewire atrás do proxy) e baixá-lo.
+## 6. Variáveis de ambiente
 
-## 8. Variáveis de ambiente
+| Variável | Valor | Quando |
+|---|---|---|
+| `COMPOSER_NO_DEV` | `1` | **Build time** (não instala pacotes de desenvolvimento) |
+| `APP_NAME` | `Gerenciador CITEC` | execução |
+| `APP_ENV` | `production` | execução |
+| `APP_DEBUG` | `false` | execução |
+| `APP_KEY` | `base64:...` (gere com `php artisan key:generate --show`) | execução — **nunca** build time |
+| `APP_URL` | `https://<domínio>` (exato, com https: links dos e-mails e retorno do SSO saem dele) | execução |
+| `APP_LOCALE` / `APP_FALLBACK_LOCALE` | `pt_BR` / `pt_BR` (obrigatório: a imagem vem com `en`) | execução |
+| `DB_CONNECTION` | `pgsql` | execução |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | do recurso PostgreSQL (5.1) | execução |
+| `SESSION_DRIVER` / `CACHE_STORE` | `file` / `file` | execução |
+| `QUEUE_CONNECTION` | `sync` | execução |
+| `FILESYSTEM_DISK` | `local` | execução |
+| `MAIL_MAILER` | `resend` | execução |
+| `RESEND_API_KEY` | chave do Resend (seção 7) | execução |
+| `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | `nao-responda@<domínio>` / `Gerenciador CITEC` | execução |
+| `SSO_CESMAC_BASE_URL` | `https://sso.cesmac.edu.br` | execução |
+| `SSO_CESMAC_CLIENT_ID` | emitido pelo SSO (sem ele o botão "Entrar com CESMAC" não aparece) | execução |
+| `SSO_CESMAC_REDIRECT_URI` | `https://<domínio>/login/cesmac/retorno` (igual ao cadastrado no SSO) | execução |
+| `SSO_CESMAC_ISSUER` | o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration` | execução |
+| `LOG_LEVEL` | `info` (a imagem vem com `debug`; o log sai na aba *Logs*) | execução |
+| `RAILPACK_SKIP_MIGRATIONS` | só `true` se quiser **pular** as migrações | execução, opcional |
 
-Não existe `.env` dentro da imagem: o Laravel lê as variáveis que o Coolify passa para o container.
+Segredos (`APP_KEY`, `DB_PASSWORD`, `RESEND_API_KEY`) **nunca** como *Build time*: o build grava a configuração numa
+camada da imagem. Variável alterada só vale depois de um *Restart*. Não precisa de `RAILPACK_PHP_EXTENSIONS` nem de
+`RAILPACK_PHP_ROOT_DIR` (já resolvidos pelo `composer.json` e pelo `Caddyfile`). "Entrar como" não existe em produção
+(só funciona com `APP_ENV=local`, `APP_DEBUG=true` e acesso pelo próprio computador).
 
-```
-APP_NAME="Projetos CITEC"
-APP_ENV=production
-APP_KEY=base64:...            # gere uma vez: php artisan key:generate --show (guarde fora do servidor)
-APP_DEBUG=false
-APP_URL=https://<domínio do sistema>
+## 7. E-mail (Resend)
 
-APP_LOCALE=pt_BR
-APP_FALLBACK_LOCALE=pt_BR
+Os e-mails saem de um endereço do **domínio do sistema** (ex.: `nao-responda@<domínio>`), que está na Cloudflare.
 
-# Logs na saída do container (aba Logs do Coolify) e em arquivo no volume.
-LOG_CHANNEL=stack
-LOG_STACK=daily,stderr
-LOG_LEVEL=warning
+1. No Resend, *Domains → Add domain*: o domínio do sistema (ou um subdomínio, ex.: `mail.<domínio>`).
+2. Crie na Cloudflare os registros que o Resend mostrar (SPF/`TXT`, DKIM/`TXT`, `MX` de retorno), **sem proxy**
+   (nuvem cinza). Espere ficar *Verified*.
+3. *API Keys → Create*, permissão **Sending access** restrita a esse domínio → `RESEND_API_KEY`.
+4. `MAIL_FROM_ADDRESS` precisa ser desse domínio verificado; senão o Resend recusa.
+5. Recomendado: `TXT` de DMARC em `_dmarc.<domínio>` (ex.: `v=DMARC1; p=none;`), para não cair no spam da CESMAC.
 
-DB_CONNECTION=pgsql
-DB_HOST=<nome do serviço do Postgres no Coolify>
-DB_PORT=5432
-DB_DATABASE=<banco>
-DB_USERNAME=<usuário>
-DB_PASSWORD=<senha>
+Sem e-mail, ninguém recebe senha temporária nem código de recuperação (a conta CITEC criada com `--senha` entra mesmo
+assim).
 
-SESSION_DRIVER=file
-SESSION_SECURE_COOKIE=true
-CACHE_STORE=file
-QUEUE_CONNECTION=sync
-FILESYSTEM_DISK=local
+## 8. SSO CESMAC
 
-MAIL_MAILER=resend
-RESEND_API_KEY=re_...         # chave de API do Resend (só permissão de envio)
-MAIL_FROM_ADDRESS=nao-responda@<domínio do sistema>
-MAIL_FROM_NAME="CITEC · Gerenciador de Projetos"
+- `SSO_CESMAC_CLIENT_ID` é emitido pela TI da CESMAC para este sistema.
+- Endereço de retorno cadastrado no SSO: `https://<domínio>/login/cesmac/retorno`, **exatamente igual** ao
+  `SSO_CESMAC_REDIRECT_URI`.
+- Só entra pelo SSO quem já tem conta acadêmica criada pela CITEC na tela Usuários.
 
-SSO_CESMAC_BASE_URL=https://sso.cesmac.edu.br
-SSO_CESMAC_CLIENT_ID=
-SSO_CESMAC_REDIRECT_URI=https://<domínio do sistema>/login/cesmac/retorno
-SSO_CESMAC_ISSUER=https://sso.citeccesmac.com.br
-```
+## 9. Atualizações e branches
 
-- **`APP_KEY`** assina sessões e o estado das telas do Livewire. Não troque depois de publicado (desloga todo mundo,
-  sem perder dados).
-- **Variável alterada no Coolify só vale depois de um *Restart*** (as automações refazem o cache de config na subida).
-- Logs em arquivo: `storage/logs/laravel-AAAA-MM-DD.log` no volume. Falhas do SSO aparecem com `SSO CESMAC: ...`.
+| Branch | Para quê | Arquivos Docker |
+|---|---|---|
+| `develop` | Desenvolvimento; `feat/<nome>` → `develop` por merge `--no-ff` | **ficam** (`Dockerfile`, `.dockerignore`, `docker/`) |
+| `main` | Produção; o Coolify constrói dela | **não existem** |
 
-### Login com a conta CESMAC (SSO)
+Fluxo de uma atualização:
+1. A mudança entra na `develop` com a suíte verde (`make test`) e é validada.
+2. Backup manual do banco no Coolify (*Backups → Backup now*) se houver migração nova.
+3. Merge de `develop` em `main` **mantendo a main sem Docker**: se o git acusar conflito *modify/delete* nesses
+   arquivos, resolva com `git rm` (a remoção vence). Antes do push, `git ls-files Dockerfile .dockerignore docker`
+   na `main` tem de sair vazio.
+4. Push da `main`: o Coolify reconstrói, o container novo sobe, roda as migrações e só substitui o antigo depois de
+   passar no `/up`.
 
-- **Client ID:** o SSO emite um `client_id` para este sistema, em `SSO_CESMAC_CLIENT_ID`. Sem ele, o botão
-  "Entrar com CESMAC" não aparece.
-- **Endereço de retorno:** `https://<domínio>/login/cesmac/retorno`, cadastrado no SSO **exatamente igual** ao
-  `SSO_CESMAC_REDIRECT_URI` (protocolo, domínio e caminho).
-- **Emissor:** `SSO_CESMAC_ISSUER` é o `issuer` de `https://sso.cesmac.edu.br/.well-known/openid-configuration`.
-- Só entra quem já tem conta acadêmica criada pela CITEC. O "Entrar como" do ambiente local responde 404 em produção.
+**Voltar uma versão:** em *Deployments*, *Redeploy* de um deploy anterior (ou `git revert` na `main` e push). Se a
+versão desfeita tinha migração, prefira restaurar o backup feito antes dela.
 
-### Envio de e-mail (Resend)
-
-Os e-mails saem pelo **Resend** (resend.com), de um endereço do **domínio do sistema** (ex.:
-`nao-responda@<domínio>`), que está na Cloudflare. Não depende da TI da CESMAC.
-
-1. No Resend, *Domains → Add domain*: o domínio do sistema (ou um subdomínio só para e-mail, ex.: `mail.<domínio>`).
-2. O Resend mostra os registros de DNS (SPF/`TXT`, DKIM/`TXT` e um `MX` de retorno). Crie cada um na Cloudflare
-   **sem proxy** (nuvem cinza) e espere o domínio ficar *Verified*.
-3. *API Keys → Create*: permissão **Sending access**, restrita a esse domínio. Vai em `RESEND_API_KEY`.
-4. `MAIL_FROM_ADDRESS` precisa ser desse domínio verificado; senão o Resend recusa o envio.
-5. Recomendado: um registro `TXT` de DMARC em `_dmarc.<domínio>` (ex.: `v=DMARC1; p=none;`), para os e-mails não
-   caírem no spam dos endereços da CESMAC.
-
-Sem e-mail, ninguém recebe senha temporária nem código. Para testar depois de configurar:
-`php artisan usuarios:criar-citec` (seção 7.3) com um e-mail de teste; os envios aparecem em *Emails* no painel do
-Resend.
-
-## 9. Atualizações (o dia a dia)
-
-O projeto ainda vai mudar. O fluxo:
-
-1. A mudança entra em `develop` (como hoje: `feat/<nome>` → `develop`, com a CI verde).
-2. Quando for para produção: merge de `develop` em `main` e push.
-3. O Coolify (com *Auto Deploy* ligado no webhook do GitHub) reconstrói a imagem e sobe o container novo. Na subida, as
-   migrações novas rodam sozinhas. A troca é sem downtime: o container antigo só sai quando o novo passa no health
-   check `/up`.
-
-Antes de um deploy **com migração**, rode um backup manual do banco no Coolify (*Backups → Backup now*).
-
-**Voltar uma versão:** em *Deployments*, *Redeploy* de um deploy anterior (ou `git revert` e push). Se a versão
-desfeita tinha migração, prefira restaurar o backup feito antes dela a desfazer migração à mão.
-
-Comandos avulsos (Terminal do container no Coolify):
+Comandos avulsos (*Terminal* do container):
 
 ```
 php artisan down / php artisan up     # manutenção
 php artisan migrate:status
-php artisan optimize:clear            # se algo ficou preso no cache
+php artisan optimize:clear && php artisan optimize   # se algo ficou preso no cache
 ```
 
 ## 10. Backup
 
 | O quê | Onde | Como |
 |---|---|---|
-| Banco | Recurso PostgreSQL do Coolify | *Backups* agendados do Coolify (enviar para S3 externo) |
-| Anexos | Volume `storage` (`storage/app/private/anexos`) | Copiar o volume para fora do servidor (ex.: `rsync` do diretório do volume no host, ou backup do servidor) |
+| Banco | Recurso PostgreSQL do Coolify | *Backups* agendados (para S3 externo) |
+| Anexos | Volume `/app/storage` (`storage/app/private/anexos`) | Copiar o diretório do volume no host para fora do servidor (ex.: `rsync`) |
 
-**Os anexos não estão no banco.** Restaurar só o banco deixa os anexos apontando para arquivos que não existem: os
-dois backups andam juntos.
+Os anexos **não estão no banco**: restaurar só o banco deixa anexos apontando para arquivos inexistentes. Os dois
+backups andam juntos. Restaurar o banco: *Backups → Restore* no Coolify, ou
+`pg_restore --clean --if-exists --no-owner -d <banco> <arquivo>.dump` com a aplicação em `php artisan down`.
 
-Restaurar o banco: pelo Coolify (*Backups → Restore*) ou, no terminal do Postgres,
-`pg_restore --clean --if-exists --no-owner -d <banco> <arquivo>.dump`, com a aplicação em `php artisan down`.
+## 11. Checklist antes de abrir para os usuários
+
+- [ ] Cloudflare: proxy ligado, `Full (strict)`, Always HTTPS, **Rocket Loader desligado**
+- [ ] Origem fechada às faixas da Cloudflare (firewall) ou Cloudflare Tunnel
+- [ ] `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` próprio (não o do desenvolvimento)
+- [ ] `APP_URL` exato, com `https://`
+- [ ] Volume persistente em `/app/storage`
+- [ ] Health check `/up`
+- [ ] Backup agendado do banco **e** cópia do volume de anexos
+- [ ] Resend com domínio *Verified*, SPF/DKIM/DMARC na Cloudflare
+- [ ] Conta CITEC criada (`usuarios:criar-citec ... --senha`) e login testado
+- [ ] `SSO_CESMAC_CLIENT_ID` recebido e retorno cadastrado (pendente com a TI)
+- [ ] Domínio definido (pendente)
+- [ ] Conferência da seção 5.4 feita

@@ -86,7 +86,7 @@ class Projeto extends Model
 
         static::created(fn (Projeto $projeto) => $projeto->criarEtapas());
 
-        // O banco apaga as linhas dos anexos em cascata; os arquivos no disco saem aqui.
+        // O banco apaga as linhas dos anexos em cascata; os arquivos no disco saem pelo Anexo, depois do commit.
         static::deleting(fn (Projeto $projeto) => $projeto->anexos->each->delete());
     }
 

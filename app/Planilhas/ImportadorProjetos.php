@@ -6,6 +6,7 @@ use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Quadro;
 use App\Models\Recado;
+use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use OpenSpout\Reader\XLSX\Reader;
@@ -60,7 +61,9 @@ class ImportadorProjetos
     }
 
     // $comMatriculas: quem não edita projetos não liga matrículas (a coluna fica entre as ignoradas).
-    public function analisar(Quadro $quadro, array $linhas, bool $comMatriculas = false): ResultadoImportacao
+    // $por: a conta que importa; projeto novo em etapa ou status que ela não pode pôr vira erro da linha
+    // (ver recusasPorPermissao). Sem conta, não confere (testes das regras da planilha).
+    public function analisar(Quadro $quadro, array $linhas, bool $comMatriculas = false, ?Usuario $por = null): ResultadoImportacao
     {
         $resultado = new ResultadoImportacao;
         $linhas = array_slice($linhas, 0, self::MAXIMO_LINHAS + 1);
@@ -167,7 +170,12 @@ class ImportadorProjetos
         foreach ($grupos as $chave => $grupo) {
             $existente = $casados[$chave] ?? null;
             if ($existente === null) {
-                $resultado->novos[] = ['linha' => $grupo['linhas'][0], ...$grupo];
+                $recusas = $por ? $this->recusasPorPermissao($grupo, $por) : [];
+                if ($recusas !== []) {
+                    $resultado->erros[] = ['linha' => $grupo['linhas'][0], 'mensagens' => $recusas];
+                } else {
+                    $resultado->novos[] = ['linha' => $grupo['linhas'][0], ...$grupo];
+                }
 
                 continue;
             }
@@ -184,8 +192,28 @@ class ImportadorProjetos
                     'devs' => $faltam, 'logins' => $loginsQueFaltam, 'campos' => $campos, 'preenchidos' => $this->descreverCampos($campos)];
             }
         }
+        // Os erros de permissão entram depois dos da leitura: a prévia mostra todos na ordem da planilha.
+        usort($resultado->erros, fn (array $a, array $b) => $a['linha'] <=> $b['linha']);
 
         return $resultado;
+    }
+
+    // Projeto novo nasce com as etapas pendentes: cada etapa que a planilha põe em outro estado é uma mudança de
+    // etapa (pede "Mudar etapas" e a etapa, como na janela do projeto), e "Não finalizado" pede "Criar e editar
+    // projetos" (como o botão "Marcar como não finalizado"). Devolve as mensagens do erro da linha ([] = pode).
+    public function recusasPorPermissao(array $novo, Usuario $usuario): array
+    {
+        $recusas = [];
+        $mudadas = array_keys(array_filter($novo['etapas'] ?? [], fn (string $estado) => $estado !== 'pendente'));
+        $bloqueadas = $usuario->etapasQueNaoPodeMudar(array_values(array_intersect(Etapa::NOMES, $mudadas)));
+        if ($bloqueadas !== []) {
+            $recusas[] = 'Etapas: '.lcfirst(Etapa::semPermissaoPara($bloqueadas));
+        }
+        if (($novo['nao_finalizado'] ?? false) && ! $usuario->pode('editar_projetos')) {
+            $recusas[] = 'Status: você não tem permissão para marcar o projeto como Não finalizado';
+        }
+
+        return $recusas;
     }
 
     // Os campos completáveis que estão vazios no projeto e preenchidos na planilha (a finalidade leva o texto de "Outro").
@@ -487,7 +515,7 @@ class ImportadorProjetos
         $linhas = [];
         while (($linha = fgetcsv($arquivo, null, $separador, '"', '')) !== false) {
             if ($linha !== [null]) {
-                $linhas[] = array_map(fn ($valor) => (string) $valor, $linha);
+                $linhas[] = array_map(fn ($valor) => ColunasProjeto::comoEscrito((string) $valor), $linha);
             }
             if (count($linhas) > self::MAXIMO_LINHAS + 1) {
                 break;
@@ -505,7 +533,7 @@ class ImportadorProjetos
         $linhas = [];
         foreach ($leitor->getSheetIterator() as $planilha) {
             foreach ($planilha->getRowIterator() as $linha) {
-                $linhas[] = array_map(fn ($valor) => $valor instanceof \DateTimeInterface ? $valor->format('d/m/Y') : trim((string) $valor), $linha->toArray());
+                $linhas[] = array_map(fn ($valor) => $valor instanceof \DateTimeInterface ? $valor->format('d/m/Y') : trim(ColunasProjeto::comoEscrito((string) $valor)), $linha->toArray());
                 if (count($linhas) > self::MAXIMO_LINHAS + 1) {
                     break 2;
                 }

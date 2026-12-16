@@ -200,7 +200,9 @@ class QuadroProjetos extends Component
     {
         $this->authorize('editar_projetos');
         $this->projeto = null;
-        $this->etapa = Etapa::destinoValido($etapa) ? $etapa : '';
+        // Etapa que a conta não pode mudar: o formulário abre na primeira (lá ele recusaria a etapa escolhida).
+        $permitida = Etapa::destinoValido($etapa) && auth()->user()->etapasQueNaoPodeMudar(Etapa::alteradasAoCriarEm($etapa)) === [];
+        $this->etapa = $permitida ? $etapa : '';
         $this->painel = 'novo';
     }
 

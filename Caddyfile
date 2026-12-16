@@ -1,0 +1,57 @@
+# Servidor do container (Railpack/FrankenPHP), no lugar do padrão do Railpack
+# (https://github.com/railwayapp/railpack/blob/main/core/providers/php/Caddyfile). Mudanças: o IP real do
+# visitante (no REMOTE_ADDR), o limite do corpo da requisição e o log em INFO (o padrão é DEBUG).
+{
+	admin off
+	persist_config off
+	auto_https off
+
+	{$CADDY_GLOBAL_OPTIONS}
+
+	log {
+		format json
+		output stderr
+		level INFO
+	}
+
+	frankenphp {
+		{$FRANKENPHP_CONFIG}
+	}
+
+	# IP real do visitante (Cloudflare -> Traefik do Coolify -> este container): só quando a conexão vem de
+	# um proxy confiável o CF-Connecting-IP vale; de outra origem, o cabeçalho é ignorado. Esse IP vai no
+	# REMOTE_ADDR (php_server, abaixo) e o Laravel o lê dali (não confia no X-Forwarded-For: bootstrap/app.php). Os
+	# limites de tentativa do login dependem disso.
+	# Faixas da Cloudflare (https://www.cloudflare.com/ips-v4 e ips-v6, conferidas em 16/12/2026) e as redes
+	# privadas (private_ranges), pelas quais o Traefik fala com o container.
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32 private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+{$CADDY_EXTRA_CONFIG}
+
+:{$PORT:80} {
+	root * /app/public
+
+	# Anexos de até 20 MB (o PHP aceita 25M por arquivo e 26M por envio: php.ini).
+	request_body {
+		max_size 26MB
+	}
+
+	encode zstd br gzip
+
+	file_server {
+		hide .git
+		hide .env*
+	}
+
+	{$CADDY_SERVER_EXTRA_DIRECTIVES}
+
+	# O FrankenPHP põe no REMOTE_ADDR o IP da conexão (o do Traefik), não o {client_ip} calculado acima:
+	# troca aqui (com origem não confiável, o {client_ip} é o próprio IP da conexão).
+	php_server {
+		env REMOTE_ADDR {client_ip}
+	}
+}

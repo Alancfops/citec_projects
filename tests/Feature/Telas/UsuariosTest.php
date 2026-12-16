@@ -73,15 +73,16 @@ class UsuariosTest extends TestCase
     {
         Mail::fake();
         $tela = Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')->assertSet('painel', 'usuario')
-            ->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', ' Bruno.Alves@cesmac.edu.br ')->set('formUsuario.perfil', 'citec')
+            ->set('formUsuario.acesso', 'externo')->set('formUsuario.nome', 'Bruno Alves')->set('formUsuario.email', ' Bruno.Alves@cesmac.edu.br ')
+            ->set('formUsuario.perfil', 'professora')
             ->call('salvarUsuario')->assertHasNoErrors()->assertSet('painel', '');
 
         $bruno = Usuario::porEmail('bruno.alves@cesmac.edu.br');
-        $this->assertSame(['Bruno Alves', 'citec', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
+        $this->assertSame(['Bruno Alves', 'professora', true, true], [$bruno->nome, $bruno->perfil, $bruno->ativo, $bruno->trocar_senha]);
         Mail::assertSent(SenhaTemporaria::class, fn ($email) => $email->hasTo('bruno.alves@cesmac.edu.br'));
 
         $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario]', 7);
-        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/CITEC.*Nunca entrou/s');
+        $this->assertSeletor($tela->html(), '#lista-usuarios [data-usuario='.$bruno->id.']', 1, '/Professora de TCC.*Nunca entrou/s');
         $this->assertSeletor($tela->html(), '#aviso-usuarios', 1, '/bruno.alves@cesmac.edu.br/');
     }
 
@@ -162,37 +163,7 @@ class UsuariosTest extends TestCase
             ->set('formUsuario.perfil', 'perfil')->call('salvarUsuario')->assertHasErrors('formUsuario.perfil');
     }
 
-    // --- Quem gerencia sem ser CITEC (revisão de 03/11) ---
-
-    private function gestorPersonalizado(): Usuario
-    {
-        $gestor = new Usuario(['nome' => 'Gestora', 'email' => 'gestora@cesmac.edu.br', 'perfil' => 'personalizado', 'permissoes' => ['usuarios']]);
-        $gestor->forceFill(['password' => 'qualquer-coisa', 'trocar_senha' => false])->save();
-        $this->actingAs($gestor);
-
-        return $gestor;
-    }
-
-    public function test_quem_gerencia_sem_ser_citec_nao_mexe_na_conta_da_citec_nem_da_esse_perfil(): void
-    {
-        Mail::fake();
-        $gestor = $this->gestorPersonalizado();
-        $citec = $this->id('citec@cesmac.edu.br');
-
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $citec)->assertSet('painel', '');
-        Livewire::test(UsuariosPermissoes::class)->set('painel', 'usuario')
-            ->set('formUsuario', ['editando' => $citec, 'nome' => 'Equipe CITEC', 'email' => 'gestora.outra@cesmac.edu.br', 'perfil' => 'citec', 'permissoes' => []])
-            ->call('salvarUsuario')->assertForbidden();
-        $this->assertSame('citec@cesmac.edu.br', Usuario::find($citec)->email);
-
-        Livewire::test(UsuariosPermissoes::class)->call('editarUsuario', $gestor->id)->set('formUsuario.perfil', 'citec')
-            ->call('salvarUsuario')->assertHasErrors('formUsuario.perfil');
-        Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Nova')->set('formUsuario.email', 'nova@cesmac.edu.br')->set('formUsuario.perfil', 'citec')
-            ->call('salvarUsuario')->assertHasErrors('formUsuario.perfil');
-        $this->assertSame('personalizado', $gestor->fresh()->perfil);
-        $this->assertNull(Usuario::porEmail('nova@cesmac.edu.br'));
-    }
+    // Quem gerencia sem ser CITEC: desde 16/12/2026 só a CITEC gerencia (GestaoUsuariosSoCitecTest).
 
     public function test_permissao_inventada_nao_entra(): void
     {
@@ -208,8 +179,8 @@ class UsuariosTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP fora do ar'));
 
         Livewire::test(UsuariosPermissoes::class)->call('novoUsuario')
-            ->set('formUsuario.nome', 'Bruno')->set('formUsuario.email', 'bruno@cesmac.edu.br')->set('formUsuario.perfil', 'citec')
-            ->call('salvarUsuario')
+            ->set('formUsuario.acesso', 'externo')->set('formUsuario.nome', 'Bruno')->set('formUsuario.email', 'bruno@cesmac.edu.br')
+            ->set('formUsuario.perfil', 'professora')->call('salvarUsuario')
             ->assertHasErrors('formUsuario.email')->assertSee('Não conseguimos mandar o email')->assertSet('painel', 'usuario');
 
         $this->assertNull(Usuario::porEmail('bruno@cesmac.edu.br'));
@@ -325,7 +296,7 @@ class UsuariosTest extends TestCase
         $this->assertSeletor($html, 'input[type=radio][value=personalizado]', 1);
         $chaves = $this->assertSeletor($html, '#chaves-usuario input[type=checkbox][role=switch]', count(PreviaAcessos::PERMISSOES));
         $this->assertSame(0, $chaves->reduce(fn ($chave) => $chave->attr('checked') !== null)->count());
-        $this->assertSeletor($html, '#chaves-usuario fieldset legend', 3);
+        $this->assertSeletor($html, '#chaves-usuario fieldset legend', 2); // Gerenciador e Observações e anexos (Administração ficou vazia)
     }
 
     public function test_chaves_seguem_as_dependencias(): void

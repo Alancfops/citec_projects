@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 // Anexo de um projeto: um arquivo (PDF ou documento, guardado fora da pasta pública e entregue pela
@@ -25,7 +26,7 @@ class Anexo extends Model
 
     protected static function booted(): void
     {
-        static::deleted(fn (Anexo $anexo) => $anexo->apagarArquivo());
+        static::deleted(fn (Anexo $anexo) => self::apagarDoDiscoDepoisDoCommit($anexo->caminho));
     }
 
     // Nome e conteúdo conferidos (extensions + mimes).
@@ -112,7 +113,7 @@ class Anexo extends Model
             Storage::disk(self::DISCO)->delete($this->caminho); // não deixa o novo solto no disco
             throw $erro;
         }
-        Storage::disk(self::DISCO)->delete($antigo);
+        self::apagarDoDiscoDepoisDoCommit($antigo);
     }
 
     public function substituirLink(string $url, ?string $nome): void
@@ -125,10 +126,12 @@ class Anexo extends Model
         $this->save();
     }
 
-    private function apagarArquivo(): void
+    // O arquivo só sai do disco depois que a exclusão (ou a troca) é gravada: se a transação em volta desfaz
+    // tudo, o anexo volta e o arquivo ainda está lá. Fora de transação, apaga na hora.
+    private static function apagarDoDiscoDepoisDoCommit(?string $caminho): void
     {
-        if ($this->caminho) {
-            Storage::disk(self::DISCO)->delete($this->caminho);
+        if ($caminho) {
+            DB::afterCommit(fn () => Storage::disk(self::DISCO)->delete($caminho));
         }
     }
 

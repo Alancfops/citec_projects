@@ -60,8 +60,13 @@ Route::middleware(['auth', 'conta'])->group(function () {
         'painel' => 'busca', 'busca' => $request->string('q')->toString(), 'busca_status' => $request->string('status')->toString(),
     ], fn ($valor) => $valor !== '')))->name('projetos.index');
     // O projeto abre na janela do quadro do semestre dele (o endereço antigo da página própria continua valendo).
-    Route::get('/projetos/{projeto}', fn (Projeto $projeto) => to_route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]))
-        ->name('projetos.show');
+    // Projeto fora do que a conta enxerga (Desenvolvedor/Cliente) responde 404, como um que não existe: o endereço
+    // não revela que ele existe nem o semestre dele.
+    Route::get('/projetos/{projeto}', function (Request $request, Projeto $projeto) {
+        abort_unless($projeto->visivelPara($request->user()), 404);
+
+        return to_route('quadros.show', ['quadro' => $projeto->quadro_id, 'projeto' => $projeto->id]);
+    })->middleware('can:ver_quadro')->name('projetos.show');
 
     Route::get('/anexos/{anexo}', [AnexoController::class, 'show'])->middleware('can:ver_quadro')->name('anexos.show');
 
