@@ -193,7 +193,7 @@
               <div class="col-span-2 flex min-w-0 items-start justify-between gap-3 lg:contents">
                 <h2 id="publicacao-{{ $projeto->id }}-nome" class="min-w-0 text-sm leading-snug font-bold lg:pt-0.5">
                   <a href="{{ route('publicacoes', [...$parametros, ...$paginaAtual, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
-                     aria-haspopup="dialog" class="text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $projeto->nome }}</a>
+                     aria-haspopup="dialog" class="text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $projeto->nome_app ?: $projeto->nome }}@include('projetos.descricao-projeto', ['projeto' => $projeto, 'classe' => 'mt-0.5 text-xs leading-snug'])</a>
                 </h2>
                 <p class="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums lg:self-start lg:justify-self-start lg:border-0 lg:bg-transparent lg:px-0 lg:text-[0.8125rem] lg:font-semibold lg:text-slate-700">
                   <span class="sr-only">Semestre </span>{{ $projeto->quadro->semestre }}
@@ -296,7 +296,7 @@
          x-data x-init="$nextTick(() => $refs.fechar.focus({ preventScroll: true }))"
          x-on:keydown.escape.window="$wire.fecharPainel()">
       <div class="absolute inset-0 bg-slate-950/50" wire:click="fecharPainel" aria-hidden="true"></div>
-      <aside id="painel-publicacao" role="dialog" aria-modal="true" aria-labelledby="painel-titulo"
+      <aside id="painel-publicacao" role="dialog" aria-modal="true" aria-labelledby="painel-titulo{{ filled($aberto->nome_app) ? ' painel-nome-projeto' : '' }}"
              class="relative flex w-full flex-col overflow-y-auto overscroll-contain bg-slate-50 shadow-[0_24px_64px_rgba(15,23,43,0.25)] sm:max-h-[calc(100dvh-3rem)] sm:max-w-5xl sm:rounded-lg sm:border sm:border-slate-200">
         <div class="border-b border-slate-200 bg-white px-6 pt-5 pb-4 sm:px-7">
           <div class="flex items-start justify-between gap-4">
@@ -309,7 +309,7 @@
             </button>
           </div>
 
-          <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $aberto->nome }}</h2>
+          <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $aberto->nome_app ?: $aberto->nome }}</h2>
           @include('projetos.detalhe-resumo', ['projeto' => $aberto])
         </div>
 
