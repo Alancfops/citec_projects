@@ -22,28 +22,7 @@
               @include('projetos.detalhe-selos', ['projeto' => $aberto])
             @endif
           </div>
-          {{-- Editar e Excluir só no detalhe, como ícones ao lado do ✕ (um traço os separa do fechar);
-               quem não tem a permissão não vê o botão. --}}
-          <div class="-mt-2 -mr-2 flex shrink-0 items-center gap-1" id="painel-acoes">
-            @if ($detalhe)
-              @can('editar_projetos')
-                <button type="button" wire:click="editar" aria-label="Editar projeto" title="Editar projeto" class="botao-icone">
-                  <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5a2.12 2.12 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5ZM12 5l3 3"/></svg>
-                </button>
-              @endcan
-              @can('excluir_projetos')
-                {{-- Sempre com confirmação (a mesma janela de perigo de antes). --}}
-                <button type="button" wire:click="excluir" aria-label="Excluir projeto" title="Excluir projeto"
-                        data-confirmar-titulo="Excluir projeto?" data-confirmar-botao="Excluir projeto" data-confirmar-perigo
-                        data-confirmar="“{{ $aberto->nome }}” sai do sistema com as etapas, a observação e os anexos (os arquivos são apagados). Não dá para desfazer."
-                        class="botao-icone text-red-700 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-600">
-                  <svg aria-hidden="true" class="size-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
-                </button>
-              @endcan
-              @canany(['editar_projetos', 'excluir_projetos'])
-                <span aria-hidden="true" class="mx-1 h-6 w-px bg-slate-200"></span>
-              @endcanany
-            @endif
+          <div class="-mt-2 -mr-2 flex shrink-0">
             <button type="button" x-ref="fechar" wire:click="fecharPainel" aria-label="Fechar" class="botao-icone">
               <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
             </button>
@@ -77,12 +56,33 @@
             {{-- Anexos na coluna da direita: as duas colunas ficam com alturas parecidas, sem vão acima dos botões. --}}
             <div class="flex min-w-0 flex-col gap-5">
               @include('projetos.detalhe-dados', ['projeto' => $aberto])
-              @can('transferir_projetos')
-                {{-- Rodapé só com o transferir: botão compacto à direita, e o balão do semestre abre para cima e para a esquerda, dentro da janela. --}}
-                <div class="mt-auto flex justify-end border-t border-slate-200 pt-4">
-                  <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
+              {{-- Rodapé de ações numa linha só: Transferir (ícone + texto) à esquerda, Editar e Excluir
+                   (só ícone) à direita. Cada um some sem a permissão; sem nenhuma, o rodapé não aparece. --}}
+              @canany(['transferir_projetos', 'editar_projetos', 'excluir_projetos'])
+                <div class="mt-auto flex items-center gap-2 border-t border-slate-200 pt-4" id="painel-rodape">
+                  @can('transferir_projetos')
+                    <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
+                  @endcan
+                  @canany(['editar_projetos', 'excluir_projetos'])
+                    <div class="-mr-2 ml-auto flex shrink-0 items-center gap-1">
+                      @can('editar_projetos')
+                        <button type="button" wire:click="editar" aria-label="Editar projeto" title="Editar projeto" class="botao-icone">
+                          <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5a2.12 2.12 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5ZM12 5l3 3"/></svg>
+                        </button>
+                      @endcan
+                      @can('excluir_projetos')
+                        {{-- Sempre com confirmação (a mesma janela de perigo de antes). --}}
+                        <button type="button" wire:click="excluir" aria-label="Excluir projeto" title="Excluir projeto"
+                                data-confirmar-titulo="Excluir projeto?" data-confirmar-botao="Excluir projeto" data-confirmar-perigo
+                                data-confirmar="“{{ $aberto->nome }}” sai do sistema com as etapas, a observação e os anexos (os arquivos são apagados). Não dá para desfazer."
+                                class="botao-icone text-red-700 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-600">
+                          <svg aria-hidden="true" class="size-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
+                        </button>
+                      @endcan
+                    </div>
+                  @endcanany
                 </div>
-              @endcan
+              @endcanany
             </div>
           </div>
         @endif

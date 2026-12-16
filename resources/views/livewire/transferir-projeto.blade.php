@@ -1,4 +1,4 @@
-{{-- O botão fica sempre no lugar; a escolha do semestre abre num balão por cima (para cima do botão),
+{{-- O botão fica sempre no lugar; a escolha do semestre abre num balão por cima (para cima do botão, alinhado à esquerda dele),
      sem empurrar o resto da janela. Botão compacto (ação secundária do rodapé). --}}
 <div class="relative" x-data @if ($aberto) x-on:keydown.escape.stop="$wire.cancelar()" @endif>
   <button type="button" wire:click="{{ $aberto ? 'cancelar' : 'abrir' }}" aria-expanded="{{ $aberto ? 'true' : 'false' }}" aria-controls="transferir-{{ $projeto->id }}"
@@ -10,7 +10,7 @@
   @if ($aberto)
     @php $erro = $errors->first('destino'); @endphp
     <form id="transferir-{{ $projeto->id }}" wire:submit="transferir" x-data x-init="$nextTick(() => document.getElementById('semestre-destino').focus())"
-          class="absolute right-0 bottom-full z-30 mb-2 w-full min-w-[min(20rem,calc(100vw-3rem))] space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,43,0.18)]">
+          class="absolute left-0 bottom-full z-30 mb-2 w-full min-w-[min(20rem,calc(100vw-3rem))] space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,43,0.18)]">
       <div class="space-y-1.5">
         <span id="semestre-destino-rotulo" class="rotulo-campo {{ $erro ? 'text-red-600' : '' }}">Transferir para o semestre</span>
         @include('partials.seletor-lista', [

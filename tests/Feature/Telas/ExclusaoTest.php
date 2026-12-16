@@ -21,7 +21,7 @@ class ExclusaoTest extends TestCase
     public function test_painel_do_projeto_tem_botao_de_excluir_com_confirmacao(): void
     {
         $projeto = $this->projetoChamado('Biomedcells 2.0');
-        $botao = $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '#painel-acoes button[wire\:click=excluir]', 1);
+        $botao = $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '#painel-rodape button[wire\:click=excluir]', 1);
         $this->assertSame('Excluir projeto', $botao->attr('aria-label'));
         $this->assertSame('Excluir projeto', $botao->attr('title'));
         $this->assertSame('Excluir projeto?', $botao->attr('data-confirmar-titulo'));
