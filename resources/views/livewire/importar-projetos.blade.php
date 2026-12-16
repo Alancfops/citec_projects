@@ -96,13 +96,15 @@
       @endforeach
 
       @if ($errosGerais === [])
-        <ul class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
-          <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($novos) }}</span><span class="text-sm text-slate-600">{{ count($novos) === 1 ? 'projeto novo' : 'projetos novos' }}</span></li>
-          <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($atualizados) }}</span><span class="text-sm text-slate-600">{{ count($atualizados) === 1 ? 'completado' : 'completados' }}</span></li>
-          <li class="bg-white p-3"><span class="block text-2xl font-extrabold text-slate-700 tabular-nums">{{ count($existentes) }}</span><span class="text-sm text-slate-600">{{ count($existentes) === 1 ? 'já existe no semestre' : 'já existem no semestre' }}</span></li>
-          <li class="bg-white p-3"><span class="block text-2xl font-extrabold tabular-nums {{ $erros ? 'text-red-600' : 'text-slate-700' }}">{{ count($erros) }}</span><span class="text-sm text-slate-600">{{ count($erros) === 1 ? 'linha com erro' : 'linhas com erro' }}</span></li>
+        {{-- Celular: 2 colunas, a última (erros) ocupa a linha toda. A partir de sm: o que entra/existe em cima (3), o que fica de fora embaixo (2). --}}
+        <ul class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-6">
+          <li class="bg-white p-3 sm:col-span-2"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($novos) }}</span><span class="text-sm text-slate-600">{{ count($novos) === 1 ? 'projeto novo' : 'projetos novos' }}</span></li>
+          <li class="bg-white p-3 sm:col-span-2"><span class="block text-2xl font-extrabold text-primary tabular-nums">{{ count($atualizados) }}</span><span class="text-sm text-slate-600">{{ count($atualizados) === 1 ? 'completado' : 'completados' }}</span></li>
+          <li class="bg-white p-3 sm:col-span-2"><span class="block text-2xl font-extrabold text-slate-700 tabular-nums">{{ count($existentes) }}</span><span class="text-sm text-slate-600">{{ count($existentes) === 1 ? 'já existe no semestre' : 'já existem no semestre' }}</span></li>
+          <li id="resumo-faltando" class="bg-white p-3 sm:col-span-3"><span class="block text-2xl font-extrabold tabular-nums {{ $faltando ? 'text-accent-800' : 'text-slate-700' }}">{{ count($faltando) }}</span><span class="text-sm text-slate-600">{{ count($faltando) === 1 ? 'linha faltando dados' : 'linhas faltando dados' }}</span></li>
+          <li class="col-span-2 bg-white p-3 sm:col-span-3"><span class="block text-2xl font-extrabold tabular-nums {{ $erros ? 'text-red-600' : 'text-slate-700' }}">{{ count($erros) }}</span><span class="text-sm text-slate-600">{{ count($erros) === 1 ? 'linha com erro' : 'linhas com erro' }}</span></li>
         </ul>
-        <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ $plural(count($atualizados), 'completado', 'completados') }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
+        <p class="sr-only">{{ $plural(count($novos), 'projeto novo', 'projetos novos') }}, {{ $plural(count($atualizados), 'completado', 'completados') }}, {{ count($existentes) === 1 ? '1 já existe no semestre' : count($existentes).' já existem no semestre' }}, {{ $plural(count($faltando), 'linha faltando dados', 'linhas faltando dados') }}, {{ $plural(count($erros), 'linha com erro', 'linhas com erro') }}.</p>
 
         @if ($colunasLidas)
           <div id="colunas-lidas" class="text-sm text-slate-600">
@@ -161,6 +163,20 @@
                       @endforeach
                     </ul>
                   @endif
+                </li>
+              @endforeach
+            </ul>
+          </details>
+        @endif
+
+        @if ($faltando)
+          <details id="previa-faltando" class="rounded-lg border border-accent-200 bg-white" open>
+            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-accent-800">Ainda faltando dados ({{ count($faltando) }})</summary>
+            <p class="border-t border-accent-200 bg-accent-50 px-4 py-2 text-[0.8125rem] text-slate-700">Não entram agora. Preencha na planilha e importe de novo.</p>
+            <ul class="max-h-64 divide-y divide-slate-100 overflow-y-auto border-t border-accent-200 text-sm">
+              @foreach ($faltando as $item)
+                <li class="break-words px-4 py-2" wire:key="faltando-{{ $item['linha'] }}">
+                  <span class="font-semibold text-slate-900">Linha {{ $item['linha'] }}</span>@if ($item['quem'] !== null && $item['quem'] !== '')<span class="text-slate-900"> · {{ $item['quem'] }}</span>@endif <span class="text-slate-700">— falta: <span class="font-semibold text-accent-800">{{ implode(', ', $item['faltam']) }}</span></span>
                 </li>
               @endforeach
             </ul>

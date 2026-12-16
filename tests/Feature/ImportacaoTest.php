@@ -206,11 +206,12 @@ class ImportacaoTest extends TestCase
             $projeto->etapas()->pluck('estado', 'nome')->all());
     }
 
-    public function test_linhas_vazias_sao_puladas_e_linha_sem_nome_e_erro_com_o_numero_da_linha(): void
+    public function test_linhas_vazias_sao_puladas_e_linha_sem_nome_fica_faltando_com_o_numero_da_linha(): void
     {
         $resultado = $this->analisar([['Nome', 'Orientador'], ['', ''], ['', 'Tacy'], ['Ok', '']]);
         $this->assertCount(1, $resultado->novos);
-        $this->assertSame([['linha' => 3, 'mensagens' => ['Projeto: não pode ficar em branco']]], $resultado->erros);
+        $this->assertSame([], $resultado->erros);
+        $this->assertSame([['linha' => 3, 'quem' => 'Tacy', 'faltam' => ['Nome']]], $resultado->faltando);
     }
 
     public function test_projeto_que_ja_existe_no_semestre_fica_de_fora_e_repetido_na_planilha_vira_um(): void
@@ -548,8 +549,14 @@ class ImportacaoTest extends TestCase
             ->assertSet('etapa', 'previa')
             ->assertSee('2 projetos novos')
             ->assertSee('1 já existe no semestre')
-            ->assertSee('1 linha com erro')
-            ->assertSee('Linha 5')
+            ->assertSet('erros', [])
+            ->assertSet('faltando', [['linha' => 5, 'quem' => 'Sem nome', 'faltam' => ['Nome']]])
+            ->assertSee('0 linhas com erro')
+            ->assertDontSee('Ficam de fora por erro')
+            ->assertSee('1 linha faltando dados')
+            ->assertSee('Ainda faltando dados (1)')
+            ->assertSee('Não entram agora. Preencha na planilha e importe de novo.')
+            ->assertSeeText('Linha 5 · Sem nome — falta: Nome')
             ->assertDontSee('Colunas ignoradas');
         $this->assertSame(12, $quadro->projetos()->count(), 'nada é gravado antes de confirmar');
 
