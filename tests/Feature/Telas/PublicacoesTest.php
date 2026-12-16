@@ -97,6 +97,22 @@ class PublicacoesTest extends TestCase
         $this->assertSame([], $this->nomes($componente));
     }
 
+    // A tela mostra o nome do app como título (quando há): a busca também olha nele e a ordem é pelo título exibido.
+    public function test_busca_e_ordem_usam_o_nome_do_app_mostrado_como_titulo(): void
+    {
+        DB::table('projetos')->where('nome', 'Identifica foto')->update(['nome_app' => 'Ábaco']);
+        DB::table('projetos')->where('nome', 'Nosso Lar')->update(['nome_app' => '']);
+
+        $componente = Livewire::test(Publicacoes::class);
+        $this->assertSame(['Identifica foto', 'Frontend acessível p/ mulheres: formação técnica com WCAG', 'AgilPlack', 'Nosso Lar', 'Prof. I.A.'],
+            $this->nomes($componente));
+
+        $componente->set('q', 'ABACO');
+        $this->assertSame(['Identifica foto'], $this->nomes($componente));
+        $componente->set('q', 'identifica');
+        $this->assertSame(['Identifica foto'], $this->nomes($componente));
+    }
+
     public function test_editar_abre_a_linha_com_os_campos_em_branco_e_cancelar_fecha(): void
     {
         $projeto = $this->projetoChamado('Nosso Lar');

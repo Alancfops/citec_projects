@@ -40,17 +40,22 @@ class Projeto extends Model
 
     public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'psic', 'uso_interno', 'outro'];
 
-    public const CAMPOS_TEXTO = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+    public const CAMPOS_TEXTO = ['nome', 'nome_app', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];
 
     // Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
     private const DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')";
 
-    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', 'projetos.professor_cliente', self::DEVS_SQL];
+    private const PROFESSORES_SQL = "array_to_string(projetos.professor_cliente, ', ')";
+
+    // O título exibido onde o nome do app aparece no lugar do nome (aba Publicações).
+    private const TITULO_SQL = "coalesce(nullif(projetos.nome_app, ''), projetos.nome)";
+
+    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', self::PROFESSORES_SQL, self::DEVS_SQL];
 
     private const COLUNAS_ORDENACAO_SQL = [
         'nome' => 'projetos.nome',
-        'professor' => 'projetos.professor_cliente',
+        'professor' => self::PROFESSORES_SQL,
         'devs' => self::DEVS_SQL,
     ];
 
@@ -59,14 +64,14 @@ class Projeto extends Model
     protected $table = 'projetos';
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
-    protected $fillable = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
+    protected $fillable = ['nome', 'nome_app', 'professores_texto', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
         'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto', 'hash'];
 
-    protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
+    protected $attributes = ['status' => 'nao_iniciado', 'professor_cliente' => '{}', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
 
     protected function casts(): array
     {
-        return ['devs_responsaveis' => ListaPostgres::class, 'logins_cesmac' => ListaPostgres::class, 'transferido_em' => 'datetime'];
+        return ['professor_cliente' => ListaPostgres::class, 'devs_responsaveis' => ListaPostgres::class, 'logins_cesmac' => ListaPostgres::class, 'transferido_em' => 'datetime'];
     }
 
     // Opções do filtro de finalidade: as da lista + "nenhuma" (finalidade não informada).
@@ -165,13 +170,30 @@ class Projeto extends Model
             } catch (UniqueConstraintViolationException) {
                 return $this->confirmacoesCliente()->where('tipo', $tipo)->firstOrFail();
             }
-            $this->adicionarRecado(ConfirmacaoCliente::TIPOS[$tipo]['recado'], $cliente);
+            $recado = ConfirmacaoCliente::TIPOS[$tipo]['recado'];
+            if ($tipo === 'prototipo' && $this->passarParaDesenvolvimento()) {
+                $recado .= ' '.ConfirmacaoCliente::RECADO_PASSOU_PARA_DESENVOLVIMENTO;
+            }
+            $this->adicionarRecado($recado, $cliente);
 
             return $confirmacao;
         });
     }
 
-    // Só a CITEC desfaz (ex.: a cliente confirmou por engano); fica um recado de quem desfez.
+    // Protótipo validado: o projeto que ainda não chegou em Desenvolvimento (Desenvolvimento e Validação pendentes)
+    // vai para lá (Requisitos e Prototipagem concluídas, Desenvolvimento em andamento). Devolve se moveu.
+    private function passarParaDesenvolvimento(): bool
+    {
+        $chegou = $this->etapas()->whereIn('nome', ['desenvolvimento', 'validacao'])->where('estado', '!=', 'pendente')->exists();
+        if ($chegou) {
+            return false;
+        }
+        $this->moverPara('desenvolvimento');
+
+        return true;
+    }
+
+    // Só a CITEC desfaz (ex.: a cliente confirmou por engano); fica um recado de quem desfez. As etapas ficam.
     public function desfazerConfirmacao(string $tipo, Usuario $quem): void
     {
         DB::transaction(function () use ($tipo, $quem) {
@@ -225,7 +247,15 @@ class Projeto extends Model
                 ...self::regraLivreNoQuadro($quadro, $projeto, 'nome', ['nome_app'], 'já é o nome do app de outro projeto deste semestre')],
             'nome_app' => ['nullable', 'string', 'max:'.self::MAXIMO_NOME_APP,
                 ...self::regraLivreNoQuadro($quadro, $projeto, 'nome_app', ['nome', 'nome_app'], 'já é o nome ou o nome do app de outro projeto deste semestre')],
-            'professor_cliente' => ['nullable', 'string', 'max:255'],
+            'professores_texto' => ['nullable', 'string', function (string $campo, mixed $valor, \Closure $falhar) {
+                foreach (self::professoresDoTexto((string) $valor) as $nome) {
+                    if (mb_strlen($nome) > 255) {
+                        $falhar('tem nome muito longo (máximo de 255 caracteres por pessoa)');
+
+                        return;
+                    }
+                }
+            }],
             'aluno_solicitante' => ['nullable', 'string', 'max:255'],
             'devs_texto' => ['nullable', 'string'],
             'curso_setor_solicitante' => ['nullable', 'string', 'max:255'],
@@ -234,7 +264,7 @@ class Projeto extends Model
             'orientador' => ['nullable', 'string', 'max:255'],
             'logins_texto' => ['nullable', 'string', 'max:2000', function (string $campo, mixed $valor, \Closure $falhar) {
                 if ($invalidos = self::errosNosLogins((string) $valor)) {
-                    $falhar('tem login que não é matrícula nem usuário CESMAC: '.implode(', ', $invalidos));
+                    $falhar('tem login que não é matrícula, usuário nem e-mail @'.Usuario::DOMINIO.': '.implode(', ', $invalidos));
                 }
             }],
         ];
@@ -309,7 +339,7 @@ class Projeto extends Model
     // Valida o projeto como está (ex.: antes de marcar "Não finalizado"); [] quando está tudo certo.
     public function errosDeValidacao(): array
     {
-        $dados = $this->only(['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+        $dados = $this->only(['nome', 'nome_app', 'aluno_solicitante', 'curso_setor_solicitante',
             'finalidade', 'finalidade_outro', 'orientador']);
 
         return Validator::make($dados, self::regras(), self::mensagens())->errors()->toArray();
@@ -356,10 +386,10 @@ class Projeto extends Model
         self::ondeAlgumContem($query, self::TEXTO_BUSCAVEL_SQL, $termo);
     }
 
-    // A mesma busca, só no nome do projeto (aba Publicações).
-    public function scopeBuscarNoNome(Builder $query, ?string $termo): void
+    // A mesma busca, só no nome do projeto e no nome do app (aba Publicações, que mostra o nome do app como título).
+    public function scopeBuscarNoTitulo(Builder $query, ?string $termo): void
     {
-        self::ondeAlgumContem($query, ['projetos.nome'], $termo);
+        self::ondeAlgumContem($query, ['projetos.nome', 'projetos.nome_app'], $termo);
     }
 
     // $expressoes: SQL fixo do próprio modelo, nunca vindo do usuário.
@@ -392,6 +422,12 @@ class Projeto extends Model
         }
 
         $query->orderByRaw("{$expressao} {$direcao} NULLS LAST")->orderBy('projetos.id');
+    }
+
+    // Pelo título exibido (nome do app ou, sem ele, o nome), sem acento e sem caixa, como as outras colunas.
+    public function scopeOrdenarPeloTitulo(Builder $query): void
+    {
+        $query->orderByRaw('lower(unaccent('.self::TITULO_SQL.')) COLLATE "C"')->orderBy('projetos.id');
     }
 
     // Chamado sobre uma consulta (ex.: $quadro->projetos()->filtrar(...)).
@@ -514,6 +550,12 @@ class Projeto extends Model
     // Nomes das etapas que moverPara($destino) mudaria, na ordem do fluxo (para conferir a permissão antes).
     public function etapasAlteradasAoMover(?string $destino): array
     {
+        return array_keys($this->mudancasAoMover($destino));
+    }
+
+    // As mesmas, com a troca de cada uma ([etapa => [estado de antes, estado novo]]), para conferir a permissão.
+    public function mudancasAoMover(?string $destino): array
+    {
         $posicao = $destino === null ? count(Etapa::NOMES) : array_search($destino, Etapa::NOMES, true);
         if ($posicao === false) {
             throw new \InvalidArgumentException("Etapa desconhecida: {$destino}");
@@ -522,7 +564,7 @@ class Projeto extends Model
         return $this->etapas()->get()
             ->filter(fn (Etapa $etapa) => self::estadoAoMover($etapa, $posicao) !== $etapa->estado)
             ->sortBy(fn (Etapa $etapa) => array_search($etapa->nome, Etapa::NOMES, true))
-            ->pluck('nome')->values()->all();
+            ->mapWithKeys(fn (Etapa $etapa) => [$etapa->nome => [$etapa->estado, self::estadoAoMover($etapa, $posicao)]])->all();
     }
 
     // Antes do destino: concluída; depois: pendente; o destino fica em andamento (ou em revisão, se já estava).
@@ -583,6 +625,23 @@ class Projeto extends Model
             set: fn (?string $texto) => [
                 'devs_responsaveis' => (new ListaPostgres)->set($this, 'devs_responsaveis',
                     array_values(array_filter(array_map('trim', explode(',', (string) $texto)), fn ($nome) => $nome !== '')), []),
+            ],
+        );
+    }
+
+    // Vírgula, ponto e vírgula ou quebra de linha separam as pessoas; "Ana e Bia" é um nome só (como na migração).
+    // Dentro de parênteses não separa: "Ana (coord., CITEC)" é uma pessoa.
+    public static function professoresDoTexto(?string $texto): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/[,;\r\n]+(?![^(]*\))/u', (string) $texto)), fn ($nome) => $nome !== ''));
+    }
+
+    protected function professoresTexto(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => implode(', ', $this->professor_cliente),
+            set: fn (?string $texto) => [
+                'professor_cliente' => (new ListaPostgres)->set($this, 'professor_cliente', self::professoresDoTexto($texto), []),
             ],
         );
     }

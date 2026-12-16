@@ -36,7 +36,7 @@ class PlanilhaSemFormulaTest extends TestCase
 
     public function test_xlsx_grava_texto_que_parece_formula_como_texto_sem_apostrofo(): void
     {
-        $this->quadroDoSemestre('2026.2')->projetos()->create(['nome' => '=HYPERLINK("http://x")', 'professor_cliente' => '-Teste']);
+        $this->quadroDoSemestre('2026.2')->projetos()->create(['nome' => '=HYPERLINK("http://x")', 'professores_texto' => '-Teste']);
 
         $xml = $this->xmlDaAba($this->exportar('xlsx'));
 

@@ -25,9 +25,12 @@
       @include('partials.campo-senha', ['id' => 'senha', 'modelo' => 'senha', 'autocomplete' => 'current-password', 'rotulo' => 'Senha'])
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Entrar</button>
-      <p class="mt-4 text-center text-xs text-slate-600">
-        <button type="button" wire:click="esqueciSenha" class="cursor-pointer font-bold text-primary underline-offset-2 hover:underline">Esqueceu a senha?</button>
-      </p>
+      {{-- "Lembre de mim" vale para os dois jeitos de entrar: no email e senha vai pelo wire:model; no CESMAC,
+           o botão abaixo leva ?lembrar=1 enquanto a caixa estiver marcada. --}}
+      <div class="mt-2 flex items-center justify-between gap-3 text-xs text-slate-600">
+        @include('partials.lembrar-de-mim')
+        <button type="button" wire:click="esqueciSenha" class="cursor-pointer font-bold whitespace-nowrap text-primary underline-offset-2 hover:underline">Esqueceu a senha?</button>
+      </div>
     </form>
 
     {{-- Login acadêmico: o SSO da instituição, para quem é da CESMAC. Navegação comum (sai do site), sem wire:navigate.
@@ -35,7 +38,8 @@
     <div class="my-5 flex items-center gap-3 text-xs font-semibold text-slate-600" aria-hidden="true">
       <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
     </div>
-    <a id="entrar-cesmac" href="{{ route('login.cesmac') }}" data-fala="Use o mesmo login da CESMAC."
+    <a id="entrar-cesmac" href="{{ route('login.cesmac') }}"
+       x-bind:href="$wire.lembrar ? @js(route('login.cesmac', ['lembrar' => 1])) : @js(route('login.cesmac'))" data-fala="Use o mesmo login da CESMAC."
        class="botao-secundario botao-cesmac h-11 w-full">
       {{-- Ícone do moodboard do Citec HUB (77×90). Decorativo: o texto do botão já diz tudo. --}}
       <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
@@ -87,6 +91,10 @@
 
       @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova', 'requisitos' => true])
       @include('partials.campo-senha', ['id' => 'confirmar-senha', 'modelo' => 'novaSenha_confirmation', 'autocomplete' => 'new-password', 'rotulo' => 'Digite a senha de novo'])
+
+      <div class="mt-5 border-t border-slate-200 pt-4">
+        @include('partials.lembrar-de-mim')
+      </div>
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Salvar e entrar</button>
     </form>

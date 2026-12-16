@@ -8,9 +8,11 @@ use App\Support\SsoCesmac;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Request as PedidoHttp;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // "Entrar com a conta CESMAC" (SSO da instituição, OAuth2 com código de autorização). Só entra quem já
@@ -247,6 +249,120 @@ class LoginCesmacTest extends TestCase
         $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
 
         $this->assertAuthenticatedAs($this->ana());
+    }
+
+    // O login CESMAC costuma ser o e-mail institucional: "sub" com @cesmac.edu.br acha a conta pelo login.
+    public function test_entra_com_sub_em_forma_de_email_cesmac(): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'Ana.Souza@cesmac.edu.br']));
+
+        $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs($this->ana());
+    }
+
+    // O "sub" é um id que não é o login: tenta a parte antes do @ do "email" do token (só @cesmac.edu.br e só
+    // com "email_verified" true).
+    public function test_sub_sem_conta_tenta_o_email_cesmac_verificado_do_token(): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'Ana.Souza@CESMAC.edu.br', 'email_verified' => true]));
+
+        $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs($this->ana());
+    }
+
+    /** @return array<string, array{0: array<string, mixed>}> */
+    public static function emailNaoVerificado(): array
+    {
+        return [
+            'sem email_verified' => [[]],
+            'email_verified false' => [['email_verified' => false]],
+            'email_verified em texto' => [['email_verified' => 'true']],
+        ];
+    }
+
+    // E-mail não verificado pelo SSO pode ser de qualquer um: não acha conta (o "sub" continua valendo).
+    #[DataProvider('emailNaoVerificado')]
+    public function test_email_nao_verificado_no_token_nao_acha_conta(array $verificacao): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'ana.souza@cesmac.edu.br', ...$verificacao]));
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::SEM_ACESSO);
+        $this->assertGuest();
+    }
+
+    public function test_sub_vale_mesmo_com_email_nao_verificado(): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'ana.souza', 'email' => 'outra@cesmac.edu.br', 'email_verified' => false]));
+
+        $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs($this->ana());
+    }
+
+    // O preferred_username pode ser editável pela pessoa no SSO: não serve para achar a conta.
+    public function test_preferred_username_nao_acha_conta(): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'preferred_username' => 'ana.souza']));
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::SEM_ACESSO);
+    }
+
+    public function test_email_de_outro_dominio_no_token_nao_acha_conta(): void
+    {
+        Log::spy();
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'ana.souza@gmail.com', 'preferred_username' => 'Outra.Pessoa@cesmac.edu.br']));
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::SEM_ACESSO);
+        Log::shouldHaveReceived('info')->with('SSO CESMAC: login sem conta no gerenciador', ['logins' => ['a1b2c3']])->once();
+    }
+
+    // O sub acha conta: ela vale, mesmo que o email aponte para outra pessoa.
+    public function test_sub_que_acha_conta_vem_antes_do_email(): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'ana.souza', 'email' => 'lucas.pereira@cesmac.edu.br']));
+
+        $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]);
+
+        $this->assertAuthenticatedAs($this->ana());
+    }
+
+    // O email só é olhado depois de o token passar em todas as conferências.
+    public function test_email_cesmac_em_token_mal_assinado_nao_entra(): void
+    {
+        $outra = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'ana.souza@cesmac.edu.br'], assinarCom: $outra));
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::FALHOU);
+    }
+
+    // "Lembrar de mim" no SSO: o botão leva ?lembrar=1, que fica na sessão com o state até a volta.
+    public function test_sso_com_lembrar_deixa_o_cookie_de_30_dias(): void
+    {
+        $this->ssoResponde($this->token());
+        $destino = $this->get(route('login.cesmac', ['lembrar' => 1]))->assertRedirect()->headers->get('Location');
+        parse_str((string) parse_url($destino, PHP_URL_QUERY), $parametros);
+        $this->assertArrayNotHasKey('lembrar', $parametros, 'o SSO não recebe o lembrar');
+
+        $resposta = $this->voltarDoSso(['code' => 'codigo-1', 'state' => $parametros['state']])->assertRedirect(route('raiz'));
+
+        $ana = $this->ana();
+        $cookie = $resposta->getCookie(Auth::guard('web')->getRecallerName());
+        $this->assertNotNull($cookie);
+        $this->assertStringStartsWith($ana->id.'|'.$ana->remember_token.'|', $cookie->getValue());
+        $this->assertSame(Carbon::now()->addDays(30)->getTimestamp(), $cookie->getExpiresTime());
+        $this->assertFalse(session()->has(SsoCesmac::SESSAO_LEMBRAR), 'o pedido vale uma vez só');
+    }
+
+    public function test_sso_sem_lembrar_nao_deixa_cookie(): void
+    {
+        $this->ssoResponde($this->token());
+
+        $resposta = $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs($this->ana());
+        $resposta->assertCookieMissing(Auth::guard('web')->getRecallerName());
     }
 
     public function test_quem_entra_pelo_sso_nao_precisa_trocar_a_senha_temporaria(): void

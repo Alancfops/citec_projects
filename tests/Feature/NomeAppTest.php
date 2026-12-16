@@ -314,7 +314,7 @@ class NomeAppTest extends TestCase
         $this->assertSeletor($html, 'label[for=nome_app]', 1, 'Nome do app');
         $this->assertSeletor($html, '#nome_app_ajuda', 1, 'Nome curto do app. Serve para juntar o projeto com outras planilhas.');
         $this->assertLessThan(strpos($html, 'id="nome_app"'), strpos($html, 'id="nome"'), 'nome antes do app');
-        $this->assertLessThan(strpos($html, 'id="professor_cliente"'), strpos($html, 'id="nome_app"'), 'app logo depois do nome');
+        $this->assertLessThan(strpos($html, 'id="professores_texto"'), strpos($html, 'id="nome_app"'), 'app logo depois do nome');
     }
 
     public function test_formulario_mostra_o_erro_do_app_e_do_nome_no_campo(): void

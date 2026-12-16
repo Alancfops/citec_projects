@@ -62,6 +62,45 @@ class KanbanTest extends TestCase
         $listas->each(fn ($lista) => $this->assertStringContainsString('overflow-y-auto', $lista->attr('class')));
     }
 
+    // Celular (16/12/2026): o quadro não deslizava com o dedo em cima dos cartões. A lista de cada coluna
+    // tinha overscroll-contain (nos dois eixos), que prende também o gesto de lado e não deixa ele passar para
+    // o #kanban; e o Sortable pegava o cartão no primeiro movimento. Agora a lista só segura o vertical e, no
+    // toque, o cartão só é pego ao pressionar e segurar.
+    public function test_no_celular_o_quadro_desliza_com_o_dedo_em_cima_dos_cartoes(): void
+    {
+        $html = $this->pagina();
+        $this->assertStringContainsString('snap-x', $this->assertSeletor($html, '#kanban', 1)->attr('class'));
+        $listas = $this->assertSeletor($html, '[data-coluna-kanban] [data-lista]', 5);
+        $listas->each(function ($lista) {
+            $this->assertStringContainsString('overscroll-y-contain', $lista->attr('class'));
+            $this->assertDoesNotMatchRegularExpression('/(^|\s)overscroll-contain(\s|$)/', $lista->attr('class'));
+            $this->assertMatchesRegularExpression('/delay: 300, delayOnTouchOnly: true/', $lista->attr('x-init'));
+            $this->assertNotNull($lista->attr('x-on:contextmenu'), 'segurar o cartão não abre o menu do link');
+        });
+    }
+
+    // Pílulas das etapas no celular: uma por coluna, com a contagem, levando à coluna (#coluna-kanban-...);
+    // a primeira começa marcada. Não aparecem com uma etapa expandida (lá já há as abas).
+    public function test_no_celular_pilulas_levam_a_cada_etapa(): void
+    {
+        $html = $this->pagina();
+        $nav = $this->assertSeletor($html, 'nav#etapas-kanban[aria-label="Ir para a etapa"]', 1);
+        $this->assertStringContainsString('md:hidden', $nav->attr('class'));
+        $pilulas = $nav->filter('a[data-ir-etapa]');
+        $this->assertSame([...Etapa::NOMES, 'concluido'], $pilulas->each(fn ($pilula) => $pilula->attr('data-ir-etapa')));
+        $pilulas->each(function ($pilula) use ($html) {
+            $chave = $pilula->attr('data-ir-etapa');
+            $this->assertSame("#coluna-kanban-{$chave}", $pilula->attr('href'));
+            $this->assertSame("ir('{$chave}')", $pilula->attr('x-on:click.prevent'));
+            $this->assertSeletor($html, "section#coluna-kanban-{$chave}[data-coluna-kanban={$chave}]", 1);
+        });
+        $this->assertSeletor($html, '#etapas-kanban a[aria-current=true]', 1);
+        $this->assertSame('requisitos', $this->assertSeletor($html, '#etapas-kanban a[aria-current=true]', 1)->attr('data-ir-etapa'));
+        $this->assertMatchesRegularExpression('/Requisitos\s*10/', $pilulas->first()->text());
+
+        $this->assertSeletor($this->pagina('/?visao=etapas&coluna=requisitos'), '#etapas-kanban', 0);
+    }
+
     public function test_cartao_compacto_mostra_so_nome_status_e_progresso_e_abre_o_painel(): void
     {
         $projeto = $this->projetoChamado('Inclusão digital e o apoio à tomada de decisão p/ microempreendedores de Maceió (Plat. Web + I.A.)');

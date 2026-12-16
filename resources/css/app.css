@@ -256,6 +256,20 @@ html:has([data-trava-rolagem]) {
   .botao-cesmac, .botao-cesmac:active { transition: none; transform: none; }
 }
 
+/* Kanban no toque: segurar o cartão pega ele (delay do Sortable), então sem o menu/seleção do iOS ao segurar o
+   link, e um contorno azul avisa que ele foi pego. O mouse continua como antes. */
+@media (pointer: coarse) {
+  #kanban [data-projeto-id] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #kanban .sortable-chosen {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
 /* Alpine: esconde o que tem x-cloak até o Alpine iniciar (evita a telinha piscar ao carregar). */
 [x-cloak] {
   display: none !important;

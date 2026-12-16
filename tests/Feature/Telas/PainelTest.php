@@ -214,7 +214,7 @@ class PainelTest extends TestCase
     {
         $quadro = $this->quadroDoSemestre('2026.2');
         Livewire::test(FormularioProjeto::class, ['quadro' => $quadro])
-            ->set('nome', '  App Novo ')->set('professor_cliente', 'Lima')->set('devs_texto', 'Ana, João')
+            ->set('nome', '  App Novo ')->set('professores_texto', 'Lima')->set('devs_texto', 'Ana, João')
             ->call('salvar')
             ->assertHasNoErrors()
             ->assertDispatched('projeto-salvo', id: Projeto::where('nome', 'App Novo')->value('id'));

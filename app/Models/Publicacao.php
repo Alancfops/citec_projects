@@ -60,8 +60,8 @@ class Publicacao extends Model
         return $this->belongsTo(Projeto::class);
     }
 
-    // Os projetos da aba: só os concluídos, de todos os semestres (ou do quadro escolhido), com a busca no nome;
-    // semestre mais recente primeiro, depois nome. Já carrega a publicação e o quadro.
+    // Os projetos da aba: só os concluídos, de todos os semestres (ou do quadro escolhido), com a busca no nome e
+    // no nome do app; semestre mais recente primeiro, depois o título exibido (nome do app ou nome). Já carrega a publicação e o quadro.
     public static function projetosConcluidos(?Quadro $quadro = null, ?string $busca = null): Builder
     {
         return Projeto::query()
@@ -70,9 +70,9 @@ class Publicacao extends Model
             ->with(['publicacao', 'quadro'])
             ->where('projetos.status', 'concluido')
             ->when($quadro !== null, fn (Builder $consulta) => $consulta->where('projetos.quadro_id', $quadro->id))
-            ->buscarNoNome($busca)
+            ->buscarNoTitulo($busca)
             ->orderByDesc('quadros.semestre')
-            ->ordenarPor('nome', 'asc');
+            ->ordenarPeloTitulo();
     }
 
     // O filtro de semestre da aba e da exportação é o id do quadro; vazio, inválido ou inexistente = todos.

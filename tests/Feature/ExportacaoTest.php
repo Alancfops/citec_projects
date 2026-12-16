@@ -65,7 +65,7 @@ class ExportacaoTest extends TestCase
     public function test_texto_que_parece_formula_sai_como_texto(): void
     {
         $quadro = $this->quadroDoSemestre('2026.2');
-        $quadro->projetos()->create(['nome' => '=HYPERLINK("http://x")', 'professor_cliente' => '+55 82']);
+        $quadro->projetos()->create(['nome' => '=HYPERLINK("http://x")', 'professores_texto' => '+55 82']);
         $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', 'q' => 'hyperlink']))->streamedContent());
         $this->assertSame(["'=HYPERLINK(\"http://x\")", "'+55 82"], [$linhas[2][1], $linhas[2][4]]);
     }

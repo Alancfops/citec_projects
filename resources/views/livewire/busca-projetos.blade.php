@@ -79,7 +79,7 @@
                 <strong class="line-clamp-2 text-sm leading-snug text-slate-900">{{ $projeto->nome_app ?: $projeto->nome }}</strong>
                 @include('projetos.descricao-projeto', ['projeto' => $projeto, 'classe' => 'text-xs leading-snug'])
                 <small class="truncate text-xs text-slate-600">
-                  {{ collect([$projeto->professor_cliente, filled($projeto->devs_texto) ? "Dev: {$projeto->devs_texto}" : null])->filter()->implode(' · ') ?: 'Sem professor nem dev' }}
+                  {{ collect([$projeto->professores_texto, filled($projeto->devs_texto) ? "Dev: {$projeto->devs_texto}" : null])->filter()->implode(' · ') ?: 'Sem professor nem dev' }}
                 </small>
                 <span class="self-start">@include('projetos.selo-origem', ['projeto' => $projeto])</span>
               </span>

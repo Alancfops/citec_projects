@@ -107,10 +107,10 @@ O que cada pessoa faz depende do perfil. Cada ação é conferida no servidor, e
 |---|---|
 | **CITEC** | Tudo: criar, editar, excluir e transferir projetos, criar semestres, gerenciar usuários, abrir o modo apresentação e desfazer confirmações do cliente. Não pode ser alterado, para ninguém se trancar do lado de fora. |
 | **Professora de TCC** | Cria, edita e exclui projetos (é quem alimenta o quadro), muda todas as etapas, importa e exporta, escreve recados e anexa. O **hash** e as **matrículas** só a CITEC preenche. |
-| **Equipe de design** | Vê o quadro e muda só as etapas **Requisitos** e **Prototipagem**. Também escreve recados e anexa. |
+| **Equipe de design** | Vê o quadro e muda só as etapas **Requisitos** e **Prototipagem**. Pode **passar o projeto para Desenvolvimento** (só iniciar: de Pendente para Em andamento, pelo seletor ou arrastando para a coluna), sem concluir, revisar ou voltar o Desenvolvimento nem mexer na Validação. Também escreve recados e anexa. |
 | **Desenvolvedor** | Vê **só os projetos com a matrícula dele**. Escreve recados e anexa. |
-| **Cliente** | Vê **só os projetos com o login dele**. Escreve recados e faz as confirmações do cliente. |
-| **Personalizado** | A CITEC liga as permissões uma a uma. Uma conta externa com esse perfil aparece nos recados como **"Visitante"**. |
+| **Cliente** | Vê **só os projetos com o login dele**. Escreve recados e faz as confirmações do cliente. "Validei o protótipo" passa para Desenvolvimento o projeto que ainda não chegou lá (desfazer não volta as etapas). |
+| **Personalizado** | A CITEC liga as permissões uma a uma (inclusive "Iniciar o Desenvolvimento"). Uma conta externa com esse perfil aparece nos recados como **"Visitante"**. |
 
 **Desenvolvedor e Cliente** só podem ser contas acadêmicas. Para ligar uma pessoa a um projeto, só a CITEC põe a matrícula ou o usuário dela no campo **"Acesso CESMAC"** do projeto, ou na coluna "Matrículas" da planilha. Vários logins vão separados por vírgula, ponto e vírgula ou quebra de linha. O filtro vale em tudo: quadro, menu de semestres, contagens, busca, link direto para o projeto, anexos e exportação.
 

@@ -4,14 +4,17 @@ namespace Tests\Feature\Telas;
 
 use App\Livewire\ConfirmacoesCliente;
 use App\Models\ConfirmacaoCliente;
+use App\Models\Etapa;
 use App\Models\Projeto;
 use App\Models\Usuario;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // Confirmações do cliente (16/11/2026): a professora cliente confirma, no projeto dela, que validou o
 // protótipo e que libera o projeto para apresentação. É definitivo para ela; só a CITEC desfaz. Cada
-// confirmação vira um selo no projeto e um recado; as etapas não mudam.
+// confirmação vira um selo no projeto e um recado. Validar o protótipo (16/12/2026) passa o projeto que ainda
+// não chegou lá para Desenvolvimento; liberar para apresentação não mexe nas etapas.
 class ConfirmacoesClienteTest extends TestCase
 {
     private Projeto $projeto;
@@ -41,6 +44,7 @@ class ConfirmacoesClienteTest extends TestCase
     public function test_confirmar_registra_quem_e_quando_e_deixa_recado(): void
     {
         $cliente = $this->entrarComoCliente();
+        $this->projeto->moverPara('desenvolvimento'); // já em Desenvolvimento: as etapas não mudam
         $etapasAntes = $this->projeto->etapas()->pluck('estado', 'nome')->all();
 
         $this->projeto->confirmarPeloCliente('prototipo', $cliente);
@@ -53,6 +57,81 @@ class ConfirmacoesClienteTest extends TestCase
         $this->assertSame('Validei o protótipo.', $recado->texto);
         $this->assertSame('Cliente', $recado->equipe);
         $this->assertSame($etapasAntes, $this->projeto->etapas()->pluck('estado', 'nome')->all(), 'as etapas não mudam');
+    }
+
+    private function estados(): array
+    {
+        return $this->projeto->etapas()->get()->sortBy(fn ($etapa) => array_search($etapa->nome, Etapa::NOMES, true))
+            ->pluck('estado', 'nome')->all();
+    }
+
+    public function test_validar_o_prototipo_passa_o_projeto_para_desenvolvimento(): void
+    {
+        $this->assertSame('em_andamento', $this->estados()['requisitos']); // Biomedcells está em Requisitos
+
+        $this->projeto->confirmarPeloCliente('prototipo', $this->entrarComoCliente());
+
+        $this->assertSame(['requisitos' => 'concluida', 'design' => 'concluida', 'desenvolvimento' => 'em_andamento', 'validacao' => 'pendente'],
+            $this->estados());
+        $this->assertSame('em_andamento', $this->projeto->fresh()->status);
+        $this->assertSame('Validei o protótipo. O projeto passou para Desenvolvimento.', $this->projeto->recados()->latest('id')->first()->texto);
+    }
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function jaNoDesenvolvimentoOuAdiante(): array
+    {
+        return [
+            'em andamento' => ['desenvolvimento', 'em_andamento'],
+            'em revisão' => ['desenvolvimento', 'em_revisao'],
+            'na validação' => ['validacao', 'em_andamento'],
+            'concluído' => ['validacao', 'concluida'],
+        ];
+    }
+
+    #[DataProvider('jaNoDesenvolvimentoOuAdiante')]
+    public function test_validar_o_prototipo_ja_no_desenvolvimento_ou_adiante_nao_mexe_nas_etapas(string $etapa, string $estado): void
+    {
+        $this->projeto->etapas()->where('nome', $etapa)->firstOrFail()->mudarPara($estado);
+        $antes = $this->estados();
+        $status = $this->projeto->fresh()->status;
+
+        $this->projeto->confirmarPeloCliente('prototipo', $this->entrarComoCliente());
+
+        $this->assertSame($antes, $this->estados());
+        $this->assertSame($status, $this->projeto->fresh()->status);
+        $this->assertSame('Validei o protótipo.', $this->projeto->recados()->latest('id')->first()->texto);
+    }
+
+    public function test_liberar_para_apresentacao_nao_mexe_nas_etapas(): void
+    {
+        $antes = $this->estados();
+
+        $this->projeto->confirmarPeloCliente('apresentacao', $this->entrarComoCliente());
+
+        $this->assertSame($antes, $this->estados());
+    }
+
+    public function test_desfazer_a_validacao_do_prototipo_nao_volta_as_etapas(): void
+    {
+        $this->projeto->confirmarPeloCliente('prototipo', $this->entrarComoCliente());
+        $depois = $this->estados();
+
+        $this->projeto->desfazerConfirmacao('prototipo', $this->entrarComo('citec@cesmac.edu.br'));
+
+        $this->assertSame($depois, $this->estados());
+    }
+
+    public function test_tela_avisa_o_quadro_quando_a_validacao_muda_as_etapas(): void
+    {
+        $this->entrarComoCliente();
+
+        $this->tela()->call('confirmar', 'prototipo')->assertDispatched('etapas-alteradas');
+        $this->tela()->call('confirmar', 'apresentacao')->assertNotDispatched('etapas-alteradas');
+    }
+
+    public function test_pergunta_da_validacao_avisa_que_o_projeto_passa_para_desenvolvimento(): void
+    {
+        $this->assertStringContainsString('Desenvolvimento', ConfirmacaoCliente::TIPOS['prototipo']['pergunta']);
     }
 
     public function test_confirmar_de_novo_nao_duplica_nem_repete_o_recado(): void

@@ -166,7 +166,7 @@ class QuadroProjetos extends Component
 
         $destino = $destino === 'concluido' ? null : $destino;
         // Todos arrastam, mas só mexendo nas etapas da sua equipe: fora delas o cartão volta e a tela explica.
-        $bloqueadas = array_filter($projeto->etapasAlteradasAoMover($destino), fn (string $etapa) => Gate::denies('mudar-etapa', $etapa));
+        $bloqueadas = auth()->user()->etapasQueNaoPodeMudar($projeto->mudancasAoMover($destino));
         if ($bloqueadas !== []) {
             $this->aviso = Etapa::semPermissaoPara($bloqueadas).'.';
 
@@ -201,7 +201,7 @@ class QuadroProjetos extends Component
         $this->authorize('editar_projetos');
         $this->projeto = null;
         // Etapa que a conta não pode mudar: o formulário abre na primeira (lá ele recusaria a etapa escolhida).
-        $permitida = Etapa::destinoValido($etapa) && auth()->user()->etapasQueNaoPodeMudar(Etapa::alteradasAoCriarEm($etapa)) === [];
+        $permitida = Etapa::destinoValido($etapa) && auth()->user()->etapasQueNaoPodeMudar(Etapa::mudancasAoCriarEm($etapa)) === [];
         $this->etapa = $permitida ? $etapa : '';
         $this->painel = 'novo';
     }

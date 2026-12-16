@@ -102,9 +102,14 @@ class Usuario extends Autenticavel
     // --- Login com a conta CESMAC (SSO) ---
 
     // Usuário CESMAC ou matrícula: minúsculas e sem espaços nas pontas; vazio vira nulo (a coluna é única).
+    // O e-mail institucional vale como o usuário: "alan.farias@cesmac.edu.br" vira "alan.farias". E-mail de
+    // outro domínio fica como está (com o @, que o formato recusa).
     public static function normalizarLoginCesmac(?string $login): ?string
     {
         $login = Str::lower(trim((string) $login));
+        if (str_ends_with($login, '@'.self::DOMINIO)) {
+            $login = Str::beforeLast($login, '@');
+        }
 
         return $login === '' ? null : $login;
     }
@@ -123,6 +128,18 @@ class Usuario extends Autenticavel
         $login = self::normalizarLoginCesmac($login);
 
         return $login === null ? null : self::where('login_cesmac', $login)->first();
+    }
+
+    // A primeira conta achada, na ordem dos logins dados (o "sub" do SSO antes do email).
+    public static function porAlgumLoginCesmac(array $logins): ?self
+    {
+        foreach ($logins as $login) {
+            if ($usuario = self::porLoginCesmac($login)) {
+                return $usuario;
+            }
+        }
+
+        return null;
     }
 
     public function setLoginCesmacAttribute(?string $login): void
@@ -294,10 +311,32 @@ class Usuario extends Autenticavel
         return $this->pode('mudar_etapas') && $this->pode("etapa_{$etapa}");
     }
 
-    // Das etapas dadas, as que a conta não pode mudar (na ordem dada).
-    public function etapasQueNaoPodeMudar(array $etapas): array
+    // Uma troca de estado de uma etapa: com a etapa marcada, qualquer uma; sem ela, só iniciar (de Pendente para
+    // Em andamento) a etapa que tem permissão de iniciar (PreviaAcessos::INICIAR_ETAPA: o Desenvolvimento, da design).
+    public function podeMudarEtapaDe(string $etapa, string $de, string $para): bool
     {
-        return array_values(array_filter($etapas, fn (string $etapa) => ! $this->podeMudarEtapa($etapa)));
+        if ($this->podeMudarEtapa($etapa)) {
+            return true;
+        }
+        $iniciar = PreviaAcessos::INICIAR_ETAPA[$etapa] ?? null;
+
+        return $iniciar !== null && $de === 'pendente' && $para === 'em_andamento' && $this->pode('mudar_etapas') && $this->pode($iniciar);
+    }
+
+    // $mudancas: [etapa => [estado de antes, estado novo]] (Etapa::mudancasAoCriarEm, Etapa::mudancasAoMudar,
+    // Projeto::mudancasAoMover). Devolve as etapas que a conta não pode mudar assim, na ordem dada.
+    public function etapasQueNaoPodeMudar(array $mudancas): array
+    {
+        return array_keys(array_filter($mudancas, fn (array $mudanca, string $etapa) => ! $this->podeMudarEtapaDe($etapa, ...$mudanca), ARRAY_FILTER_USE_BOTH));
+    }
+
+    // Os estados que a conta pode escolher para a etapa agora (o atual incluso); [] = nenhuma troca possível.
+    public function estadosPermitidosPara(Etapa $etapa): array
+    {
+        $estados = array_values(array_filter(Etapa::ESTADOS,
+            fn (string $estado) => $estado !== $etapa->estado && $this->podeMudarEtapaDe($etapa->nome, $etapa->estado, $estado)));
+
+        return $estados === [] ? [] : array_values(array_intersect(Etapa::ESTADOS, [$etapa->estado, ...$estados]));
     }
 
     // Só o perfil CITEC (16/12/2026): a chave "usuarios" que um Personalizado tenha gravada não vale.

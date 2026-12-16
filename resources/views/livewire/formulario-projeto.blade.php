@@ -15,7 +15,7 @@
         'atributos' => 'maxlength="'.\App\Models\Projeto::MAXIMO_NOME_APP.'"'])
 
       @foreach ([
-        'professor_cliente' => ['Professor / Cliente', null],
+        'professores_texto' => ['Professor / Cliente', 'Separe os nomes por vírgula'],
         'curso_setor_solicitante' => ['Curso / Setor', null],
         'devs_texto' => ['Dev(s)', 'Separe os nomes por vírgula'],
       ] as $campo => [$rotulo, $dica])
@@ -83,7 +83,7 @@
       @can('matriculas')
       <div class="sm:col-span-2">
         @include('projetos.campo-texto', ['campo' => 'logins_texto', 'rotulo' => 'Acesso CESMAC',
-          'dica' => 'Matrículas ou usuários CESMAC dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só este projeto.',
+          'dica' => 'Matrícula, usuário ou e-mail @cesmac.edu.br dos devs e do cliente, separados por vírgula. Com o perfil Desenvolvedor ou Cliente, eles veem só este projeto.',
           'valor' => $logins_texto])
       </div>
       @endcan

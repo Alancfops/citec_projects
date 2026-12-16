@@ -383,7 +383,8 @@ class UsuariosTest extends TestCase
 
         $this->assertSeletor($html, 'input[type=radio][wire\:model\.live="formUsuario.acesso"]', 2);
         $this->assertSeletor($html, 'label[for=usuario-login-cesmac]', 1, 'Usuário CESMAC ou matrícula');
-        $this->assertSeletor($html, 'input#usuario-login-cesmac[placeholder="nome.sobrenome ou 20261234"]', 1);
+        $this->assertSeletor($html, 'input#usuario-login-cesmac[placeholder="nome.sobrenome, 20261234 ou nome@cesmac.edu.br"]', 1);
+        $this->assertStringContainsString('Matrícula, usuário ou e-mail @cesmac.edu.br', $html);
         $this->assertSeletor($html, 'label[for=usuario-email]', 1, '/Email\s*\(opcional\)/');
         $this->assertSeletor($html, '#explica-senha', 0, 'conta acadêmica não tem senha');
     }
@@ -402,7 +403,7 @@ class UsuariosTest extends TestCase
     public function test_conta_academica_precisa_do_login_cesmac(): void
     {
         $this->novaConta(['email' => 'bruno@cesmac.edu.br'])
-            ->assertHasErrors(['formUsuario.login_cesmac' => 'Informe o usuário CESMAC ou a matrícula.'])->assertHasNoErrors('formUsuario.email');
+            ->assertHasErrors(['formUsuario.login_cesmac' => 'Informe a matrícula, o usuário ou o e-mail @cesmac.edu.br.'])->assertHasNoErrors('formUsuario.email');
     }
 
     public function test_criar_conta_externa_de_parceiro_com_qualquer_dominio(): void
@@ -441,8 +442,17 @@ class UsuariosTest extends TestCase
     public function test_login_cesmac_nao_repete_nem_aceita_formato_estranho(): void
     {
         $this->novaConta(['login_cesmac' => 'ANA.SOUZA'])->assertHasErrors(['formUsuario.login_cesmac' => 'Esse login CESMAC já está em outra conta.']);
-        $this->novaConta(['login_cesmac' => 'bruno alves'])->assertHasErrors(['formUsuario.login_cesmac' => 'Use só letras, números, ponto, hífen ou sublinhado, sem espaços.']);
+        $this->novaConta(['login_cesmac' => 'bruno alves'])->assertHasErrors(['formUsuario.login_cesmac' => 'Use a matrícula, o usuário ou o e-mail @cesmac.edu.br, sem espaços.']);
         $this->novaConta(['login_cesmac' => str_repeat('1', 61)])->assertHasErrors(['formUsuario.login_cesmac' => 'Use até 60 caracteres.']);
+    }
+
+    public function test_conta_academica_aceita_o_email_cesmac_como_login(): void
+    {
+        $this->novaConta(['login_cesmac' => 'Bruno.Alves@cesmac.edu.br'])->assertHasNoErrors();
+        $this->assertSame('bruno.alves', Usuario::porLoginCesmac('bruno.alves')?->login_cesmac);
+
+        $this->novaConta(['login_cesmac' => 'ana.souza@cesmac.edu.br'])->assertHasErrors(['formUsuario.login_cesmac' => 'Esse login CESMAC já está em outra conta.']);
+        $this->novaConta(['login_cesmac' => 'carla@gmail.com'])->assertHasErrors(['formUsuario.login_cesmac' => 'Use a matrícula, o usuário ou o e-mail @cesmac.edu.br, sem espaços.']);
     }
 
     public function test_erro_nao_altera_o_que_foi_digitado(): void
