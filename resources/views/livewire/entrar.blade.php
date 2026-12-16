@@ -25,9 +25,12 @@
       @include('partials.campo-senha', ['id' => 'senha', 'modelo' => 'senha', 'autocomplete' => 'current-password', 'rotulo' => 'Senha'])
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Entrar</button>
-      <p class="mt-4 text-center text-xs text-slate-600">
-        <button type="button" wire:click="esqueciSenha" class="cursor-pointer font-bold text-primary underline-offset-2 hover:underline">Esqueceu a senha?</button>
-      </p>
+      {{-- "Lembre de mim" vale para os dois jeitos de entrar: no email e senha vai pelo wire:model; no CESMAC,
+           o botão abaixo leva ?lembrar=1 enquanto a caixa estiver marcada. --}}
+      <div class="mt-2 flex items-center justify-between gap-3 text-xs text-slate-600">
+        @include('partials.lembrar-de-mim')
+        <button type="button" wire:click="esqueciSenha" class="cursor-pointer font-bold whitespace-nowrap text-primary underline-offset-2 hover:underline">Esqueceu a senha?</button>
+      </div>
     </form>
 
     {{-- Login acadêmico: o SSO da instituição, para quem é da CESMAC. Navegação comum (sai do site), sem wire:navigate.
@@ -42,10 +45,6 @@
       <img src="{{ asset('icone-login-academico.png') }}" alt="" aria-hidden="true" width="77" height="90" class="h-5 w-auto shrink-0">
       Entrar com CESMAC
     </a>
-
-    {{-- Fora dos dois jeitos de entrar, embaixo deles, para valer para ambos: no email e senha vai pelo
-         wire:model; no CESMAC, o botão acima leva ?lembrar=1 enquanto a caixa estiver marcada. --}}
-    @include('partials.lembrar-de-mim', ['explica' => 'Vale para email e senha e para o login CESMAC. Não marque em computador compartilhado.'])
 
   @elseif ($etapa === 'esqueci')
     <form id="cartao-esqueci" wire:submit="enviarCodigo" novalidate>
@@ -93,7 +92,9 @@
       @include('partials.campo-senha', ['id' => 'nova-senha', 'modelo' => 'novaSenha', 'autocomplete' => 'new-password', 'rotulo' => 'Senha nova', 'requisitos' => true])
       @include('partials.campo-senha', ['id' => 'confirmar-senha', 'modelo' => 'novaSenha_confirmation', 'autocomplete' => 'new-password', 'rotulo' => 'Digite a senha de novo'])
 
-      @include('partials.lembrar-de-mim', ['explica' => 'Não marque em computador compartilhado.'])
+      <div class="mt-5 border-t border-slate-200 pt-4">
+        @include('partials.lembrar-de-mim')
+      </div>
 
       <button type="submit" class="botao-acao mt-6 h-11 w-full cursor-pointer" wire:loading.attr="disabled">Salvar e entrar</button>
     </form>

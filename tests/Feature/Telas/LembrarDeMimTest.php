@@ -61,16 +61,19 @@ class LembrarDeMimTest extends TestCase
 
     // --- Tela ---
 
-    // A caixa fica embaixo dos dois jeitos de entrar, com a label clicável e a explicação ligada a ela; o botão
-    // "Entrar com CESMAC" troca o href para ?lembrar=1 enquanto ela estiver marcada.
+    // "Lembre de mim" fica na linha do "Esqueceu a senha?", logo abaixo do botão Entrar, sem aviso; a label é
+    // clicável. O botão "Entrar com CESMAC" continua abaixo do "ou" e troca o href para ?lembrar=1 enquanto a
+    // caixa estiver marcada.
     public function test_tela_de_entrar_tem_a_caixa_para_os_dois_jeitos(): void
     {
         $html = $this->get(route('login'))->assertOk()->getContent();
 
-        $this->assertSeletor($html, 'label[for=lembrar] input#lembrar[type=checkbox][wire\:model=lembrar][aria-describedby=lembrar-explica]', 1);
-        $this->assertSeletor($html, '#lembrar-explica', 1, '/email e senha e para o login CESMAC/');
-        $this->assertSeletor($html, '#cartao-login #lembrar', 0, 'fora do formulário de senha, vale para os dois');
+        $this->assertSeletor($html, 'label[for=lembrar] input#lembrar[type=checkbox][wire\:model=lembrar]', 1);
+        $this->assertSeletor($html, 'label[for=lembrar]', 1, '/^\s*Lembre de mim\s*$/');
+        $this->assertSeletor($html, '#lembrar-explica', 0);
+        $this->assertSeletor($html, '#cartao-login button[type=submit] + div label[for=lembrar] + button[wire\:click=esqueciSenha]', 1);
         $cesmac = $this->assertSeletor($html, 'a#entrar-cesmac', 1);
+        $this->assertSeletor($html, '#entrar-cesmac ~ * #lembrar, #entrar-cesmac ~ #lembrar', 0);
         $this->assertSame(route('login.cesmac'), $cesmac->attr('href'));
         $this->assertStringContainsString('$wire.lembrar', $cesmac->attr('x-bind:href'));
         $this->assertStringContainsString('lembrar=1', $cesmac->attr('x-bind:href'));
@@ -81,6 +84,7 @@ class LembrarDeMimTest extends TestCase
         $html = Livewire::test(Entrar::class)->set('etapa', 'nova-senha')->set('lembrar', true)->html();
 
         $this->assertSeletor($html, '#cartao-nova-senha input#lembrar[wire\:model=lembrar]', 1);
+        $this->assertSeletor($html, '#cartao-nova-senha label[for=lembrar]', 1, '/^\s*Lembre de mim\s*$/');
     }
 
     // --- E-mail e senha ---
