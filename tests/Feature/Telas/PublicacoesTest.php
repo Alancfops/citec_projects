@@ -117,6 +117,10 @@ class PublicacoesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<div class="[^"]*overflow-hidden[^"]*">\s*<div aria-hidden="true"/', $html);
         $this->assertMatchesRegularExpression('/<div class="flex gap-2 [^"]*">\s*<button type="button" wire:click="cancelar"[^>]*>Cancelar<\/button>\s*<button type="submit"[^>]*>Salvar<\/button>/', $html);
         $this->assertStringNotContainsString('lg:flex-col', $html);
+        // No computador os botões ficam na última coluna da grade, na mesma linha dos seletores (um rótulo
+        // invisível os põe na altura dos campos), e não numa faixa própria embaixo.
+        $this->assertMatchesRegularExpression('/<div class="[^"]*lg:col-span-1[^"]*">\s*<span aria-hidden="true" class="rotulo-campo invisible[^"]*">&nbsp;<\/span>\s*<div class="flex gap-2 /', $html);
+        $this->assertStringNotContainsString('lg:col-span-full', $html);
     }
 
     public function test_salvar_cria_a_linha_de_publicacao(): void
