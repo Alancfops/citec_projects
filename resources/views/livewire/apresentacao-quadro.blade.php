@@ -19,7 +19,7 @@
 <div data-recarregar-segundos="60" data-total="{{ $projetos->count() }}" data-por-pagina="{{ $porPagina }}"
      data-por-pagina-tela-grande="{{ $porPaginaTelaGrande }}" data-segundos-por-pagina="{{ $segundosPorPagina }}"
      x-bind:data-tela-grande="telaGrande"
-     class="group/mural relative grid h-dvh grid-rows-[auto_auto_1fr_auto] gap-[1.1em] overflow-hidden bg-slate-50 px-[2em] py-[1.6em] text-[clamp(0.75rem,1.05vw,2.2rem)] text-slate-900 data-tela-grande:text-[min(0.74vw,1.32vh)]"
+     class="group/mural relative grid h-dvh grid-rows-[auto_auto_1fr_auto] gap-[1.1em] overflow-hidden bg-fundo px-[2em] py-[1.6em] text-[clamp(0.75rem,1.05vw,2.2rem)] text-slate-900 data-tela-grande:text-[min(0.74vw,1.32vh)]"
      x-data="{
        pagina: 0, total: {{ $projetos->count() }}, porPagina: {{ $porPagina }}, telaGrande: false,
        get paginas() { return Math.max(1, Math.ceil(this.total / this.porPagina)); },

@@ -108,6 +108,17 @@ class PublicacoesTest extends TestCase
             ->assertSet('editando', null);
     }
 
+    // 16/12/2026: o overflow-hidden da lista recortava a lista aberta dos seletores da linha em edição; e
+    // Cancelar/Salvar ficam lado a lado (Salvar depois), não mais um embaixo do outro no computador.
+    public function test_linha_em_edicao_nao_recorta_os_seletores_e_poe_cancelar_ao_lado_de_salvar(): void
+    {
+        $html = $this->editar($this->projetoChamado('Nosso Lar'))->html();
+
+        $this->assertDoesNotMatchRegularExpression('/<div class="[^"]*overflow-hidden[^"]*">\s*<div aria-hidden="true"/', $html);
+        $this->assertMatchesRegularExpression('/<div class="flex gap-2 [^"]*">\s*<button type="button" wire:click="cancelar"[^>]*>Cancelar<\/button>\s*<button type="submit"[^>]*>Salvar<\/button>/', $html);
+        $this->assertStringNotContainsString('lg:flex-col', $html);
+    }
+
     public function test_salvar_cria_a_linha_de_publicacao(): void
     {
         $projeto = $this->projetoChamado('Nosso Lar');
