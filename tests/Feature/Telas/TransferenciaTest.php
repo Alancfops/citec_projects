@@ -105,7 +105,7 @@ class TransferenciaTest extends TestCase
     {
         $html = $this->get('/?projeto='.$this->projeto()->id)->getContent();
         $this->assertSeletor($html, '[role=dialog] button', 1, '/Transferir para outro semestre/');
-        $this->assertSeletor($html, '#painel-acoes button', 0, '/Transferir/'); // fica no rodapé, não no cabeçalho
+        $this->assertSeletor($html, '#painel-rodape button', 1, '/Transferir para outro semestre/'); // no rodapé, junto de editar e excluir
     }
 
     // A planilha exportada só leva as colunas dos dois modelos do setor: a origem fica na tela.

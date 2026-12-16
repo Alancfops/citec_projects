@@ -34,42 +34,69 @@ class PainelTest extends TestCase
         $this->assertSeletor($html, 'dt', 1, 'Aluno solicitante');
         $this->assertSeletor($html, 'dd', 1, 'Carlos Silva');
         $this->assertSeletor($html, 'dd', 1, 'João Lima, Rafa Torres');
-        $botao = $this->assertSeletor($html, '#painel-acoes button[wire\:click=editar]', 1);
+        $botao = $this->assertSeletor($html, '#painel-rodape button[wire\:click=editar]', 1);
         $this->assertSame('Editar projeto', $botao->attr('aria-label'));
         $this->assertSame('Editar projeto', $botao->attr('title'));
         $this->assertSame('', trim($botao->text()), 'só o ícone');
     }
 
-    // Editar e Excluir moram no cabeçalho, ao lado do ✕; o rodapé fica só com o Transferir.
-    public function test_editar_e_excluir_ficam_no_cabecalho_ao_lado_do_fechar(): void
+    // Transferir, Editar e Excluir ficam juntos numa linha no rodapé (Transferir primeiro, os ícones
+    // depois); o cabeçalho só tem o ✕.
+    public function test_transferir_editar_e_excluir_ficam_juntos_no_rodape(): void
     {
         $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
-        $acoes = $this->assertSeletor($html, '[role=dialog] #painel-acoes', 1);
-        $this->assertSame(['Editar projeto', 'Excluir projeto', 'Fechar'], $acoes->filter('button')->each(fn ($b) => $b->attr('aria-label')));
+        $rodape = $this->assertSeletor($html, '[role=dialog] #painel-rodape', 1);
+        $this->assertSame(
+            ['Transferir para outro semestre', 'Editar projeto', 'Excluir projeto'],
+            $rodape->filter('button[wire\:click=abrir], button[aria-label]')->each(fn ($b) => $b->attr('aria-label') ?? trim(preg_replace('/\s+/', ' ', $b->text()))),
+        );
+        $this->assertSeletor($html, '#painel-acoes', 0);
         $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1);
         $this->assertSeletor($html, '[role=dialog] button[wire\:click=excluir]', 1);
         $this->assertSeletor($html, '[role=dialog] button', 0, '/Editar projeto|Excluir projeto/');
     }
 
-    public function test_novo_e_editar_nao_mostram_editar_nem_excluir_no_cabecalho(): void
+    public function test_cabecalho_tem_so_o_fechar(): void
     {
         $nossoLar = $this->projetoChamado('Nosso Lar');
-        foreach (['/?painel=novo', route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar'])] as $url) {
-            $acoes = $this->assertSeletor($this->pagina($url), '#painel-acoes', 1);
-            $this->assertSame(['Fechar'], $acoes->filter('button')->each(fn ($b) => $b->attr('aria-label')), $url);
+        $urls = ['/?painel=novo', route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id]), route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar'])];
+        foreach ($urls as $url) {
+            $cabecalho = $this->assertSeletor($this->pagina($url), '[aria-labelledby^="painel-titulo"] > div:first-child', 1);
+            $this->assertSame(['Fechar'], $cabecalho->filter('button')->each(fn ($b) => $b->attr('aria-label')), $url);
         }
     }
 
-    public function test_sem_permissao_os_icones_de_editar_e_excluir_somem(): void
+    public function test_novo_e_editar_nao_tem_rodape_de_acoes(): void
     {
-        $conta = new Usuario(['nome' => 'Leitora', 'email' => 'leitora@cesmac.edu.br', 'perfil' => PreviaAcessos::PERSONALIZADO, 'permissoes' => ['ver_quadro']]);
-        $conta->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
-        $this->actingAs($conta);
+        $nossoLar = $this->projetoChamado('Nosso Lar');
+        foreach (['/?painel=novo', route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar'])] as $url) {
+            $this->assertSeletor($this->pagina($url), '#painel-rodape', 0);
+        }
+    }
 
-        $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
-        $acoes = $this->assertSeletor($html, '#painel-acoes', 1);
-        $this->assertSame(['Fechar'], $acoes->filter('button')->each(fn ($b) => $b->attr('aria-label')));
-        $this->assertSeletor($html, '#painel-acoes span[aria-hidden=true]', 0); // sem o traço separador
+    public function test_sem_permissao_some_cada_acao_e_sem_nenhuma_some_o_rodape(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+        $casos = [
+            [['ver_quadro'], null],
+            [['ver_quadro', 'transferir_projetos'], ['Transferir para outro semestre']],
+            [['ver_quadro', 'editar_projetos'], ['Editar projeto']],
+            [['ver_quadro', 'excluir_projetos', 'transferir_projetos'], ['Transferir para outro semestre', 'Excluir projeto']],
+        ];
+        foreach ($casos as $i => [$permissoes, $esperado]) {
+            $conta = new Usuario(['nome' => "Conta {$i}", 'email' => "conta{$i}@cesmac.edu.br", 'perfil' => PreviaAcessos::PERSONALIZADO, 'permissoes' => $permissoes]);
+            $conta->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
+            $this->actingAs($conta);
+
+            $html = $this->pagina("/?projeto={$projeto->id}");
+            if ($esperado === null) {
+                $this->assertSeletor($html, '#painel-rodape', 0);
+
+                continue;
+            }
+            $rodape = $this->assertSeletor($html, '#painel-rodape', 1);
+            $this->assertSame($esperado, $rodape->filter('button[wire\:click=abrir], button[aria-label]')->each(fn ($b) => $b->attr('aria-label') ?? trim(preg_replace('/\s+/', ' ', $b->text()))), implode(',', $permissoes));
+        }
     }
 
     public function test_campo_vazio_no_detalhe_aparece_como_traco(): void
