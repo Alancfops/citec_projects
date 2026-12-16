@@ -25,7 +25,7 @@ class FormularioProjeto extends Component
         $this->authorize('editar_projetos');
     }
 
-    private const CAMPOS = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
+    private const CAMPOS = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador', 'logins_texto'];
 
     #[Locked]
@@ -35,6 +35,9 @@ class FormularioProjeto extends Component
     public ?Projeto $projeto = null;
 
     public ?string $nome = '';
+
+    // Nome curto do app (ex.: "Sênior teste funcional"); o nome fica com o título do projeto.
+    public ?string $nome_app = '';
 
     public ?string $professor_cliente = '';
 
@@ -79,7 +82,7 @@ class FormularioProjeto extends Component
 
         $novo = ! $this->projeto;
         $this->observacao = $novo ? trim((string) $this->observacao) : '';
-        $regras = Projeto::regras() + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
+        $regras = Projeto::regras($this->quadro, $this->projeto) + ($novo ? ['observacao' => ['nullable', 'string', 'max:'.Recado::MAXIMO]] : []);
 
         try {
             $dados = $this->validate($regras, Projeto::mensagens());

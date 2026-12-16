@@ -10,10 +10,10 @@ class ExportacaoTest extends TestCase
 {
     // As colunas que aparecem nos dois modelos de planilha do setor (sem Contato), mais as Matrículas e o Hash:
     // os testes exportam como CITEC, que edita projetos (PlanilhaMatriculasTest cobre quem não edita).
-    private const CABECALHO = ['Semestre', 'Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Hash', 'Status'];
+    private const CABECALHO = ['Semestre', 'Projeto', 'Nome App', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Hash', 'Status'];
 
     // O modelo de importação: sem Semestre e sem Hash (o hash não se importa).
-    private const CABECALHO_MODELO = ['Projeto', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Status'];
+    private const CABECALHO_MODELO = ['Projeto', 'Nome App', 'Dev(s)', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Matrículas', 'Status'];
 
     private function linhasCsv(string $conteudo): array
     {
@@ -37,7 +37,7 @@ class ExportacaoTest extends TestCase
         $this->assertCount(14, $linhas);
 
         $inclusao = collect($linhas)->first(fn ($linha) => str_starts_with($linha[1] ?? '', 'Inclusão digital'));
-        $this->assertSame(['2026.2', 'João Lima, Rafa Torres', 'Tacy', 'Carlos Silva', 'Sistemas de Informação', 'Tacy', '', '', 'Em andamento'],
+        $this->assertSame(['2026.2', '', 'João Lima, Rafa Torres', 'Tacy', 'Carlos Silva', 'Sistemas de Informação', 'Tacy', '', '', 'Em andamento'],
             [$inclusao[0], ...array_slice($inclusao, 2)]);
     }
 
@@ -67,7 +67,7 @@ class ExportacaoTest extends TestCase
         $quadro = $this->quadroDoSemestre('2026.2');
         $quadro->projetos()->create(['nome' => '=HYPERLINK("http://x")', 'professor_cliente' => '+55 82']);
         $linhas = $this->linhasCsv($this->get(route('quadros.exportar', ['quadro' => $quadro, 'formato' => 'csv', 'q' => 'hyperlink']))->streamedContent());
-        $this->assertSame(["'=HYPERLINK(\"http://x\")", "'+55 82"], [$linhas[2][1], $linhas[2][3]]);
+        $this->assertSame(["'=HYPERLINK(\"http://x\")", "'+55 82"], [$linhas[2][1], $linhas[2][4]]);
     }
 
     public function test_excel_tem_as_mesmas_colunas_e_linhas(): void

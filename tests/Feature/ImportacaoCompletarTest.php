@@ -240,7 +240,7 @@ class ImportacaoCompletarTest extends TestCase
     {
         $linha = collect(ColunasProjeto::GUIA)->firstWhere('coluna', 'Nome App');
         $this->assertSame(['coluna' => 'Nome App', 'obrigatoria' => false, 'tambem' => 'Nome do app, App, Aplicativo',
-            'valores' => 'Nome curto do app; também serve para achar o projeto que já existe.'], $linha);
+            'valores' => 'Nome curto do app (até 120 caracteres), guardado no projeto. Acha o projeto que já existe pelo nome ou pelo nome do app; num projeto sem nome do app, preenche.'], $linha);
     }
 
     // --- Dev com nome abreviado ---

@@ -59,6 +59,13 @@ class TransferirProjeto extends Component
 
             return;
         }
+        // No destino, o nome não pode ser o app de outro projeto, nem o app o nome ou o app de outro (Projeto::regras()).
+        if (Projeto::emUsoNoQuadro($destino, $this->projeto->nome, ['nome_app'])
+            || Projeto::emUsoNoQuadro($destino, $this->projeto->nome_app, ['nome', 'nome_app'])) {
+            $this->addError('destino', "O nome ou o nome do app de “{$this->projeto->nome}” já é usado por outro projeto em {$destino}.");
+
+            return;
+        }
 
         $this->projeto->transferirPara($destino);
         $this->dispatch('projeto-transferido', semestre: (string) $destino);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\ListaPostgres;
+use App\Planilhas\ColunasProjeto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -38,13 +39,13 @@ class Projeto extends Model
 
     public const FINALIDADES = ['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'];
 
-    public const CAMPOS_TEXTO = ['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+    public const CAMPOS_TEXTO = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
         'finalidade', 'finalidade_outro', 'orientador'];
 
     // Expressões SQL fixas (nada vindo do usuário): texto sem acento e em minúsculas, para busca e ordenação.
     private const DEVS_SQL = "array_to_string(projetos.devs_responsaveis, ', ')";
 
-    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.professor_cliente', self::DEVS_SQL];
+    private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', 'projetos.professor_cliente', self::DEVS_SQL];
 
     private const COLUNAS_ORDENACAO_SQL = [
         'nome' => 'projetos.nome',
@@ -57,7 +58,7 @@ class Projeto extends Model
     protected $table = 'projetos';
 
     // Status e quadro ficam de fora: status é calculado pelas etapas e o quadro vem da rota.
-    protected $fillable = ['nome', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
+    protected $fillable = ['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'devs_texto', 'devs_responsaveis',
         'curso_setor_solicitante', 'finalidade', 'finalidade_outro', 'orientador', 'logins_texto', 'hash'];
 
     protected $attributes = ['status' => 'nao_iniciado', 'devs_responsaveis' => '{}', 'logins_cesmac' => '{}'];
@@ -211,10 +212,18 @@ class Projeto extends Model
 
     // --- Validação (usada pelos formulários; o banco repete as regras essenciais em constraints) ---
 
-    public static function regras(): array
+    public const MAXIMO_NOME_APP = 120;
+
+    // Com o quadro, o nome do app não pode ser o nome nem o nome do app de outro projeto do semestre, nem o nome
+    // ser o nome do app de outro ($projeto é o que está sendo editado): senão a importação não saberia com qual
+    // projeto casar a linha. Nome repetido continua permitido, como antes.
+    public static function regras(?Quadro $quadro = null, ?Projeto $projeto = null): array
     {
         return [
-            'nome' => ['required', 'string', 'max:255'],
+            'nome' => ['required', 'string', 'max:255',
+                ...self::regraLivreNoQuadro($quadro, $projeto, 'nome', ['nome_app'], 'já é o nome do app de outro projeto deste semestre')],
+            'nome_app' => ['nullable', 'string', 'max:'.self::MAXIMO_NOME_APP,
+                ...self::regraLivreNoQuadro($quadro, $projeto, 'nome_app', ['nome', 'nome_app'], 'já é o nome ou o nome do app de outro projeto deste semestre')],
             'professor_cliente' => ['nullable', 'string', 'max:255'],
             'aluno_solicitante' => ['nullable', 'string', 'max:255'],
             'devs_texto' => ['nullable', 'string'],
@@ -228,6 +237,33 @@ class Projeto extends Model
                 }
             }],
         ];
+    }
+
+    // Sem quadro, nada. O valor que não mudou no projeto editado não é conferido de novo: um conflito antigo (ex.:
+    // de antes da regra) não trava a edição do resto do projeto.
+    private static function regraLivreNoQuadro(?Quadro $quadro, ?Projeto $projeto, string $campo, array $colunas, string $mensagem): array
+    {
+        if ($quadro === null) {
+            return [];
+        }
+
+        return [function (string $atributo, mixed $valor, \Closure $falhar) use ($quadro, $projeto, $campo, $colunas, $mensagem) {
+            $mudou = ColunasProjeto::normalizar((string) $valor) !== ColunasProjeto::normalizar($projeto?->getOriginal($campo));
+            if ($mudou && self::emUsoNoQuadro($quadro, (string) $valor, $colunas, $projeto?->id)) {
+                $falhar($mensagem);
+            }
+        }];
+    }
+
+    // Se o texto (sem diferença de caixa, acento e espaços) está em uma das $colunas ('nome', 'nome_app') de algum
+    // projeto do quadro, fora o $ignorarId.
+    public static function emUsoNoQuadro(Quadro $quadro, ?string $texto, array $colunas, ?int $ignorarId = null): bool
+    {
+        $procurado = ColunasProjeto::normalizar($texto);
+
+        return $procurado !== '' && $quadro->projetos()->when($ignorarId, fn ($query) => $query->whereKeyNot($ignorarId))
+            ->get($colunas)
+            ->contains(fn (Projeto $outro) => collect($colunas)->contains(fn (string $coluna) => ColunasProjeto::normalizar($outro->{$coluna}) === $procurado));
     }
 
     // Logins do texto que não têm o formato de login CESMAC; [] quando estão todos certos.
@@ -272,7 +308,7 @@ class Projeto extends Model
     // Valida o projeto como está (ex.: antes de marcar "Não finalizado"); [] quando está tudo certo.
     public function errosDeValidacao(): array
     {
-        $dados = $this->only(['nome', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
+        $dados = $this->only(['nome', 'nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante',
             'finalidade', 'finalidade_outro', 'orientador']);
 
         return Validator::make($dados, self::regras(), self::mensagens())->errors()->toArray();

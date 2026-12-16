@@ -32,7 +32,15 @@
           </button>
         </div>
 
-        <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance text-slate-900 sm:text-[1.4rem]">{{ $titulo }}</h2>
+        <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $titulo }}</h2>
+
+        {{-- Nome do app em selo logo abaixo do título; o texto quebra (até 120 caracteres) em vez de estourar a janela. --}}
+        @if ($detalhe && filled($aberto->nome_app))
+          <p id="painel-nome-app" class="mt-2 inline-flex max-w-full items-start gap-1.5 rounded-md bg-primary-50 px-2 py-1 text-[0.8125rem] leading-snug font-bold text-primary-700">
+            <svg aria-hidden="true" class="mt-0.5 size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.8"/><path d="M7 12.25h2" stroke-linecap="round"/></svg>
+            <span class="min-w-0 break-words"><span class="font-semibold">App:</span> {{ $aberto->nome_app }}</span>
+          </p>
+        @endif
 
         @if ($detalhe)
           <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">

@@ -100,6 +100,9 @@ Toda conta de e-mail criada pela CITEC recebe por e-mail uma senha temporária.
   começa** (as anteriores entram concluídas).
 - [ ] Começar o projeto numa etapa adiantada exige poder mudar as etapas que isso altera; sem a permissão, o
   formulário mostra o erro embaixo da etapa e não cria.
+- [ ] **Nome do app** (opcional): nome curto do app, mostrado na janela, no quadro e na busca. Não pode repetir o nome
+  ou o nome do app de outro projeto do semestre. É por ele que a planilha da professora (TÍTULO = nome do app) acha o
+  projeto que veio da planilha da CITEC.
 - [ ] **Acesso CESMAC**: matrículas ou usuários CESMAC separados por vírgula, ponto e vírgula ou quebra de linha.
   É isso que faz Desenvolvedor e Cliente enxergarem o projeto.
 - [ ] **Editar projeto** muda os mesmos campos.
@@ -167,6 +170,9 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
   faltando dados"**, com o que falta (ex.: TÍTULO, TIPO, ORIENTADOR), e não entra. Preenchida a planilha, basta
   importar de novo.
 - [ ] Linhas do mesmo projeto viram **um projeto só**.
+- [ ] A coluna **Nome App** fica guardada no projeto. Uma linha cujo Projeto/TÍTULO ou Nome App é o **nome do app** de um
+  projeto do semestre completa esse projeto (devs, orientador...) em vez de criar outro. Nome do app já preenchido
+  não é trocado.
 - [ ] Projeto que **já existe** ganha só os alunos e matrículas que faltam (reimportar a mesma planilha não duplica
   nem altera nada).
 - [ ] Aceita os dois modelos do setor (com a coluna **Tipo**, os **artigos** ficam de fora) e a coluna **Categoria**

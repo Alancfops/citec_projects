@@ -6,8 +6,15 @@
       x-data x-on:formulario-com-erro.window="$nextTick(() => $el.querySelector('[aria-invalid=true]')?.focus())">
   <div class="grid gap-x-5 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2">
     <div class="contents">
+      {{-- Nome na linha toda (títulos acadêmicos são longos), com o nome do app logo abaixo. --}}
+      <div class="sm:col-span-2">
+        @include('projetos.campo-texto', ['campo' => 'nome', 'rotulo' => 'Nome do projeto*', 'dica' => null, 'valor' => $nome])
+      </div>
+      @include('projetos.campo-texto', ['campo' => 'nome_app', 'rotulo' => 'Nome do app', 'valor' => $nome_app,
+        'dica' => 'Nome curto do app. Serve para juntar o projeto com outras planilhas.',
+        'atributos' => 'maxlength="'.\App\Models\Projeto::MAXIMO_NOME_APP.'"'])
+
       @foreach ([
-        'nome' => ['Nome do projeto*', null],
         'professor_cliente' => ['Professor / Cliente', null],
         'curso_setor_solicitante' => ['Curso / Setor', null],
         'devs_texto' => ['Dev(s)', 'Separe os nomes por vírgula'],

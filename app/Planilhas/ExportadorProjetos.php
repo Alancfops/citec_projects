@@ -30,9 +30,9 @@ class ExportadorProjetos
         }, $nomeArquivo, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    // Larguras padrão: as colunas da planilha de projetos. Com as Matrículas (planilha de quem edita projetos)
-    // são 9 colunas; sem elas, 8. Outra planilha (ex.: Publicações) passa as suas, coluna (1 em diante) => largura.
-    private const LARGURAS_PROJETOS = [1 => 10, 2 => 48, 3 => 28, 4 => 22, 5 => 22, 6 => 26, 7 => 20, 8 => 24, 9 => 20];
+    // Larguras padrão: as colunas da planilha de projetos (Semestre, Projeto, Nome App, Dev(s), ...); as que
+    // passam do fim da lista ficam com a largura padrão. Outra planilha (ex.: Publicações) passa as suas, coluna (1 em diante) => largura.
+    private const LARGURAS_PROJETOS = [1 => 10, 2 => 48, 3 => 24, 4 => 28, 5 => 22, 6 => 22, 7 => 26, 8 => 20, 9 => 24, 10 => 20];
 
     public function xlsx(array $linhas, string $nomeArquivo, string $nomeAba = 'Projetos', ?string $resumo = null, array $larguras = self::LARGURAS_PROJETOS): StreamedResponse
     {
