@@ -6,6 +6,8 @@ use App\Livewire\FormularioProjeto;
 use App\Livewire\QuadroProjetos;
 use App\Models\Etapa;
 use App\Models\Projeto;
+use App\Models\Usuario;
+use App\Support\PreviaAcessos;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -32,7 +34,42 @@ class PainelTest extends TestCase
         $this->assertSeletor($html, 'dt', 1, 'Aluno solicitante');
         $this->assertSeletor($html, 'dd', 1, 'Carlos Silva');
         $this->assertSeletor($html, 'dd', 1, 'João Lima, Rafa Torres');
-        $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1, 'Editar projeto');
+        $botao = $this->assertSeletor($html, '#painel-acoes button[wire\:click=editar]', 1);
+        $this->assertSame('Editar projeto', $botao->attr('aria-label'));
+        $this->assertSame('Editar projeto', $botao->attr('title'));
+        $this->assertSame('', trim($botao->text()), 'só o ícone');
+    }
+
+    // Editar e Excluir moram no cabeçalho, ao lado do ✕; o rodapé fica só com o Transferir.
+    public function test_editar_e_excluir_ficam_no_cabecalho_ao_lado_do_fechar(): void
+    {
+        $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
+        $acoes = $this->assertSeletor($html, '[role=dialog] #painel-acoes', 1);
+        $this->assertSame(['Editar projeto', 'Excluir projeto', 'Fechar'], $acoes->filter('button')->each(fn ($b) => $b->attr('aria-label')));
+        $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1);
+        $this->assertSeletor($html, '[role=dialog] button[wire\:click=excluir]', 1);
+        $this->assertSeletor($html, '[role=dialog] button', 0, '/Editar projeto|Excluir projeto/');
+    }
+
+    public function test_novo_e_editar_nao_mostram_editar_nem_excluir_no_cabecalho(): void
+    {
+        $nossoLar = $this->projetoChamado('Nosso Lar');
+        foreach (['/?painel=novo', route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar'])] as $url) {
+            $acoes = $this->assertSeletor($this->pagina($url), '#painel-acoes', 1);
+            $this->assertSame(['Fechar'], $acoes->filter('button')->each(fn ($b) => $b->attr('aria-label')), $url);
+        }
+    }
+
+    public function test_sem_permissao_os_icones_de_editar_e_excluir_somem(): void
+    {
+        $conta = new Usuario(['nome' => 'Leitora', 'email' => 'leitora@cesmac.edu.br', 'perfil' => PreviaAcessos::PERSONALIZADO, 'permissoes' => ['ver_quadro']]);
+        $conta->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
+        $this->actingAs($conta);
+
+        $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
+        $acoes = $this->assertSeletor($html, '#painel-acoes', 1);
+        $this->assertSame(['Fechar'], $acoes->filter('button')->each(fn ($b) => $b->attr('aria-label')));
+        $this->assertSeletor($html, '#painel-acoes span[aria-hidden=true]', 0); // sem o traço separador
     }
 
     public function test_campo_vazio_no_detalhe_aparece_como_traco(): void

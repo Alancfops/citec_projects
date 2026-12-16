@@ -1,9 +1,9 @@
 {{-- O botão fica sempre no lugar; a escolha do semestre abre num balão por cima (para cima do botão),
-     sem empurrar o resto da janela nem esticar o "Editar projeto" ao lado. --}}
+     sem empurrar o resto da janela. Botão compacto (ação secundária do rodapé). --}}
 <div class="relative" x-data @if ($aberto) x-on:keydown.escape.stop="$wire.cancelar()" @endif>
   <button type="button" wire:click="{{ $aberto ? 'cancelar' : 'abrir' }}" aria-expanded="{{ $aberto ? 'true' : 'false' }}" aria-controls="transferir-{{ $projeto->id }}"
-          class="botao-secundario w-full cursor-pointer whitespace-nowrap">
-    <svg aria-hidden="true" class="mr-1.5 size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h10m0 0-3-3m3 3-3 3M14 11H4m0 0 3-3m-3 3 3 3"/></svg>
+          class="botao-secundario min-h-10 cursor-pointer px-3 py-1.5 text-[0.8125rem] whitespace-nowrap sm:min-h-9">
+    <svg aria-hidden="true" class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h10m0 0-3-3m3 3-3 3M14 11H4m0 0 3-3m-3 3 3 3"/></svg>
     Transferir para outro semestre
   </button>
 
