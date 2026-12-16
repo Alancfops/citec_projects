@@ -30,6 +30,8 @@ class ExclusaoTest extends TestCase
         $this->assertSame('Excluir projeto', $botao->attr('data-confirmar-botao'));
         $this->assertNotNull($botao->attr('data-confirmar-perigo'));
         $this->assertStringContainsString('Biomedcells 2.0', $botao->attr('data-confirmar'));
+        // Logo depois do Editar, lado a lado.
+        $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '#painel-rodape > button[wire\\:click=editar] + button[wire\\:click=excluir]', 1);
     }
 
     public function test_excluir_apaga_o_projeto_as_etapas_e_os_anexos(): void

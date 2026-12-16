@@ -1,11 +1,12 @@
-{{-- O botão fica sempre no lugar, entre Editar e Excluir no rodapé do painel; a escolha do semestre abre num
+{{-- O botão fica sempre no lugar, depois de Editar e Excluir no rodapé do painel, do tamanho do conteúdo
+     (no celular só "Transferir"; o texto completo fica no aria-label/title); a escolha do semestre abre num
      balão por cima do rodapé (que é a âncora: #painel-rodape é relative), sem empurrar o resto da janela.
      No celular o balão ocupa a largura da linha; do sm em diante, alinha à esquerda do rodapé. --}}
-<div class="min-w-0 flex-1" x-data @if ($aberto) x-on:keydown.escape.stop="$wire.cancelar()" @endif>
-  <button type="button" wire:click="{{ $aberto ? 'cancelar' : 'abrir' }}" aria-expanded="{{ $aberto ? 'true' : 'false' }}" aria-controls="transferir-{{ $projeto->id }}" title="Transferir para outro semestre"
-          class="botao-secundario h-10 w-full min-w-0 cursor-pointer px-3 py-0 text-[0.8125rem] whitespace-nowrap sm:text-sm">
+<div class="min-w-0" x-data @if ($aberto) x-on:keydown.escape.stop="$wire.cancelar()" @endif>
+  <button type="button" wire:click="{{ $aberto ? 'cancelar' : 'abrir' }}" aria-expanded="{{ $aberto ? 'true' : 'false' }}" aria-controls="transferir-{{ $projeto->id }}" aria-label="Transferir para outro semestre" title="Transferir para outro semestre"
+          class="botao-secundario h-10 max-w-full min-w-0 cursor-pointer px-3 py-0 text-[0.8125rem] whitespace-nowrap sm:text-sm">
     <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h10m0 0-3-3m3 3-3 3M14 11H4m0 0 3-3m-3 3 3 3"/></svg>
-    <span class="truncate">Transferir para outro semestre</span>
+    <span class="truncate">Transferir<span class="hidden sm:inline"> para outro semestre</span></span>
   </button>
 
   @if ($aberto)
