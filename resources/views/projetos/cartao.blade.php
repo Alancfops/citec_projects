@@ -22,9 +22,9 @@
   </div>
   @endif
 
-  <h3 class="line-clamp-3 text-xs leading-[1.55] font-extrabold text-slate-900 2xl:text-[0.8125rem]">{{ $projeto->nome }}</h3>
-  {{-- Fora do h3: o arrasto para "Concluídos" lê o nome do projeto do h3. --}}
-  @include('projetos.nome-app', ['projeto' => $projeto, 'classe' => 'mt-1 text-[0.6875rem]'])
+  <h3 class="line-clamp-3 text-xs leading-[1.55] font-extrabold text-slate-900 2xl:text-[0.8125rem]">{{ $projeto->nome_app ?: $projeto->nome }}</h3>
+  {{-- Fora do h3: o arrasto para "Concluídos" lê o título (app ou projeto) do h3. --}}
+  @include('projetos.descricao-projeto', ['projeto' => $projeto, 'classe' => 'mt-1 text-[0.6875rem] leading-snug'])
   @if ($completo)
   @if ($projeto->quadro_origem_id)
     <div class="mt-1">@include('projetos.selo-origem', ['projeto' => $projeto])</div>
