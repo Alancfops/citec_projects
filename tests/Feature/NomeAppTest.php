@@ -359,7 +359,7 @@ class NomeAppTest extends TestCase
         $com = $this->criar(self::SENIOR, ['nome_app' => 'Fotozap Sênior']);
 
         $busca = $this->html(route('quadros.show', ['quadro' => $this->quadro(), 'painel' => 'busca', 'busca' => 'fotozap']));
-        $this->assertSeletor($busca, "#resultados li [data-nome-app]", 1, '/Fotozap Sênior/');
+        $this->assertSeletor($busca, '#resultados li [data-nome-app]', 1, '/Fotozap Sênior/');
 
         $mural = $this->html(route('quadros.apresentacao', $this->quadro()));
         $this->assertSeletor($mural, '[data-cartao] [data-app]', 1, '/Fotozap Sênior/');
