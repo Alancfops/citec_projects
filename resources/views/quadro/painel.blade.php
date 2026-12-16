@@ -56,31 +56,30 @@
             {{-- Anexos na coluna da direita: as duas colunas ficam com alturas parecidas, sem vão acima dos botões. --}}
             <div class="flex min-w-0 flex-col gap-5">
               @include('projetos.detalhe-dados', ['projeto' => $aberto])
-              {{-- Rodapé de ações numa linha só: Transferir (ícone + texto) à esquerda, Editar e Excluir
-                   (só ícone) à direita. Cada um some sem a permissão; sem nenhuma, o rodapé não aparece. --}}
+              {{-- Rodapé de ações numa linha só, na ordem Editar, Transferir, Excluir, todos com a mesma altura:
+                   Editar é o botão amarelo (só o lápis), Transferir o secundário com texto (encolhe com reticências
+                   se faltar espaço, sem quebrar) e Excluir o contorno vermelho (só a lixeira). O rodapé é a âncora
+                   do balão do Transferir, que assim ocupa a largura da linha no celular. Cada botão some sem a
+                   permissão; sem nenhuma, o rodapé não aparece. --}}
               @canany(['transferir_projetos', 'editar_projetos', 'excluir_projetos'])
-                <div class="mt-auto flex items-center gap-2 border-t border-slate-200 pt-4" id="painel-rodape">
+                <div class="relative mt-auto flex items-center gap-2" id="painel-rodape">
+                  @can('editar_projetos')
+                    <button type="button" wire:click="editar" aria-label="Editar projeto" title="Editar projeto" class="botao-acao size-10 shrink-0 cursor-pointer p-0">
+                      <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5a2.12 2.12 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5ZM12 5l3 3"/></svg>
+                    </button>
+                  @endcan
                   @can('transferir_projetos')
                     <livewire:transferir-projeto :projeto="$aberto" :key="'transferir-'.$aberto->id" />
                   @endcan
-                  @canany(['editar_projetos', 'excluir_projetos'])
-                    <div class="-mr-2 ml-auto flex shrink-0 items-center gap-1">
-                      @can('editar_projetos')
-                        <button type="button" wire:click="editar" aria-label="Editar projeto" title="Editar projeto" class="botao-icone">
-                          <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5a2.12 2.12 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5ZM12 5l3 3"/></svg>
-                        </button>
-                      @endcan
-                      @can('excluir_projetos')
-                        {{-- Sempre com confirmação (a mesma janela de perigo de antes). --}}
-                        <button type="button" wire:click="excluir" aria-label="Excluir projeto" title="Excluir projeto"
-                                data-confirmar-titulo="Excluir projeto?" data-confirmar-botao="Excluir projeto" data-confirmar-perigo
-                                data-confirmar="“{{ $aberto->nome }}” sai do sistema com as etapas, a observação e os anexos (os arquivos são apagados). Não dá para desfazer."
-                                class="botao-icone text-red-700 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-600">
-                          <svg aria-hidden="true" class="size-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
-                        </button>
-                      @endcan
-                    </div>
-                  @endcanany
+                  @can('excluir_projetos')
+                    {{-- Sempre com confirmação (a mesma janela de perigo de antes). --}}
+                    <button type="button" wire:click="excluir" aria-label="Excluir projeto" title="Excluir projeto"
+                            data-confirmar-titulo="Excluir projeto?" data-confirmar-botao="Excluir projeto" data-confirmar-perigo
+                            data-confirmar="“{{ $aberto->nome }}” sai do sistema com as etapas, a observação e os anexos (os arquivos são apagados). Não dá para desfazer."
+                            class="botao-perigo size-10 shrink-0 p-0">
+                      <svg aria-hidden="true" class="size-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5"/></svg>
+                    </button>
+                  @endcan
                 </div>
               @endcanany
             </div>
