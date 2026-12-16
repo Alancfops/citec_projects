@@ -15,7 +15,7 @@
   @foreach ($expandida ? [$expandida => $colunas[$expandida]] : $colunas as $chave => $coluna)
     @php $final = $coluna['numero'] === null; @endphp
     <section data-coluna-kanban="{{ $chave }}" wire:key="kanban-{{ $chave }}" aria-labelledby="titulo-kanban-{{ $chave }}"
-             class="flex min-w-0 flex-col rounded-lg bg-slate-100 {{ $expandida ? '' : 'h-full w-[17rem] shrink-0 snap-start xl:w-auto' }}">
+             class="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-100 dark:border-transparent {{ $expandida ? '' : 'h-full w-[17rem] shrink-0 snap-start xl:w-auto' }}">
       @include('partials.cabecalho-coluna', ['idTitulo' => "titulo-kanban-{$chave}", 'href' => $url($chave)])
 
       <div data-lista data-destino="{{ $chave }}" tabindex="-1"

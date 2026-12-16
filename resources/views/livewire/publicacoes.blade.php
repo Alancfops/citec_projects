@@ -24,8 +24,9 @@
   ];
   $opcaoFormato = 'relative flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 px-3.5 py-3 text-slate-700 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-checked:text-primary-700 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
 
-  // Colunas da tabela (computador). No celular cada projeto é um cartão com as mesmas informações.
-  $colunas = 'lg:grid-cols-[minmax(0,1.7fr)_4.75rem_repeat(4,minmax(0,1fr))_5.5rem]';
+  // Colunas da tabela (computador). No celular cada projeto é um cartão com as mesmas informações. A última
+  // coluna cabe Cancelar e Salvar lado a lado na linha em edição; fora dela leva só o "Editar", à direita.
+  $colunas = 'lg:grid-cols-[minmax(0,1.7fr)_4.75rem_repeat(4,minmax(0,1fr))_11rem]';
   $campos = [...Publicacao::PLATAFORMAS, 'registro' => 'Registro'];
 @endphp
 {{-- Publicações (App\Livewire\Publicacoes, só CITEC): os projetos concluídos de todos os semestres e como cada
@@ -201,8 +202,9 @@
 
               @if ($emEdicao)
                 {{-- Edição da linha: no computador os campos ficam embaixo das colunas de mesmo nome e Cancelar/Salvar
-                     numa faixa própria, alinhados à direita. --}}
-                <form wire:submit="salvar" class="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-[repeat(4,minmax(0,1fr))_5.5rem] lg:gap-4"
+                     na última coluna, na altura dos seletores (um rótulo invisível ocupa o lugar do rótulo dos campos).
+                     Motivo/número que aparecem embaixo de um seletor só esticam a própria célula. --}}
+                <form wire:submit="salvar" class="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-[repeat(4,minmax(0,1fr))_11rem] lg:items-start lg:gap-4"
                       x-init="$nextTick(() => $el.querySelector('button')?.focus())">
                   @foreach ($campos as $campo => $rotuloCampo)
                     @php
@@ -246,9 +248,12 @@
                     </div>
                   @endforeach
 
-                  <div class="flex gap-2 sm:col-span-2 sm:justify-end lg:col-span-full">
-                    <button type="button" wire:click="cancelar" class="botao-secundario flex-1 cursor-pointer py-2 sm:min-w-28 sm:flex-none">Cancelar</button>
-                    <button type="submit" wire:loading.attr="disabled" wire:target="salvar" class="botao-acao flex-1 cursor-pointer sm:min-w-28 sm:flex-none">Salvar</button>
+                  <div class="sm:col-span-2 lg:col-span-1 lg:space-y-1.5">
+                    <span aria-hidden="true" class="rotulo-campo invisible hidden lg:block">&nbsp;</span>
+                    <div class="flex gap-2 sm:justify-end lg:justify-stretch">
+                      <button type="button" wire:click="cancelar" class="botao-secundario flex-1 cursor-pointer py-2 sm:min-w-28 sm:flex-none lg:min-w-0 lg:flex-1 lg:px-2 lg:text-[0.8125rem]/5">Cancelar</button>
+                      <button type="submit" wire:loading.attr="disabled" wire:target="salvar" class="botao-acao flex-1 cursor-pointer border border-transparent sm:min-w-28 sm:flex-none lg:min-w-0 lg:flex-1 lg:px-2 lg:text-[0.8125rem]/5">Salvar</button>
+                    </div>
                   </div>
                 </form>
               @else
@@ -267,7 +272,7 @@
                   <button type="button" id="editar-publicacao-{{ $projeto->id }}" wire:click="editar({{ $projeto->id }})" x-on:click="voltar = {{ $projeto->id }}"
                           x-init="if (voltar === {{ $projeto->id }}) { voltar = null; $nextTick(() => $el.focus()) }"
                           aria-label="Editar publicação de {{ $projeto->nome }}"
-                          class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto lg:w-full">
+                          class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto">
                     <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/></svg>
                     Editar
                   </button>

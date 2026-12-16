@@ -184,7 +184,7 @@
     </ul>
   @endif
 
-  <footer class="flex items-center justify-between gap-[1em] text-[0.85em] text-slate-500">
+  <footer class="flex items-center justify-between gap-[1em] text-[0.85em] text-slate-600">
     <span>Atualiza sozinho com o sistema</span>
     <div class="h-[0.3em] w-[14em] overflow-hidden rounded-full bg-slate-200" x-show="paginas > 1">
       <div x-ref="tempo" class="h-full w-0 bg-accent"></div>

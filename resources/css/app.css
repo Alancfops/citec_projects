@@ -38,9 +38,11 @@
   --color-accent-800: #854d0e;
   --color-accent-900: #713f12;
 
-  /* Fundo geral da página no tema claro (pedido do usuário em 16/12/2026: #FAFAFC no lugar do slate-50).
-     Só o fundo da página usa este token; campos, cabeçalhos de tabela e hovers seguem no slate-50. */
-  --color-fundo: #fafafc;
+  /* Fundo geral da página no tema claro: cinza-azulado (pedido do usuário em 16/12/2026, o branco cansava a vista).
+     Cartões, tabelas e painéis seguem brancos com borda slate-200 por cima dele. Só o fundo da página usa este
+     token; campos, cabeçalhos de tabela e hovers seguem no slate-50. Texto direto nele: slate-600 ou mais escuro
+     (slate-500 fica em 4,2:1, abaixo do AA). */
+  --color-fundo: #eef1f5;
 
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
