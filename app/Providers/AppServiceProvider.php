@@ -33,6 +33,11 @@ class AppServiceProvider extends ServiceProvider
         // Gerenciar usuários: só o perfil CITEC (não é mais permissão configurável).
         Gate::define('gerenciar-usuarios', fn (Usuario $usuario) => $usuario->podeGerenciarUsuarios());
         Gate::define('usuarios', fn (Usuario $usuario) => $usuario->podeGerenciarUsuarios());
+        // Hash (balanço interno dos concluídos: ver, gravar, coluna da planilha, filtro "Concluídos sem hash") e
+        // matrículas (o "Acesso CESMAC" do projeto, dado pessoal: formulário, painel, importação e exportação): só o
+        // perfil CITEC desde 16/12/2026, à parte do editar_projetos (a Professora de TCC edita sem ver nenhum dos dois).
+        Gate::define('hash', fn (Usuario $usuario) => $usuario->ehCitec());
+        Gate::define('matriculas', fn (Usuario $usuario) => $usuario->ehCitec());
         // Modo apresentação (TV do setor): só o perfil CITEC.
         Gate::define('apresentar', fn (Usuario $usuario) => $usuario->ehCitec());
         // Painel de dados: por ora só o perfil CITEC; a sidebar usa @can('ver_painel_dados').

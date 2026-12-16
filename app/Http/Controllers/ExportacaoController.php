@@ -33,10 +33,11 @@ class ExportacaoController extends Controller
                 "{$nome}.pdf");
         }
 
-        // Matrículas (dado pessoal) e Hash (balanço interno): só para quem edita projetos.
-        $editaProjetos = Gate::allows('editar_projetos');
-        $linhas = [ColunasProjeto::cabecalho(comMatriculas: $editaProjetos, comHash: $editaProjetos),
-            ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto, comMatriculas: $editaProjetos, comHash: $editaProjetos))];
+        // Matrículas (dado pessoal) e Hash (balanço interno): só para a CITEC.
+        $comMatriculas = Gate::allows('matriculas');
+        $comHash = Gate::allows('hash');
+        $linhas = [ColunasProjeto::cabecalho(comMatriculas: $comMatriculas, comHash: $comHash),
+            ...$projetos->map(fn (Projeto $projeto) => ColunasProjeto::linha($projeto, comMatriculas: $comMatriculas, comHash: $comHash))];
         $resumo = "Projetos do semestre {$quadro}. ".$this->resumo($projetos->count(), $this->contagem($total), $descricao, '. ').($descricao === '' ? '.' : '');
 
         return $formato === 'xlsx'
@@ -79,7 +80,7 @@ class ExportacaoController extends Controller
     // Planilha vazia (cabeçalho + um exemplo) para preencher e importar.
     public function modelo(string $formato, ExportadorProjetos $exportador): Response
     {
-        $comMatriculas = Gate::allows('editar_projetos');
+        $comMatriculas = Gate::allows('matriculas');
         $linhas = [
             ColunasProjeto::cabecalho(comSemestre: false, comMatriculas: $comMatriculas),
             ['Sistema de reserva de salas', 'Reserva Fácil', 'Ana Lima, João Silva', 'Prof. Paula Reis', 'Maria Souza', 'Sistemas de Informação', 'Prof. Carlos',

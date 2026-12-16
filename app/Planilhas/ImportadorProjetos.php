@@ -63,7 +63,7 @@ class ImportadorProjetos
         return strtolower($extensao) === 'xlsx' ? $this->lerXlsx($caminho) : $this->lerCsv($caminho);
     }
 
-    // $comMatriculas: quem não edita projetos não liga matrículas (a coluna fica entre as ignoradas).
+    // $comMatriculas: só a CITEC liga matrículas (Gate matriculas); para os outros a coluna fica entre as ignoradas.
     // $por: a conta que importa; projeto novo em etapa ou status que ela não pode pôr vira erro da linha
     // (ver recusasPorPermissao). Sem conta, não confere (testes das regras da planilha).
     public function analisar(Quadro $quadro, array $linhas, bool $comMatriculas = false, ?Usuario $por = null): ResultadoImportacao

@@ -152,10 +152,10 @@ class Quadro extends Model implements Stringable
         return array_combine(Projeto::STATUS, array_map(fn ($status) => (int) ($contagens[$status] ?? 0), Projeto::STATUS));
     }
 
-    // Para o botão "Concluídos sem hash"; null para quem não edita projetos (não vê hash).
+    // Para o botão "Concluídos sem hash"; null para quem não é da CITEC (não vê hash).
     public function concluidosSemHash(?Usuario $usuario): ?int
     {
-        if (! $usuario?->can('editar_projetos')) {
+        if (! $usuario?->can('hash')) {
             return null;
         }
 

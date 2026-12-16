@@ -69,7 +69,7 @@ Toda conta de e-mail criada pela CITEC recebe por e-mail uma senha temporária.
 - [ ] **Busca** pelo nome do projeto, do professor cliente ou dos devs, ignorando maiúsculas e acentos.
 - [ ] **Filtro de status** com a contagem em cada botão: Todos, Não iniciado, Em andamento, Concluído, Não
   finalizado.
-- [ ] **"Concluídos sem hash"** (só para quem edita projetos): mostra os concluídos que ainda não têm hash, com a
+- [ ] **"Concluídos sem hash"** (só CITEC): mostra os concluídos que ainda não têm hash, com a
   contagem.
 - [ ] **Filtro de finalidade** (várias de uma vez): TCC, Mestrado, Doutorado, Pós-graduação, Uso interno, Outro,
   e "sem finalidade".
@@ -103,7 +103,7 @@ Toda conta de e-mail criada pela CITEC recebe por e-mail uma senha temporária.
 - [ ] **Nome do app** (opcional): nome curto do app, mostrado na janela, no quadro e na busca. Não pode repetir o nome
   ou o nome do app de outro projeto do semestre. É por ele que a planilha da professora (TÍTULO = nome do app) acha o
   projeto que veio da planilha da CITEC.
-- [ ] **Acesso CESMAC**: matrículas ou usuários CESMAC separados por vírgula, ponto e vírgula ou quebra de linha.
+- [ ] **Acesso CESMAC** (só a CITEC vê e edita; quem mais edita o projeto não vê o campo e o valor fica guardado): matrículas ou usuários CESMAC separados por vírgula, ponto e vírgula ou quebra de linha.
   É isso que faz Desenvolvedor e Cliente enxergarem o projeto.
 - [ ] **Editar projeto** muda os mesmos campos.
 - [ ] **Excluir projeto** (quem tem "Excluir projetos") pede confirmação e apaga o projeto com etapas, recados e
@@ -128,12 +128,12 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 - [ ] **Concluir a Validação** (ou arrastar para Concluído) conclui o projeto. Quem tem a etapa Validação pode.
 - [ ] **"Não finalizado"** é marcado à mão (quem edita projetos) e desmarcado do mesmo jeito.
 
-### 3.4 Hash (projeto concluído, quem edita projetos)
+### 3.4 Hash (projeto concluído, só CITEC)
 - [ ] A seção **Hash** só aparece com o projeto **Concluído**; o sistema recusa gravar hash em projeto que não
   está concluído.
 - [ ] **Adicionar hash** / **Editar**: texto livre, até 500 caracteres; vazio apaga.
 - [ ] Reabrir o projeto esconde a seção, mas o hash fica guardado e volta quando concluir de novo.
-- [ ] Desenvolvedor, Cliente e quem não edita projetos **não veem** o hash.
+- [ ] Só a CITEC vê e coloca o hash; a Professora de TCC e os outros perfis **não veem**.
 
 ### 3.5 Recados (observações)
 - [ ] **Novo recado** (quem tem "Escrever observações"): aparece com autor, data, equipe e a etiqueta na cor do
@@ -179,7 +179,7 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
   como finalidade.
 - [ ] Planilha antiga com a coluna **Publicação** ou **Hash** importa sem erro (essas colunas são ignoradas).
 - [ ] **Baixar modelo** (CSV ou Excel) com as colunas aceitas.
-- [ ] Quem **não edita projetos** não importa a coluna Matrículas.
+- [ ] Só a CITEC importa a coluna Matrículas; para os outros ela é ignorada.
 - [ ] Linha com status ou etapas que a conta **não pode mudar** (ex.: projeto já Concluído para quem não muda a
   Validação) vira **erro na prévia** e não entra. "Não finalizado" exige "Criar e editar projetos".
 
@@ -187,7 +187,7 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 - [ ] **CSV, Excel ou PDF** do que está na tela (busca e filtros aplicados), com o aviso de quantos projetos vão
   sair antes de baixar.
 - [ ] O **PDF** sai com as logos do CESMAC e da CITEC.
-- [ ] As colunas **Matrículas** e **Hash** só saem para quem edita projetos (no CSV e no Excel).
+- [ ] As colunas **Matrículas** e **Hash** só saem para a CITEC (no CSV e no Excel).
 - [ ] Com o filtro "Concluídos sem hash", exporta só esses.
 - [ ] Texto que começa com `=`, `+`, `-` ou `@` sai como **texto**, nunca como fórmula: no Excel aparece igual ao
   original; no CSV ganha um `'` na frente.
@@ -256,7 +256,9 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 |---|---|---|---|---|---|
 | Ver o quadro | todos | todos | todos | **só os seus** | **só os seus** |
 | Mudar etapas | todas | todas | Requisitos e Prototipagem | — | — |
-| Criar/editar/excluir/transferir projeto | ✓ | — | — | — | — |
+| Criar, editar e excluir projeto | ✓ | ✓ | — | — | — |
+| Transferir projeto de semestre | ✓ | — | — | — | — |
+| Matrículas (Acesso CESMAC) | ✓ | — | — | — | — |
 | Hash e "Concluídos sem hash" | ✓ | — | — | — | — |
 | Importar / exportar | ✓ | ✓ | — | — | — |
 | Recados | ✓ | ✓ | ✓ | ✓ | ✓ |
