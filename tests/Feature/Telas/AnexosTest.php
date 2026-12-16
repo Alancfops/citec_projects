@@ -241,4 +241,107 @@ class AnexosTest extends TestCase
 
         $this->assertNull($comum->fresh());
     }
+
+    // --- Código-fonte em .zip (16/12/2026): até 30 MB; os outros tipos continuam até 20 MB ---
+
+    // Um .zip de verdade (conteúdo aleatório, que não comprime), com cerca de $kb KB.
+    private function zipDeVerdade(string $nome = 'codigo-fonte.zip', int $kb = 1024): UploadedFile
+    {
+        $caminho = tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new \ZipArchive;
+        $zip->open($caminho, \ZipArchive::OVERWRITE);
+        $zip->addFromString('src/main.py', random_bytes($kb * 1024));
+        $zip->close();
+        $bytes = file_get_contents($caminho);
+        unlink($caminho);
+
+        return UploadedFile::fake()->createWithContent($nome, $bytes)->mimeType('application/zip');
+    }
+
+    private function zipDeTamanho(int $kb, string $nome = 'codigo.zip'): UploadedFile
+    {
+        return UploadedFile::fake()->create($nome, $kb, 'application/zip');
+    }
+
+    public function test_zip_valido_e_aceito_e_baixado_como_download(): void
+    {
+        $zip = $this->zipDeVerdade();
+        $conteudo = $zip->getContent();
+        $this->tela()->set('arquivo', $zip)->assertHasNoErrors();
+
+        $anexo = $this->projeto->anexos()->sole();
+        $this->assertSame('codigo-fonte.zip', $anexo->nome);
+        $this->assertSame('ZIP', $anexo->rotuloTipo());
+
+        $resposta = $this->get(route('anexos.show', $anexo));
+        $resposta->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Type', 'application/zip')
+            ->assertHeader('Content-Disposition', 'attachment; filename=codigo-fonte.zip');
+        $this->assertSame($conteudo, $resposta->streamedContent());
+    }
+
+    public function test_zip_so_abre_para_quem_ve_o_projeto(): void
+    {
+        $meu = $this->projeto->anexarArquivo($this->zipDeVerdade('meu.zip', 1));
+        $deOutro = $this->projetoChamado('S/N')->anexarArquivo($this->zipDeVerdade('outro.zip', 1));
+        $this->entrarComoDesenvolvedor();
+
+        $this->get(route('anexos.show', $meu))->assertOk();
+        $this->get(route('anexos.show', $deOutro))->assertForbidden();
+    }
+
+    public function test_zip_de_25_mb_e_aceito(): void
+    {
+        $this->tela()->set('arquivo', $this->zipDeTamanho(25 * 1024))->assertHasNoErrors();
+
+        $this->assertSame(1, $this->projeto->anexos()->count());
+    }
+
+    public function test_zip_acima_de_30_mb_e_recusado_com_o_limite_do_zip(): void
+    {
+        $this->tela()->set('arquivo', $this->zipDeTamanho(30 * 1024 + 1))
+            ->assertHasErrors(['arquivo' => 'max'])->assertSee('O arquivo .zip pode ter no máximo 30 MB.')
+            ->assertSet('arquivo', null);
+
+        $this->assertSame(0, $this->projeto->anexos()->count());
+    }
+
+    public function test_pdf_de_25_mb_continua_recusado_com_o_limite_de_20_mb(): void
+    {
+        $this->tela()->set('arquivo', $this->pdf('grande.pdf', 25 * 1024))
+            ->assertHasErrors(['arquivo' => 'max'])->assertSee('O arquivo pode ter no máximo 20 MB.');
+
+        $this->assertSame(0, $this->projeto->anexos()->count());
+    }
+
+    public function test_arquivo_zip_que_nao_e_zip_e_recusado(): void
+    {
+        $falso = UploadedFile::fake()->createWithContent('codigo.zip', 'só um texto renomeado')->mimeType('text/plain');
+        $this->tela()->set('arquivo', $falso)->assertHasErrors('arquivo');
+
+        // Nem um PDF renomeado para .zip ganha o limite maior.
+        $this->tela()->set('arquivo', UploadedFile::fake()->create('grande.zip', 25 * 1024, 'application/pdf'))->assertHasErrors('arquivo');
+
+        $this->assertSame(0, $this->projeto->anexos()->count());
+    }
+
+    public function test_substituir_anexo_por_zip(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf('v1.pdf'));
+
+        $this->tela()->call('substituir', $anexo->id)
+            ->set('substituto', $this->zipDeTamanho(25 * 1024, 'v2.zip'))->assertHasNoErrors()->assertSet('substituindo', null);
+
+        $this->assertSame('v2.zip', $anexo->fresh()->nome);
+    }
+
+    public function test_substituto_zip_acima_de_30_mb_e_recusado(): void
+    {
+        $anexo = $this->projeto->anexarArquivo($this->pdf('v1.pdf'));
+
+        $this->tela()->call('substituir', $anexo->id)
+            ->set('substituto', $this->zipDeTamanho(30 * 1024 + 1, 'v2.zip'))->assertHasErrors(['substituto' => 'max']);
+
+        $this->assertSame('v1.pdf', $anexo->fresh()->nome);
+    }
 }

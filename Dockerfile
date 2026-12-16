@@ -37,10 +37,10 @@ RUN composer dump-autoload --optimize --no-dev --classmap-authoritative \
 
 # Configuração da imagem (todas podem ser sobrescritas nas variáveis do Coolify).
 ENV PHP_OPCACHE_ENABLE=1 \
-    # Anexos de até 20 MB, com folga para o resto do formulário (PHP e nginx com o mesmo limite).
-    PHP_UPLOAD_MAX_FILE_SIZE=25M \
-    PHP_POST_MAX_SIZE=26M \
-    NGINX_CLIENT_MAX_BODY_SIZE=26M \
+    # Anexos de até 20 MB e .zip de até 30 MB, com folga para o resto do formulário (PHP e nginx com o mesmo limite).
+    PHP_UPLOAD_MAX_FILE_SIZE=35M \
+    PHP_POST_MAX_SIZE=36M \
+    NGINX_CLIENT_MAX_BODY_SIZE=36M \
     # IP real do visitante: o nginx confia nas faixas da Cloudflare e nas redes privadas (Traefik)
     # e lê o CF-Connecting-IP. Os limites de tentativas do login dependem disso.
     TRUSTED_PROXY=cloudflare \

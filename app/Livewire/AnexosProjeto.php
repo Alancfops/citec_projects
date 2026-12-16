@@ -171,7 +171,7 @@ class AnexosProjeto extends Component
     private function validarEnvio(string $campo): void
     {
         try {
-            $this->validate([$campo => Anexo::regrasArquivo()], Anexo::mensagens($campo));
+            $this->validate([$campo => Anexo::regrasArquivo($this->{$campo})], Anexo::mensagens($campo, $this->{$campo}));
         } catch (ValidationException $erro) {
             $this->descartarEnvio($campo);
             throw $erro;
