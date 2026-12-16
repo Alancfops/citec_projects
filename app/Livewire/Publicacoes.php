@@ -3,10 +3,12 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\Paginacao;
+use App\Models\Projeto;
 use App\Models\Publicacao;
 use App\Models\Quadro;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -33,6 +35,10 @@ class Publicacoes extends Component
 
     public array $form = [];
 
+    // Projeto com o detalhe aberto por cima da aba ('' = nenhum); só abre um concluído (um da aba).
+    #[Url(except: '', history: true)]
+    public $projeto = '';
+
     // A aba toda é da CITEC: a página e cada ação conferem (a rota também confere).
     public function boot(): void
     {
@@ -50,6 +56,20 @@ class Publicacoes extends Component
             $this->page = 1;
         }
     }
+
+    public function abrir(int $id): void
+    {
+        $this->projeto = (string) $id;
+    }
+
+    public function fecharPainel(): void
+    {
+        $this->projeto = '';
+    }
+
+    // Só re-renderiza: se o projeto deixou de estar concluído pelo painel, sai da lista e o painel fecha.
+    #[On('etapas-alteradas')]
+    public function aoAlterarEtapas(): void {}
 
     public function editar(int $projetoId): void
     {
@@ -90,11 +110,24 @@ class Publicacoes extends Component
         $projetos = $this->paginar(Publicacao::projetosConcluidos($quadro, $this->q), route('publicacoes'),
             array_filter(['semestre' => $quadro ? (string) $quadro->id : '', 'q' => $this->q], fn ($valor) => $valor !== ''));
 
+        $aberto = $this->projetoAberto();
+        if (! $aberto) {
+            $this->projeto = '';
+        }
+
         return view('livewire.publicacoes', [
             'projetos' => $projetos,
             'semestres' => Quadro::recentesPrimeiro()->get(['id', 'semestre']),
             'exportaveis' => $projetos->total(),
+            'aberto' => $aberto,
         ])->title('Publicações');
+    }
+
+    private function projetoAberto(): ?Projeto
+    {
+        $id = filter_var($this->projeto, FILTER_VALIDATE_INT);
+
+        return $id ? Publicacao::projetosConcluidos()->with(['etapas', 'quadroOrigem'])->whereKey($id)->first() : null;
     }
 
     private function formVazio(): array

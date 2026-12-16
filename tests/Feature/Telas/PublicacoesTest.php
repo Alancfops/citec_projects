@@ -269,4 +269,107 @@ class PublicacoesTest extends TestCase
         }
         $this->assertSame(0, Publicacao::count());
     }
+
+    // Detalhe por cima da aba (16/12/2026): ?projeto=ID abre o painel sem sair de Publicações.
+    public function test_abre_o_detalhe_de_um_concluido_pela_url(): void
+    {
+        $projeto = $this->projetoChamado('Nosso Lar');
+
+        $componente = Livewire::withQueryParams(['projeto' => (string) $projeto->id])->test(Publicacoes::class);
+
+        $aberto = $componente->viewData('aberto');
+        $this->assertTrue($aberto->is($projeto));
+        foreach (['etapas', 'quadro', 'publicacao'] as $relacao) {
+            $this->assertTrue($aberto->relationLoaded($relacao), $relacao);
+        }
+        $componente->assertSet('projeto', (string) $projeto->id);
+    }
+
+    public function test_nao_abre_projeto_nao_concluido_inexistente_ou_id_invalido(): void
+    {
+        $naoConcluido = Projeto::where('status', '!=', 'concluido')->firstOrFail();
+
+        foreach ([(string) $naoConcluido->id, '999999', 'lixo', '1 or 1=1'] as $valor) {
+            Livewire::withQueryParams(['projeto' => $valor])->test(Publicacoes::class)
+                ->assertViewHas('aberto', null)
+                ->assertSet('projeto', '');
+        }
+    }
+
+    public function test_abrir_e_fechar_painel(): void
+    {
+        $projeto = $this->projetoChamado('Nosso Lar');
+
+        $componente = Livewire::test(Publicacoes::class)->assertViewHas('aberto', null)
+            ->call('abrir', $projeto->id)
+            ->assertSet('projeto', (string) $projeto->id);
+        $this->assertTrue($componente->viewData('aberto')->is($projeto));
+
+        $componente->call('fecharPainel')->assertSet('projeto', '')->assertViewHas('aberto', null);
+    }
+
+    public function test_abrir_um_projeto_fora_da_aba_nao_abre(): void
+    {
+        $naoConcluido = Projeto::where('status', '!=', 'concluido')->firstOrFail();
+
+        Livewire::test(Publicacoes::class)
+            ->call('abrir', $naoConcluido->id)
+            ->assertSet('projeto', '')
+            ->assertViewHas('aberto', null);
+    }
+
+    public function test_painel_fecha_quando_o_projeto_deixa_de_estar_concluido(): void
+    {
+        $projeto = $this->projetoChamado('Nosso Lar');
+        $componente = Livewire::test(Publicacoes::class)->call('abrir', $projeto->id);
+        $this->assertNotNull($componente->viewData('aberto'));
+
+        $projeto->forceFill(['status' => 'em_andamento'])->saveQuietly();
+        $componente->dispatch('etapas-alteradas')
+            ->assertSet('projeto', '')
+            ->assertViewHas('aberto', null);
+    }
+
+    public function test_quem_nao_e_citec_nao_abre_o_detalhe_pela_aba(): void
+    {
+        $projeto = $this->projetoChamado('Nosso Lar');
+        $this->entrarComo('ana.souza@cesmac.edu.br');
+
+        $this->get(route('publicacoes', ['projeto' => $projeto->id]))->assertForbidden();
+    }
+
+    // O nome do projeto abre o detalhe por cima da aba (href com ?projeto= e os filtros; wire:click com JS).
+    public function test_nome_do_projeto_abre_o_detalhe_na_propria_aba(): void
+    {
+        $projeto = $this->projetoChamado('Nosso Lar');
+        $quadro = $projeto->quadro;
+
+        $this->get(route('publicacoes', ['semestre' => $quadro->id, 'q' => 'nosso']))->assertOk()
+            ->assertSee('href="'.e(route('publicacoes', ['semestre' => $quadro->id, 'q' => 'nosso', 'projeto' => $projeto->id])).'"', false)
+            ->assertSee('wire:click.prevent="abrir('.$projeto->id.')"', false)
+            ->assertDontSee('href="'.route('projetos.show', $projeto).'"', false)
+            ->assertDontSee('id="painel-publicacao"', false);
+    }
+
+    public function test_painel_mostra_o_detalhe_sem_acoes_de_edicao_e_link_para_o_quadro(): void
+    {
+        $projeto = $this->projetoChamado('Nosso Lar');
+
+        $this->get(route('publicacoes', ['projeto' => $projeto->id]))->assertOk()
+            ->assertSee('id="painel-publicacao"', false)
+            ->assertSee('id="painel-titulo"', false)
+            ->assertSee('Semestre '.$projeto->quadro->semestre)
+            ->assertSee('id="status-projeto-'.$projeto->id.'"', false)
+            ->assertSeeLivewire('etapas-projeto')
+            ->assertSeeLivewire('hash-projeto')
+            ->assertSeeLivewire('observacao-projeto')
+            ->assertSeeLivewire('anexos-projeto')
+            ->assertSeeLivewire('confirmacoes-cliente')
+            ->assertSee('Professor/Cliente')
+            ->assertSee('id="abrir-no-quadro" href="'.route('projetos.show', $projeto).'"', false)
+            ->assertSee('Abrir no quadro')
+            ->assertDontSee('wire:click="alternarNaoFinalizado"', false)
+            ->assertDontSee('Editar projeto')
+            ->assertDontSee('Excluir projeto');
+    }
 }

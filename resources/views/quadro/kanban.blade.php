@@ -7,7 +7,8 @@
   $expandida = $this->coluna;
   $url = fn (string $chave) => route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except('coluna')->all(), ...($chave !== '' ? ['coluna' => $chave] : [])]);
 @endphp
-<div id="kanban" class="{{ $expandida ? 'px-4 pb-6 md:px-8' : 'flex h-[max(26rem,calc(100dvh-24rem))] md:h-auto md:min-h-60 md:flex-initial snap-x scroll-px-4 gap-3 overflow-x-auto [scrollbar-width:thin] px-4 pb-6 md:scroll-px-8 md:px-8 xl:grid xl:grid-cols-6 xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-visible' }}">
+<div id="kanban" class="{{ $expandida ? 'px-4 pb-6 md:px-8' : 'flex h-[max(26rem,calc(100dvh-24rem))] md:h-auto md:min-h-60 md:flex-initial snap-x scroll-px-4 gap-3 overflow-x-auto [scrollbar-width:thin] px-4 pb-6 md:scroll-px-8 md:px-8 xl:grid xl:grid-cols-[repeat(var(--colunas-kanban),minmax(0,1fr))] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-visible' }}"
+     @unless ($expandida) style="--colunas-kanban: {{ count($colunas) }}" @endunless>
   @if ($expandida)
     @include('partials.abas-coluna', ['colunas' => $colunas, 'expandida' => $expandida, 'url' => $url])
   @endif
