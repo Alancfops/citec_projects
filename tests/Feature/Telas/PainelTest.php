@@ -40,19 +40,30 @@ class PainelTest extends TestCase
         $this->assertSame('', trim($botao->text()), 'só o ícone');
     }
 
-    // Editar, Transferir e Excluir ficam lado a lado numa linha no rodapé, nessa ordem, com os estilos
-    // de sempre (amarelo, secundário, contorno vermelho); Editar e Excluir só com o ícone. O cabeçalho só tem o ✕.
+    // Editar e Excluir ficam lado a lado (só o ícone) e o Transferir vem depois, na mesma linha do rodapé,
+    // com os estilos de sempre (amarelo, contorno vermelho, secundário). O cabeçalho só tem o ✕.
     public function test_editar_transferir_e_excluir_ficam_juntos_no_rodape(): void
     {
         $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
         $rodape = $this->assertSeletor($html, '[role=dialog] #painel-rodape', 1);
         $this->assertSame(
-            ['Editar projeto', 'Transferir para outro semestre', 'Excluir projeto'],
+            ['Editar projeto', 'Excluir projeto', 'Transferir para outro semestre'],
             $rodape->filter('button[wire\:click=abrir], button[aria-label]')->each(fn ($b) => $b->attr('aria-label') ?? trim(preg_replace('/\s+/', ' ', $b->text()))),
         );
         $this->assertSeletor($html, '#painel-rodape > button.botao-acao[wire\:click=editar]', 1);
         $this->assertSeletor($html, '#painel-rodape button.botao-secundario[wire\:click=abrir]', 1);
         $this->assertSeletor($html, '#painel-rodape > button.botao-perigo[wire\:click=excluir]', 1);
+        // Transferir do tamanho do conteúdo (sem esticar) e, no celular, só "Transferir".
+        $transferir = $this->assertSeletor($html, '#painel-rodape button[wire\:click=abrir]', 1);
+        $this->assertSame('Transferir para outro semestre', $transferir->attr('title'));
+        $this->assertStringNotContainsString('flex-1', $transferir->closest('div')->attr('class'));
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)w-full(\s|$)/', $transferir->attr('class'));
+        $this->assertSeletor($html, '#painel-rodape button[wire\:click=abrir] span.hidden.sm\:inline', 1, '/para outro semestre/');
+        // Travado na base da janela: faixa sticky filha direta do diálogo (que é quem rola), fundo sólido e borda em cima.
+        $faixa = $this->assertSeletor($html, '[role=dialog] > div.sticky.bottom-0', 1);
+        $this->assertSame(1, $faixa->filter('#painel-rodape')->count());
+        $this->assertStringContainsString('bg-white', $faixa->attr('class'));
+        $this->assertStringContainsString('border-t', $faixa->attr('class'));
         $this->assertSeletor($html, '#painel-acoes', 0);
         $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1);
         $this->assertSeletor($html, '[role=dialog] button[wire\:click=excluir]', 1);
@@ -84,7 +95,7 @@ class PainelTest extends TestCase
             [['ver_quadro'], null],
             [['ver_quadro', 'transferir_projetos'], ['Transferir para outro semestre']],
             [['ver_quadro', 'editar_projetos'], ['Editar projeto']],
-            [['ver_quadro', 'excluir_projetos', 'transferir_projetos'], ['Transferir para outro semestre', 'Excluir projeto']],
+            [['ver_quadro', 'excluir_projetos', 'transferir_projetos'], ['Excluir projeto', 'Transferir para outro semestre']],
         ];
         foreach ($casos as $i => [$permissoes, $esperado]) {
             $conta = new Usuario(['nome' => "Conta {$i}", 'email' => "conta{$i}@cesmac.edu.br", 'perfil' => PreviaAcessos::PERSONALIZADO, 'permissoes' => $permissoes]);
