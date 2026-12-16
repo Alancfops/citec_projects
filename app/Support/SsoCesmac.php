@@ -80,7 +80,7 @@ class SsoCesmac
 
     // Troca o código pelo token, confere o token e devolve os logins em que a conta pode estar, na ordem em
     // que valem: o "sub" (usuário, matrícula ou e-mail institucional, como veio) e depois o "email" do token, se
-    // for @cesmac.edu.br. Os dois saem do token já conferido (nada do "user" solto).
+    // for @cesmac.edu.br e verificado pelo SSO. Os dois saem do token já conferido (nada do "user" solto).
     public function loginsDoCodigo(string $codigo, string $verificador): array
     {
         try {
@@ -94,10 +94,12 @@ class SsoCesmac
             throw new SsoCesmacFalhou('token sem "sub"');
         }
 
-        // O preferred_username fica de fora: a pessoa pode conseguir editá-lo no SSO.
+        // O preferred_username fica de fora: a pessoa pode conseguir editá-lo no SSO. O email só vale se o SSO
+        // disser que o verificou ("email_verified" true, booleano): um email não verificado pode ser de qualquer um.
         $email = $claims->email ?? null;
+        $verificado = ($claims->email_verified ?? null) === true;
 
-        return is_string($email) && Usuario::emailAcademico($email) ? [$sub, $email] : [$sub];
+        return $verificado && is_string($email) && Usuario::emailAcademico($email) ? [$sub, $email] : [$sub];
     }
 
     private function trocarCodigo(string $codigo, string $verificador): string

@@ -238,8 +238,14 @@ class ImportadorProjetos
     public function recusasPorPermissao(array $novo, Usuario $usuario): array
     {
         $recusas = [];
-        $mudadas = array_keys(array_filter($novo['etapas'] ?? [], fn (string $estado) => $estado !== 'pendente'));
-        $bloqueadas = $usuario->etapasQueNaoPodeMudar(array_values(array_intersect(Etapa::NOMES, $mudadas)));
+        $mudancas = [];
+        foreach (Etapa::NOMES as $nome) {
+            $estado = $novo['etapas'][$nome] ?? 'pendente';
+            if ($estado !== 'pendente') {
+                $mudancas[$nome] = ['pendente', $estado];
+            }
+        }
+        $bloqueadas = $usuario->etapasQueNaoPodeMudar($mudancas);
         if ($bloqueadas !== []) {
             $recusas[] = 'Etapas: '.lcfirst(Etapa::semPermissaoPara($bloqueadas));
         }

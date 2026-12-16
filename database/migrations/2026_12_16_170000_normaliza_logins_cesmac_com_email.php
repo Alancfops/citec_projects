@@ -2,12 +2,12 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 // O e-mail institucional passou a valer como o login CESMAC (16/12/2026): "alan.farias@cesmac.edu.br" é
 // "alan.farias". Os logins já gravados com @cesmac.edu.br ficam só com a parte antes do @, nas contas e no
-// "Acesso CESMAC" dos projetos. Conta cujo login novo já é de outra conta não muda (a coluna é única): fica
-// registrada no log para a CITEC resolver à mão. Sem volta: não dá para saber quem estava escrito como e-mail.
+// "Acesso CESMAC" dos projetos. Se o login novo de alguma conta já for de outra (a coluna é única), a migração
+// para sem mudar nada, listando as contas: o deploy não sobe e a CITEC resolve à mão (o formato antigo nem
+// aceitava "@", então não se espera nenhuma). Sem volta: não dá para saber quem estava escrito como e-mail.
 return new class extends Migration
 {
     private const SUFIXO = '@cesmac.edu.br';
@@ -15,17 +15,16 @@ return new class extends Migration
     public function up(): void
     {
         $contas = DB::table('usuarios')->whereRaw('lower(login_cesmac) like ?', ['%'.self::SUFIXO])->orderBy('id')->get(['id', 'login_cesmac']);
-        foreach ($contas as $conta) {
-            $login = substr(strtolower(trim($conta->login_cesmac)), 0, -strlen(self::SUFIXO));
-            $ocupado = DB::table('usuarios')->where('login_cesmac', $login)->where('id', '!=', $conta->id)->exists();
-            if ($login === '' || $ocupado) {
-                Log::warning('Migração do login CESMAC com e-mail: conta não alterada, o login já é de outra conta', [
-                    'usuario_id' => $conta->id, 'login_cesmac' => $conta->login_cesmac, 'login_novo' => $login,
-                ]);
-
-                continue;
-            }
-            DB::table('usuarios')->where('id', $conta->id)->update(['login_cesmac' => $login]);
+        $novos = $contas->mapWithKeys(fn ($conta) => [$conta->id => substr(strtolower(trim($conta->login_cesmac)), 0, -strlen(self::SUFIXO))]);
+        $colisoes = $novos->filter(fn (string $login, int $id) => $login === ''
+            || $novos->filter(fn (string $outro) => $outro === $login)->count() > 1
+            || DB::table('usuarios')->where('login_cesmac', $login)->where('id', '!=', $id)->exists());
+        if ($colisoes->isNotEmpty()) {
+            throw new RuntimeException('Login CESMAC com e-mail: o login sem o domínio já é de outra conta (ou fica vazio). '
+                .'Corrija à mão antes de migrar; ids: '.$colisoes->keys()->implode(', '));
+        }
+        foreach ($novos as $id => $login) {
+            DB::table('usuarios')->where('id', $id)->update(['login_cesmac' => $login]);
         }
 
         // Cada login sem o domínio, sem repetidos, na ordem em que estava.

@@ -104,7 +104,7 @@ class FormularioProjeto extends Component
 
         unset($dados['observacao']);
         // Criar já numa etapa adiantada muda as etapas como "Mudar etapas": só quem pode mudar todas elas.
-        $bloqueadas = $novo ? auth()->user()->etapasQueNaoPodeMudar(Etapa::alteradasAoCriarEm($this->etapa)) : [];
+        $bloqueadas = $novo ? auth()->user()->etapasQueNaoPodeMudar(Etapa::mudancasAoCriarEm($this->etapa)) : [];
         if ($bloqueadas !== []) {
             $this->addError('etapa', Etapa::semPermissaoPara($bloqueadas).'. Crie o projeto em '.Etapa::ROTULOS_NOME[Etapa::NOMES[0]].'.');
             $this->dispatch('formulario-com-erro');

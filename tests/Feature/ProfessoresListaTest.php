@@ -24,7 +24,7 @@ class ProfessoresListaTest extends TestCase
     {
         $migracao = require database_path(self::MIGRACAO);
         $migracao->down();
-        $textos = ['Ana, Bia', " Caio ;Duda\nEva ", 'Alessandra Pontes e Cláudia Medeiros', 'Fabi,, ;', null, '  '];
+        $textos = ['Ana, Bia', " Caio ;Duda\nEva ", 'Alessandra Pontes e Cláudia Medeiros', 'Fabi,, ;', null, '  ', 'Ana (coord., CITEC), Bia; Caio (x;y)'];
         $ids = collect($textos)->map(fn ($texto, $i) => DB::table('projetos')->insertGetId([
             'quadro_id' => $this->quadro()->id, 'nome' => "P{$i}", 'professor_cliente' => $texto, 'status' => 'nao_iniciado',
         ]));
@@ -32,12 +32,12 @@ class ProfessoresListaTest extends TestCase
         $migracao->up();
 
         $this->assertSame([
-            ['Ana', 'Bia'], ['Caio', 'Duda', 'Eva'], ['Alessandra Pontes e Cláudia Medeiros'], ['Fabi'], [], [],
+            ['Ana', 'Bia'], ['Caio', 'Duda', 'Eva'], ['Alessandra Pontes e Cláudia Medeiros'], ['Fabi'], [], [], ['Ana (coord., CITEC)', 'Bia', 'Caio (x;y)'],
         ], $ids->map(fn ($id) => Projeto::find($id)->professor_cliente)->all());
 
         $migracao->down();
 
-        $this->assertSame(['Ana, Bia', 'Caio, Duda, Eva', 'Alessandra Pontes e Cláudia Medeiros', 'Fabi', null, null],
+        $this->assertSame(['Ana, Bia', 'Caio, Duda, Eva', 'Alessandra Pontes e Cláudia Medeiros', 'Fabi', null, null, 'Ana (coord., CITEC), Bia, Caio (x;y)'],
             $ids->map(fn ($id) => DB::table('projetos')->where('id', $id)->value('professor_cliente'))->all());
 
         $migracao->up();

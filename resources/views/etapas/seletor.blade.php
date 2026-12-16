@@ -1,7 +1,8 @@
 {{-- Seletor de estado de uma etapa: pílula com a cor do estado; o menu traz as 4 opções com o ponto de
      cor e ✓ na atual. Teclado: Enter/Espaço abre, setas andam, Esc fecha e volta ao botão. Abre para
      cima nas últimas etapas, para não passar da borda da janela. Com $confirmarConclusao (a mensagem), a opção
-     "Concluída" passa pela janela de confirmação: é a última etapa que falta e concluiria o projeto. --}}
+     "Concluída" passa pela janela de confirmação: é a última etapa que falta e concluiria o projeto. $opcoes
+     (opcional): só esses estados no menu (ex.: quem só pode iniciar a etapa vê Pendente e Em andamento). --}}
 @php $rotulo = \App\Models\Etapa::ROTULOS_ESTADO[$etapa->estado] ?? $etapa->estado; @endphp
 <div class="relative shrink-0 {{ $largura }}" x-data="{ aberto: false }"
      x-on:click.outside="aberto = false" x-on:keydown.escape.stop="if (aberto) { aberto = false; $refs.botao.focus() }">
@@ -22,7 +23,7 @@
        x-on:keydown.arrow-down.prevent="($event.target.nextElementSibling ?? $el.firstElementChild).focus()"
        x-on:keydown.arrow-up.prevent="($event.target.previousElementSibling ?? $el.lastElementChild).focus()"
        class="absolute right-0 z-20 w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(17,32,65,0.16)] {{ ($paraCima ?? false) ? 'bottom-full mb-1' : 'top-full mt-1' }}">
-    @foreach (\App\Models\Etapa::ROTULOS_ESTADO as $chave => $nome)
+    @foreach (array_intersect_key(\App\Models\Etapa::ROTULOS_ESTADO, array_flip($opcoes ?? \App\Models\Etapa::ESTADOS)) as $chave => $nome)
       @php $marcada = $etapa->estado === $chave; @endphp
       <button type="button" role="option" aria-selected="{{ $marcada ? 'true' : 'false' }}"
               @if ($chave === 'concluida' && filled($confirmarConclusao ?? null))

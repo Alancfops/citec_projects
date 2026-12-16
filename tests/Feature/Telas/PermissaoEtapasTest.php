@@ -58,17 +58,17 @@ class PermissaoEtapasTest extends TestCase
         $this->entrarComo('lucas.pereira@cesmac.edu.br');
         $projeto = $this->projetoNovo();
         $prototipagem = $this->etapa($projeto, 'design');
-        $desenvolvimento = $this->etapa($projeto, 'desenvolvimento');
+        $validacao = $this->etapa($projeto, 'validacao'); // o Desenvolvimento ela só inicia (IniciarDesenvolvimentoTest)
 
         $tela = Livewire::test(EtapasProjeto::class, ['projeto' => $projeto])
             ->assertSeeHtml("mudarEstado({$prototipagem->id},")
-            ->assertDontSeeHtml("mudarEstado({$desenvolvimento->id},");
+            ->assertDontSeeHtml("mudarEstado({$validacao->id},");
 
         $tela->call('mudarEstado', $prototipagem->id, 'em_andamento')->assertOk();
         $this->assertSame('em_andamento', $prototipagem->fresh()->estado);
 
-        $tela->call('mudarEstado', $desenvolvimento->id, 'em_andamento')->assertForbidden();
-        $this->assertSame('pendente', $desenvolvimento->fresh()->estado);
+        $tela->call('mudarEstado', $validacao->id, 'em_andamento')->assertForbidden();
+        $this->assertSame('pendente', $validacao->fresh()->estado);
     }
 
     // A cascata da janela (concluir as anteriores, reabrir as seguintes) também pede permissão em cada etapa alterada.
@@ -191,8 +191,9 @@ class PermissaoEtapasTest extends TestCase
     {
         $this->entrarComo('lucas.pereira@cesmac.edu.br');
         $projeto = $this->projetoNovo();
+        $projeto->moverPara('desenvolvimento'); // voltar para Prototipagem reabriria o Desenvolvimento
 
-        Livewire::test(QuadroProjetos::class)->call('moverProjeto', $projeto->id, 'desenvolvimento')
+        Livewire::test(QuadroProjetos::class)->call('moverProjeto', $projeto->id, 'design')
             ->assertSet('aviso', 'Você não tem permissão para mexer na etapa Desenvolvimento.');
     }
 

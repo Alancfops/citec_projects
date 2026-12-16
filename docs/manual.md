@@ -123,6 +123,10 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 - [ ] Pôr uma etapa em **Em andamento ou Em revisão** reabre as **seguintes** que estavam concluídas.
 - [ ] **Pendente** muda só a própria etapa.
 - [ ] Se a mudança alteraria uma etapa que a conta **não pode mudar**, nada muda e aparece o aviso.
+- [ ] **Passar para Desenvolvimento** (Equipe de design, ou Personalizado com "Iniciar o Desenvolvimento"): com o
+  Desenvolvimento **Pendente**, o seletor dele só oferece **Em andamento**, e arrastar o cartão para a coluna
+  Desenvolvimento também vale (Requisitos e Prototipagem ficam concluídas). Concluir, pôr em revisão ou voltar o
+  Desenvolvimento, e mexer na Validação, continua recusado. Com o Desenvolvimento já iniciado, a design só vê o estado.
 - [ ] O **status** é calculado sozinho: todas pendentes = Não iniciado; todas concluídas = Concluído; o resto = Em
   andamento.
 - [ ] **Concluir a Validação** (ou arrastar para Concluído) conclui o projeto. Quem tem a etapa Validação pode.
@@ -153,7 +157,10 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 - [ ] A professora cliente confirma **"Validei o protótipo"** e **"Libero para apresentação"**.
 - [ ] Antes de gravar: "Você tem certeza?".
 - [ ] A confirmação vira um **selo** e um **recado**.
-- [ ] **Só a CITEC desfaz** uma confirmação.
+- [ ] **"Validei o protótipo"** com o projeto ainda antes do Desenvolvimento: Requisitos e Prototipagem ficam
+  **Concluídas** e o Desenvolvimento **Em andamento**; o recado diz "O projeto passou para Desenvolvimento." e o quadro
+  se atualiza. Se o projeto já está em Desenvolvimento ou adiante, as etapas não mudam.
+- [ ] **Só a CITEC desfaz** uma confirmação. Desfazer **não volta** as etapas.
 
 ### 3.8 Transferir de semestre (quem tem "Transferir projetos")
 - [ ] **Transferir** leva o projeto (com etapas, status, recados, anexos) para outro semestre.
@@ -255,7 +262,7 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 | Ação | CITEC | Professora | Design | Desenvolvedor | Cliente |
 |---|---|---|---|---|---|
 | Ver o quadro | todos | todos | todos | **só os seus** | **só os seus** |
-| Mudar etapas | todas | todas | Requisitos e Prototipagem | — | — |
+| Mudar etapas | todas | todas | Requisitos e Prototipagem; **iniciar** o Desenvolvimento (Pendente → Em andamento) | — | — |
 | Criar, editar e excluir projeto | ✓ | ✓ | — | — | — |
 | Transferir projeto de semestre | ✓ | — | — | — | — |
 | Matrículas (Acesso CESMAC) | ✓ | — | — | — | — |
@@ -263,7 +270,7 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 | Importar / exportar | ✓ | ✓ | — | — | — |
 | Recados | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Anexos | ✓ | ✓ | ✓ | ✓ | — |
-| Confirmações do cliente | desfaz | — | — | — | confirma |
+| Confirmações do cliente | desfaz | — | — | — | confirma (validar o protótipo passa para Desenvolvimento) |
 | Semestres, usuários, painel, apresentação, publicações | ✓ | — | — | — | — |
 
 - [ ] **Desenvolvedor/Cliente** "só os seus" vale em tudo: quadro, menu de semestres, contagens, busca, link direto

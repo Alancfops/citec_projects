@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // "Entrar com a conta CESMAC" (SSO da instituição, OAuth2 com código de autorização). Só entra quem já
@@ -260,10 +261,40 @@ class LoginCesmacTest extends TestCase
         $this->assertAuthenticatedAs($this->ana());
     }
 
-    // O "sub" é um id que não é o login: tenta a parte antes do @ do "email" do token (só @cesmac.edu.br).
-    public function test_sub_sem_conta_tenta_o_email_cesmac_do_token(): void
+    // O "sub" é um id que não é o login: tenta a parte antes do @ do "email" do token (só @cesmac.edu.br e só
+    // com "email_verified" true).
+    public function test_sub_sem_conta_tenta_o_email_cesmac_verificado_do_token(): void
     {
-        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'Ana.Souza@CESMAC.edu.br']));
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'Ana.Souza@CESMAC.edu.br', 'email_verified' => true]));
+
+        $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
+
+        $this->assertAuthenticatedAs($this->ana());
+    }
+
+    /** @return array<string, array{0: array<string, mixed>}> */
+    public static function emailNaoVerificado(): array
+    {
+        return [
+            'sem email_verified' => [[]],
+            'email_verified false' => [['email_verified' => false]],
+            'email_verified em texto' => [['email_verified' => 'true']],
+        ];
+    }
+
+    // E-mail não verificado pelo SSO pode ser de qualquer um: não acha conta (o "sub" continua valendo).
+    #[DataProvider('emailNaoVerificado')]
+    public function test_email_nao_verificado_no_token_nao_acha_conta(array $verificacao): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'a1b2c3', 'email' => 'ana.souza@cesmac.edu.br', ...$verificacao]));
+
+        $this->assertRecusado($this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()]), self::SEM_ACESSO);
+        $this->assertGuest();
+    }
+
+    public function test_sub_vale_mesmo_com_email_nao_verificado(): void
+    {
+        $this->ssoResponde($this->token(['sub' => 'ana.souza', 'email' => 'outra@cesmac.edu.br', 'email_verified' => false]));
 
         $this->voltarDoSso(['code' => 'codigo-1', 'state' => $this->iniciar()])->assertRedirect(route('raiz'));
 

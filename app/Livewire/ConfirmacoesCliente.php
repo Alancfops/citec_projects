@@ -11,7 +11,8 @@ use Livewire\Component;
 
 // "Confirmações do cliente" na janela do projeto (coluna da direita): a cliente do projeto confirma que
 // validou o protótipo e que libera o projeto para apresentação (com "tem certeza?", é definitivo para ela);
-// a CITEC pode desfazer; os outros veem o selo ou "Aguardando o cliente". Cada mudança deixa um recado.
+// a CITEC pode desfazer; os outros veem o selo ou "Aguardando o cliente". Cada mudança deixa um recado. Validar
+// o protótipo pode passar o projeto para Desenvolvimento: avisa o quadro/painel e a lista de etapas.
 class ConfirmacoesCliente extends Component
 {
     use ConfereAcessoAoProjeto;
@@ -23,8 +24,12 @@ class ConfirmacoesCliente extends Component
     {
         abort_unless($this->podeConfirmar() && isset(ConfirmacaoCliente::TIPOS[$tipo]), 403);
 
-        $this->projeto->confirmarPeloCliente($tipo, auth()->user());
+        $confirmacao = $this->projeto->confirmarPeloCliente($tipo, auth()->user());
         $this->dispatch('recados-alterados');
+        if ($tipo === 'prototipo' && $confirmacao->wasRecentlyCreated) { // pode ter passado para Desenvolvimento
+            $this->dispatch('etapas-alteradas');
+            $this->dispatch('etapas-alteradas-pela-cliente')->to(EtapasProjeto::class);
+        }
     }
 
     public function desfazer(string $tipo): void

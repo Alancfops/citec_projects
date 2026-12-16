@@ -48,6 +48,9 @@ class Projeto extends Model
 
     private const PROFESSORES_SQL = "array_to_string(projetos.professor_cliente, ', ')";
 
+    // O título exibido onde o nome do app aparece no lugar do nome (aba Publicações).
+    private const TITULO_SQL = "coalesce(nullif(projetos.nome_app, ''), projetos.nome)";
+
     private const TEXTO_BUSCAVEL_SQL = ['projetos.nome', 'projetos.nome_app', self::PROFESSORES_SQL, self::DEVS_SQL];
 
     private const COLUNAS_ORDENACAO_SQL = [
@@ -167,13 +170,30 @@ class Projeto extends Model
             } catch (UniqueConstraintViolationException) {
                 return $this->confirmacoesCliente()->where('tipo', $tipo)->firstOrFail();
             }
-            $this->adicionarRecado(ConfirmacaoCliente::TIPOS[$tipo]['recado'], $cliente);
+            $recado = ConfirmacaoCliente::TIPOS[$tipo]['recado'];
+            if ($tipo === 'prototipo' && $this->passarParaDesenvolvimento()) {
+                $recado .= ' '.ConfirmacaoCliente::RECADO_PASSOU_PARA_DESENVOLVIMENTO;
+            }
+            $this->adicionarRecado($recado, $cliente);
 
             return $confirmacao;
         });
     }
 
-    // Só a CITEC desfaz (ex.: a cliente confirmou por engano); fica um recado de quem desfez.
+    // Protótipo validado: o projeto que ainda não chegou em Desenvolvimento (Desenvolvimento e Validação pendentes)
+    // vai para lá (Requisitos e Prototipagem concluídas, Desenvolvimento em andamento). Devolve se moveu.
+    private function passarParaDesenvolvimento(): bool
+    {
+        $chegou = $this->etapas()->whereIn('nome', ['desenvolvimento', 'validacao'])->where('estado', '!=', 'pendente')->exists();
+        if ($chegou) {
+            return false;
+        }
+        $this->moverPara('desenvolvimento');
+
+        return true;
+    }
+
+    // Só a CITEC desfaz (ex.: a cliente confirmou por engano); fica um recado de quem desfez. As etapas ficam.
     public function desfazerConfirmacao(string $tipo, Usuario $quem): void
     {
         DB::transaction(function () use ($tipo, $quem) {
@@ -366,10 +386,10 @@ class Projeto extends Model
         self::ondeAlgumContem($query, self::TEXTO_BUSCAVEL_SQL, $termo);
     }
 
-    // A mesma busca, só no nome do projeto (aba Publicações).
-    public function scopeBuscarNoNome(Builder $query, ?string $termo): void
+    // A mesma busca, só no nome do projeto e no nome do app (aba Publicações, que mostra o nome do app como título).
+    public function scopeBuscarNoTitulo(Builder $query, ?string $termo): void
     {
-        self::ondeAlgumContem($query, ['projetos.nome'], $termo);
+        self::ondeAlgumContem($query, ['projetos.nome', 'projetos.nome_app'], $termo);
     }
 
     // $expressoes: SQL fixo do próprio modelo, nunca vindo do usuário.
@@ -402,6 +422,12 @@ class Projeto extends Model
         }
 
         $query->orderByRaw("{$expressao} {$direcao} NULLS LAST")->orderBy('projetos.id');
+    }
+
+    // Pelo título exibido (nome do app ou, sem ele, o nome), sem acento e sem caixa, como as outras colunas.
+    public function scopeOrdenarPeloTitulo(Builder $query): void
+    {
+        $query->orderByRaw('lower(unaccent('.self::TITULO_SQL.')) COLLATE "C"')->orderBy('projetos.id');
     }
 
     // Chamado sobre uma consulta (ex.: $quadro->projetos()->filtrar(...)).
@@ -524,6 +550,12 @@ class Projeto extends Model
     // Nomes das etapas que moverPara($destino) mudaria, na ordem do fluxo (para conferir a permissão antes).
     public function etapasAlteradasAoMover(?string $destino): array
     {
+        return array_keys($this->mudancasAoMover($destino));
+    }
+
+    // As mesmas, com a troca de cada uma ([etapa => [estado de antes, estado novo]]), para conferir a permissão.
+    public function mudancasAoMover(?string $destino): array
+    {
         $posicao = $destino === null ? count(Etapa::NOMES) : array_search($destino, Etapa::NOMES, true);
         if ($posicao === false) {
             throw new \InvalidArgumentException("Etapa desconhecida: {$destino}");
@@ -532,7 +564,7 @@ class Projeto extends Model
         return $this->etapas()->get()
             ->filter(fn (Etapa $etapa) => self::estadoAoMover($etapa, $posicao) !== $etapa->estado)
             ->sortBy(fn (Etapa $etapa) => array_search($etapa->nome, Etapa::NOMES, true))
-            ->pluck('nome')->values()->all();
+            ->mapWithKeys(fn (Etapa $etapa) => [$etapa->nome => [$etapa->estado, self::estadoAoMover($etapa, $posicao)]])->all();
     }
 
     // Antes do destino: concluída; depois: pendente; o destino fica em andamento (ou em revisão, se já estava).
