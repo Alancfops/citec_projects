@@ -7,6 +7,7 @@ use App\Models\Publicacao;
 use App\Models\Quadro;
 use App\Planilhas\ColunasProjeto;
 use App\Planilhas\ExportadorProjetos;
+use App\Planilhas\PainelExportado;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
@@ -75,6 +76,16 @@ class ExportacaoController extends Controller
         $resumo = 'Publicações. '.$this->resumo($projetos->count(), $contagem, $filtros, '. ').($filtros === '' ? '.' : '');
 
         return $exportador->xlsx($linhas, 'publicacoes.xlsx', 'Publicações', $resumo, [1 => 48, 2 => 10, 3 => 30, 4 => 30, 5 => 30, 6 => 26]);
+    }
+
+    // O Painel de dados com o filtro de semestre da tela (semestre = id do quadro; vazio ou inexistente = todos).
+    public function painel(Request $request, string $formato, ExportadorProjetos $exportador): Response
+    {
+        $painel = PainelExportado::doFiltro($request->query('semestre'), now());
+
+        return $formato === 'pdf'
+            ? $exportador->pdfDaView('exportacao.painel-pdf', $painel->dadosPdf(), $painel->nomeArquivo('pdf'))
+            : $exportador->xlsxComAbas($painel->abasXlsx(), $painel->nomeArquivo('xlsx'));
     }
 
     // Planilha vazia (cabeçalho + um exemplo) para preencher e importar.

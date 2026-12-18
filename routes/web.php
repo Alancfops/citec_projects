@@ -43,7 +43,11 @@ Route::middleware(['auth', 'conta'])->group(function () {
     Route::get('/quadros/{quadro}/apresentacao', ApresentacaoQuadro::class)->middleware('can:apresentar')->name('quadros.apresentacao');
 
     // Painel de dados: números do sistema em gráficos, por ora só para a CITEC.
-    Route::get('/painel-dados', PainelDados::class)->middleware('can:ver_painel_dados')->name('painel-dados');
+    Route::middleware('can:ver_painel_dados')->group(function () {
+        Route::get('/painel-dados', PainelDados::class)->name('painel-dados');
+        Route::get('/painel-dados/exportar/{formato}', [ExportacaoController::class, 'painel'])
+            ->whereIn('formato', ['xlsx', 'pdf'])->name('painel-dados.exportar');
+    });
 
     // Publicações: os projetos concluídos e como cada um foi publicado/registrado; só a CITEC.
     Route::middleware('can:ver_publicacoes')->group(function () {

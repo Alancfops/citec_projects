@@ -20,7 +20,19 @@ class NumerosDoPainel
     private const ORDEM_STATUS = ['em_andamento', 'concluido', 'nao_finalizado', 'nao_iniciado'];
 
     /** @param Collection<int, Quadro> $quadros com projetos_count e concluidos_count, em ordem cronológica */
-    public function __construct(private ?Quadro $quadro, private Collection $quadros) {}
+    public function __construct(public readonly ?Quadro $quadro, public readonly Collection $quadros) {}
+
+    // O filtro de semestre da tela e da exportação (?semestre=<id do quadro>): vazio, inexistente ou
+    // adulterado (lista, texto) = todos os semestres.
+    public static function doFiltro(mixed $semestre): self
+    {
+        $quadros = Quadro::orderBy('semestre')
+            ->withCount(['projetos', 'projetos as concluidos_count' => fn ($projetos) => $projetos->where('projetos.status', 'concluido')])
+            ->get();
+        $filtrado = (is_string($semestre) || is_int($semestre)) && ctype_digit((string) $semestre) ? $quadros->firstWhere('id', (int) $semestre) : null;
+
+        return new self($filtrado, $quadros);
+    }
 
     public function todos(): array
     {
@@ -44,7 +56,16 @@ class NumerosDoPainel
                 fn (array $linha) => ['semestre' => $linha['semestre'], 'percentual' => self::percentual($linha['concluidos'], $linha['total'])],
                 array_filter($porSemestre, fn (array $linha) => $linha['semestre'] !== $vigente))),
             'semestreForaDaTaxa' => $vigente,
+            'notaTaxa' => $vigente === null ? null : self::notaTaxa($vigente),
         ];
+    }
+
+    // Texto pronto da nota sob a taxa de conclusão (tela e exportação): o semestre .1 acaba em 30/06, o .2 em 31/12.
+    private static function notaTaxa(string $semestre): string
+    {
+        $fim = str_ends_with($semestre, '.1') ? '30/06' : '31/12';
+
+        return "O {$semestre} ainda está em andamento e entra no gráfico quando acabar, em {$fim}.";
     }
 
     private function projetos(): Builder
