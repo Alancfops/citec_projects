@@ -109,6 +109,9 @@ class PainelDadosTest extends TestCase
         }
         $this->assertSeletor($html, '#titulo-registro', 0);
         $this->assertSeletor($html, '#painel-dados [x-data^="grafico("] canvas[role=img]', 5);
+        // Todos os gráficos, menos a rosca, são de barras (com o número na ponta de cada barra, em graficos.js).
+        $this->assertSame(0, substr_count($html, '\\u0022tipo\\u0022:\\u0022linha\\u0022'));
+        $this->assertSame(4, substr_count($html, '\\u0022tipo\\u0022:\\u0022barras\\u0022'));
         $this->assertSeletor($html, '#nota-taxa', 1, 'O semestre 2026.2 (vigente) fica de fora até terminar.');
         $this->assertSeletor($html, '#painel-vazio', 0);
     }

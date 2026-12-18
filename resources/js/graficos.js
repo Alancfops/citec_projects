@@ -5,12 +5,38 @@
 // elemento (o destroy() abaixo apaga a instância antiga); quando o tema muda (classe .dark no <html>),
 // o próprio gráfico se redesenha com as cores novas.
 import {
-    ArcElement, BarController, BarElement, CategoryScale, Chart, DoughnutController, Legend,
-    LinearScale, LineController, LineElement, PointElement, Tooltip,
+    ArcElement, BarController, BarElement, CategoryScale, Chart, DoughnutController, Legend, LinearScale, Tooltip,
 } from 'chart.js';
 
-Chart.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Legend,
-    LinearScale, LineController, LineElement, PointElement, Tooltip);
+Chart.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Legend, LinearScale, Tooltip);
+
+// Número na ponta de cada barra, por fora (acima nas colunas, à direita nas barras deitadas): com 30 num item e
+// 1 no outro, a barra do 1 fica minúscula e o número diz quanto vale. Zero fica encostado no eixo. Plugin local
+// (só nos gráficos que o pedem em options.plugins.valoresNasBarras), para não instalar o chartjs-plugin-datalabels.
+const valoresNasBarras = {
+    id: 'valoresNasBarras',
+    afterDatasetsDraw(grafico, _argumentos, opcoes) {
+        if (!opcoes?.cor) return;
+        const { ctx } = grafico;
+        const horizontal = grafico.options.indexAxis === 'y';
+        ctx.save();
+        ctx.font = `700 12px ${Chart.defaults.font.family}`;
+        ctx.fillStyle = opcoes.cor;
+        ctx.textAlign = horizontal ? 'left' : 'center';
+        ctx.textBaseline = horizontal ? 'middle' : 'bottom';
+        grafico.data.datasets.forEach((conjunto, indice) => {
+            if (!grafico.isDatasetVisible(indice)) return;
+            grafico.getDatasetMeta(indice).data.forEach((barra, posicao) => {
+                const valor = conjunto.data[posicao];
+                if (valor === null || valor === undefined) return;
+                const texto = opcoes.percentual ? `${valor}%` : String(valor);
+                if (horizontal) ctx.fillText(texto, barra.x + 5, barra.y);
+                else ctx.fillText(texto, barra.x, barra.y - 4);
+            });
+        });
+        ctx.restore();
+    },
+};
 
 function cores() {
     const amostras = document.getElementById('cores-graficos');
@@ -22,7 +48,7 @@ function cores() {
     return {
         primaria: ler('primaria', 'backgroundColor'), verde: ler('verde', 'backgroundColor'),
         amarelo: ler('amarelo', 'backgroundColor'), cinza: ler('cinza', 'backgroundColor'),
-        cartao: ler('cartao', 'backgroundColor'), texto: ler('texto'), borda: ler('borda', 'borderTopColor'),
+        cartao: ler('cartao', 'backgroundColor'), texto: ler('texto'), valor: ler('valor'), borda: ler('borda', 'borderTopColor'),
     };
 }
 
@@ -42,7 +68,7 @@ function configuracao({ tipo, rotulos, series, horizontal = false, percentual = 
             tooltip: {
                 callbacks: {
                     title: (itens) => rotulos[itens[0].dataIndex],
-                    ...(percentual ? { label: (item) => `${item.parsed.y}%` } : {}),
+                    ...(percentual ? { label: (item) => `${horizontal ? item.parsed.x : item.parsed.y}%` } : {}),
                 },
             },
         },
@@ -64,27 +90,14 @@ function configuracao({ tipo, rotulos, series, horizontal = false, percentual = 
         border: { display: false },
         grid: { color: paleta.borda },
         ticks: percentual ? { callback: (valor) => `${valor}%` } : { precision: 0 },
-        ...(percentual ? { min: 0, max: 100 } : {}),
+        // Folga acima do maior valor para o número da ponta não encostar na borda (o % para em 100).
+        ...(percentual ? { min: 0, max: 100 } : { grace: '12%' }),
     };
     const eixoCategoria = {
         grid: { display: false },
         border: { color: paleta.borda },
         ticks: { autoSkip: false, callback: (_, indice) => (horizontal ? encurtar(rotulos[indice], 18) : quebrar(rotulos[indice])) },
     };
-
-    if (tipo === 'linha') {
-        return {
-            type: 'line',
-            data: {
-                labels: rotulos,
-                datasets: series.map((serie) => ({
-                    label: serie.rotulo, data: serie.valores, borderColor: corDe(serie.cor), backgroundColor: corDe(serie.cor),
-                    borderWidth: 2, tension: 0.3, pointRadius: 5, pointHoverRadius: 7, pointBorderColor: paleta.cartao, pointBorderWidth: 2,
-                })),
-            },
-            options: { ...base, scales: { x: eixoCategoria, y: eixoValor } },
-        };
-    }
 
     return {
         type: 'bar',
@@ -99,8 +112,16 @@ function configuracao({ tipo, rotulos, series, horizontal = false, percentual = 
                 maxBarThickness: 28,
             })),
         },
+        plugins: [valoresNasBarras],
         options: {
             ...base,
+            plugins: {
+                ...base.plugins,
+                // Sem função aqui: o Chart.js chamaria a função das opções como opção "scriptable".
+                valoresNasBarras: { cor: paleta.valor, percentual },
+            },
+            // Espaço fora da área das barras para o número da maior (ex.: "100%" no topo do eixo).
+            layout: { padding: horizontal ? { right: 28 } : { top: 20 } },
             indexAxis: horizontal ? 'y' : 'x',
             scales: horizontal ? { x: eixoValor, y: eixoCategoria } : { x: eixoCategoria, y: eixoValor },
         },
