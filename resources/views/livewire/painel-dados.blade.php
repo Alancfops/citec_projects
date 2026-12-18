@@ -36,7 +36,7 @@
       'series' => [['rotulo' => 'Projetos', 'valores' => array_column($numeros['finalidades'], 'total'), 'cores' => array_map(fn ($linha) => $linha['chave'] === \App\Models\Projeto::FILTRO_SEM_FINALIDADE ? 'cinza' : 'primaria', $numeros['finalidades'])]],
     ],
     'taxa' => [
-      'tipo' => 'linha', 'percentual' => true, 'rotulos' => array_column($numeros['taxaConclusao'], 'semestre'),
+      'tipo' => 'barras', 'percentual' => true, 'rotulos' => array_column($numeros['taxaConclusao'], 'semestre'),
       'series' => [['rotulo' => 'Taxa de conclusão', 'valores' => array_column($numeros['taxaConclusao'], 'percentual'), 'cor' => 'primaria']],
     ],
   ];
@@ -45,7 +45,7 @@
 {{-- Painel de dados (App\Livewire\PainelDados): os números do sistema para o chefe, a coordenação e
      parceiros. Dois cartões de resumo e cinco gráficos (Chart.js, resources/js/graficos.js). O filtro de
      semestre fica na URL. Cartões sempre lado a lado; gráficos em uma coluna no celular e 2 a 2 a partir
-     do md, com a taxa de conclusão (série no tempo) ocupando a linha inteira no fim. --}}
+     do md, com a taxa de conclusão (uma barra por semestre) ocupando a linha inteira no fim. --}}
 <div class="flex min-h-dvh" x-data="{ menu: false, novoSemestre: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
   @include('partials.menu-lateral', ['area' => 'painel'])
 
@@ -69,6 +69,7 @@
     @endforeach
     <span data-cor="cartao" class="bg-white"></span>
     <span data-cor="texto" class="text-slate-600"></span>
+    <span data-cor="valor" class="text-slate-900"></span>
     <span data-cor="borda" class="border-t border-slate-200"></span>
   </div>
 
@@ -78,18 +79,34 @@
         <h1 class="text-[1.75rem] leading-tight font-extrabold tracking-tight text-slate-900">Painel de dados</h1>
         <p class="mt-1 text-[0.8125rem] text-slate-600">Números dos projetos da CITEC</p>
       </div>
-      {{-- Lista de seleção do sistema (partials/seletor-lista), não o <select> nativo; $set grava na URL
-           (#[Url]) e a volta do servidor troca o wire:key dos gráficos, que se redesenham. --}}
-      <div class="w-full sm:w-56">
-        <label for="filtro-semestre" class="sr-only">Semestre</label>
-        @include('partials.seletor-lista', [
-          'id' => 'filtro-semestre', 'rotulo' => 'Semestre',
-          'opcoes' => ['' => 'Todos os semestres'] + collect($semestres)->mapWithKeys(fn ($opcao) => [$opcao['id'] => $opcao['semestre'].($opcao['vigente'] ? ' (vigente)' : '')])->all(),
-          'atual' => $semestreFiltrado ? $semestre : '',
-          'acao' => fn ($valor) => "\$set('semestre', '{$valor}')",
-          'vazioEscolhido' => true,
-          'classe' => 'campo py-2 font-semibold',
-        ])
+      {{-- Filtro e exportar. Celular: a lista na largura toda (o "Todos os semestres" não cabe ao lado dos
+           botões) e Excel/PDF meio a meio embaixo; do sm em diante, tudo numa linha à direita. Lista de seleção
+           do sistema (partials/seletor-lista), não o <select> nativo; $set grava na URL (#[Url]) e a volta do
+           servidor troca o wire:key dos gráficos, que se redesenham, e o ?semestre= dos links de exportar. --}}
+      <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-stretch">
+        <div class="col-span-2 min-w-0 sm:w-56">
+          <label for="filtro-semestre" class="sr-only">Semestre</label>
+          @include('partials.seletor-lista', [
+            'id' => 'filtro-semestre', 'rotulo' => 'Semestre',
+            'opcoes' => ['' => 'Todos os semestres'] + collect($semestres)->mapWithKeys(fn ($opcao) => [$opcao['id'] => $opcao['semestre'].($opcao['vigente'] ? ' (vigente)' : '')])->all(),
+            'atual' => $semestreFiltrado ? $semestre : '',
+            'acao' => fn ($valor) => "\$set('semestre', '{$valor}')",
+            'vazioEscolhido' => true,
+            'classe' => 'campo py-2 font-semibold',
+          ])
+        </div>
+        @unless ($vazio)
+          {{-- Baixam direto (sem janela, como no quadro/Publicações): o painel não tem o que escolher além do formato. --}}
+          @foreach (['xlsx' => ['Excel', 'M4 3.5h8l3 3V16a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 4 16V4a.5.5 0 0 1 .5-.5ZM7 9.5h6M7 12h6M7 14.5h4'],
+                     'pdf' => ['PDF', 'M4 3.5h8l3 3V16a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 4 16V4a.5.5 0 0 1 .5-.5ZM7 10h6M7 12.5h6M7 15h3']] as $formato => [$rotuloFormato, $icone])
+            <a id="exportar-painel-{{ $formato }}" wire:key="exportar-painel-{{ $formato }}"
+               href="{{ route('painel-dados.exportar', array_filter(['formato' => $formato, 'semestre' => $semestreFiltrado ? $semestre : null])) }}"
+               aria-label="Exportar em {{ $rotuloFormato }} ({{ $escopo }})" class="botao-secundario py-2 sm:shrink-0 sm:px-3 sm:py-0">
+              <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $icone }}"/></svg>
+              {{ $rotuloFormato }}
+            </a>
+          @endforeach
+        @endunless
       </div>
     </div>
 
@@ -181,8 +198,8 @@
               </div>
             </div>
           @endif
-          @if ($numeros['semestreForaDaTaxa'])
-            <p id="nota-taxa" class="mt-3 text-xs text-slate-600">O semestre {{ $numeros['semestreForaDaTaxa'] }} (vigente) fica de fora até terminar.</p>
+          @if ($numeros['notaTaxa'])
+            <p id="nota-taxa" class="mt-3 text-xs text-slate-600">{{ $numeros['notaTaxa'] }}</p>
           @endif
         </section>
       </div>

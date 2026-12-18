@@ -97,6 +97,22 @@ class PublicacoesTest extends TestCase
         $this->assertSame([], $this->nomes($componente));
     }
 
+    // A tela mostra o nome do app como título (quando há): a busca também olha nele e a ordem é pelo título exibido.
+    public function test_busca_e_ordem_usam_o_nome_do_app_mostrado_como_titulo(): void
+    {
+        DB::table('projetos')->where('nome', 'Identifica foto')->update(['nome_app' => 'Ábaco']);
+        DB::table('projetos')->where('nome', 'Nosso Lar')->update(['nome_app' => '']);
+
+        $componente = Livewire::test(Publicacoes::class);
+        $this->assertSame(['Identifica foto', 'Frontend acessível p/ mulheres: formação técnica com WCAG', 'AgilPlack', 'Nosso Lar', 'Prof. I.A.'],
+            $this->nomes($componente));
+
+        $componente->set('q', 'ABACO');
+        $this->assertSame(['Identifica foto'], $this->nomes($componente));
+        $componente->set('q', 'identifica');
+        $this->assertSame(['Identifica foto'], $this->nomes($componente));
+    }
+
     public function test_editar_abre_a_linha_com_os_campos_em_branco_e_cancelar_fecha(): void
     {
         $projeto = $this->projetoChamado('Nosso Lar');
@@ -106,6 +122,21 @@ class PublicacoesTest extends TestCase
             ->assertSet('form', self::FORM_VAZIO)
             ->call('cancelar')
             ->assertSet('editando', null);
+    }
+
+    // 16/12/2026: o overflow-hidden da lista recortava a lista aberta dos seletores da linha em edição; e
+    // Cancelar/Salvar ficam lado a lado (Salvar depois), não mais um embaixo do outro no computador.
+    public function test_linha_em_edicao_nao_recorta_os_seletores_e_poe_cancelar_ao_lado_de_salvar(): void
+    {
+        $html = $this->editar($this->projetoChamado('Nosso Lar'))->html();
+
+        $this->assertDoesNotMatchRegularExpression('/<div class="[^"]*overflow-hidden[^"]*">\s*<div aria-hidden="true"/', $html);
+        $this->assertMatchesRegularExpression('/<div class="flex gap-2 [^"]*">\s*<button type="button" wire:click="cancelar"[^>]*>Cancelar<\/button>\s*<button type="submit"[^>]*>Salvar<\/button>/', $html);
+        $this->assertStringNotContainsString('lg:flex-col', $html);
+        // No computador os botões ficam na última coluna da grade, na mesma linha dos seletores (um rótulo
+        // invisível os põe na altura dos campos), e não numa faixa própria embaixo.
+        $this->assertMatchesRegularExpression('/<div class="[^"]*lg:col-span-1[^"]*">\s*<span aria-hidden="true" class="rotulo-campo invisible[^"]*">&nbsp;<\/span>\s*<div class="flex gap-2 /', $html);
+        $this->assertStringNotContainsString('lg:col-span-full', $html);
     }
 
     public function test_salvar_cria_a_linha_de_publicacao(): void

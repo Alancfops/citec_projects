@@ -1,14 +1,11 @@
-{{-- Abaixo do título da janela do projeto (quadro e Publicações): o nome do app em selo (o texto quebra, até
-     120 caracteres, em vez de estourar a janela) e a barra das etapas. --}}
+{{-- Abaixo do título da janela do projeto (quadro e Publicações). Com nome_app, o título é o app e aqui vem o
+     nome do projeto inteiro, sem truncar; depois, a barra das etapas. --}}
 @php
   $atual = $projeto->etapaAtual();
   $concluidas = $projeto->etapasConcluidas();
 @endphp
 @if (filled($projeto->nome_app))
-  <p id="painel-nome-app" class="mt-2 inline-flex max-w-full items-start gap-1.5 rounded-md bg-primary-50 px-2 py-1 text-[0.8125rem] leading-snug font-bold text-primary-700">
-    <svg aria-hidden="true" class="mt-0.5 size-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.8"/><path d="M7 12.25h2" stroke-linecap="round"/></svg>
-    <span class="min-w-0 break-words"><span class="font-semibold">App:</span> {{ $projeto->nome_app }}</span>
-  </p>
+  <p id="painel-nome-projeto" class="mt-1 text-[0.9375rem] leading-snug text-pretty break-words text-slate-600"><span class="sr-only">— </span>{{ $projeto->nome }}</p>
 @endif
 
 <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">

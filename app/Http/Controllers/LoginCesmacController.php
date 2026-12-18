@@ -31,7 +31,10 @@ class LoginCesmacController extends Controller
 
         $estado = Str::random(40);
         $verificador = SsoCesmac::novoVerificador();
-        $request->session()->put([SsoCesmac::SESSAO_ESTADO => $estado, SsoCesmac::SESSAO_VERIFICADOR => $verificador]);
+        $request->session()->put([
+            SsoCesmac::SESSAO_ESTADO => $estado, SsoCesmac::SESSAO_VERIFICADOR => $verificador,
+            SsoCesmac::SESSAO_LEMBRAR => $request->boolean('lembrar'),
+        ]);
 
         return redirect()->away($sso->urlDeAutorizacao($estado, $verificador));
     }
@@ -46,6 +49,7 @@ class LoginCesmacController extends Controller
         // na conta dele, ou trocar um código que não é dele).
         $esperado = $request->session()->pull(SsoCesmac::SESSAO_ESTADO);
         $verificador = $request->session()->pull(SsoCesmac::SESSAO_VERIFICADOR);
+        $lembrar = (bool) $request->session()->pull(SsoCesmac::SESSAO_LEMBRAR, false);
         $recebido = $request->query('state');
         $codigo = $request->query('code');
 
@@ -67,14 +71,14 @@ class LoginCesmacController extends Controller
         }
 
         try {
-            $login = $sso->loginDoCodigo($codigo, $verificador);
+            $logins = $sso->loginsDoCodigo($codigo, $verificador);
         } catch (SsoCesmacFalhou $erro) {
             return $this->falhou('SSO CESMAC: '.$erro->getMessage());
         }
 
-        $usuario = Usuario::porLoginCesmac($login);
+        $usuario = Usuario::porAlgumLoginCesmac($logins);
         if (! $usuario) {
-            Log::info('SSO CESMAC: login sem conta no gerenciador', ['login' => Usuario::normalizarLoginCesmac($login)]);
+            Log::info('SSO CESMAC: login sem conta no gerenciador', ['logins' => array_map(Usuario::normalizarLoginCesmac(...), $logins)]);
 
             return $this->voltarAoLogin(self::SEM_ACESSO);
         }
@@ -82,7 +86,7 @@ class LoginCesmacController extends Controller
             return $this->voltarAoLogin(self::DESATIVADA);
         }
 
-        SsoCesmac::abrirSessao($usuario, $request);
+        SsoCesmac::abrirSessao($usuario, $request, $lembrar);
 
         return redirect()->intended(route('raiz'));
     }

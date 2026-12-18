@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // "Lembrar de mim": o cookie vale 30 dias (em minutos; o padrão do Laravel seria 400 dias).
+            'remember' => 60 * 24 * 30,
         ],
     ],
 

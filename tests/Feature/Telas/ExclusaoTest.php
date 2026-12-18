@@ -21,9 +21,17 @@ class ExclusaoTest extends TestCase
     public function test_painel_do_projeto_tem_botao_de_excluir_com_confirmacao(): void
     {
         $projeto = $this->projetoChamado('Biomedcells 2.0');
-        $botao = $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '[role=dialog] button[wire\:click=excluir]', 1, '/Excluir projeto/');
+        $botao = $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '#painel-rodape button[wire\:click=excluir]', 1);
+        $this->assertSame('Excluir projeto', $botao->attr('aria-label'));
+        $this->assertSame('Excluir projeto', $botao->attr('title'));
+        $this->assertStringContainsString('botao-perigo', $botao->attr('class')); // contorno vermelho, só a lixeira
+        $this->assertSame('', trim($botao->text()));
+        $this->assertSame('Excluir projeto?', $botao->attr('data-confirmar-titulo'));
+        $this->assertSame('Excluir projeto', $botao->attr('data-confirmar-botao'));
         $this->assertNotNull($botao->attr('data-confirmar-perigo'));
         $this->assertStringContainsString('Biomedcells 2.0', $botao->attr('data-confirmar'));
+        // Logo depois do Editar, lado a lado.
+        $this->assertSeletor($this->get("/?projeto={$projeto->id}")->getContent(), '#painel-rodape > button[wire\\:click=editar] + button[wire\\:click=excluir]', 1);
     }
 
     public function test_excluir_apaga_o_projeto_as_etapas_e_os_anexos(): void

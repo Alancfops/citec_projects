@@ -22,15 +22,16 @@
   </div>
   @endif
 
-  <h3 class="line-clamp-3 text-xs leading-[1.55] font-extrabold text-slate-900 2xl:text-[0.8125rem]">{{ $projeto->nome }}</h3>
-  {{-- Fora do h3: o arrasto para "Concluídos" lê o nome do projeto do h3. --}}
-  @include('projetos.nome-app', ['projeto' => $projeto, 'classe' => 'mt-1 text-[0.6875rem]'])
+  <h3 class="line-clamp-3 text-xs leading-[1.55] font-extrabold text-slate-900 2xl:text-[0.8125rem]">{{ $projeto->nome_app ?: $projeto->nome }}</h3>
+  {{-- Fora do h3: o arrasto para "Concluídos" lê o título (app ou projeto) do h3. --}}
+  @include('projetos.descricao-projeto', ['projeto' => $projeto, 'classe' => 'mt-1 text-[0.6875rem] leading-snug'])
   @if ($completo)
   @if ($projeto->quadro_origem_id)
     <div class="mt-1">@include('projetos.selo-origem', ['projeto' => $projeto])</div>
   @endif
-  @if (filled($projeto->professor_cliente))
-    <p class="mt-2 truncate text-[0.6875rem] text-slate-600">{{ $projeto->professor_cliente }}</p>
+  @if (filled($projeto->professores_texto))
+    {{-- Como os devs: todos os nomes no título, já que a linha corta com "…". --}}
+    <p data-professores class="mt-2 truncate text-[0.6875rem] text-slate-600" title="{{ $projeto->professores_texto }}">{{ $projeto->professores_texto }}</p>
   @endif
   @if (filled($projeto->curso_setor_solicitante))
     <p class="mt-0.5 truncate text-[0.625rem] text-slate-600">{{ $projeto->curso_setor_solicitante }}</p>

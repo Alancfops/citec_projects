@@ -314,7 +314,7 @@ class NomeAppTest extends TestCase
         $this->assertSeletor($html, 'label[for=nome_app]', 1, 'Nome do app');
         $this->assertSeletor($html, '#nome_app_ajuda', 1, 'Nome curto do app. Serve para juntar o projeto com outras planilhas.');
         $this->assertLessThan(strpos($html, 'id="nome_app"'), strpos($html, 'id="nome"'), 'nome antes do app');
-        $this->assertLessThan(strpos($html, 'id="professor_cliente"'), strpos($html, 'id="nome_app"'), 'app logo depois do nome');
+        $this->assertLessThan(strpos($html, 'id="professores_texto"'), strpos($html, 'id="nome_app"'), 'app logo depois do nome');
     }
 
     public function test_formulario_mostra_o_erro_do_app_e_do_nome_no_campo(): void
@@ -331,35 +331,74 @@ class NomeAppTest extends TestCase
         }
     }
 
-    public function test_quadro_mostra_o_nome_do_app_na_tabela_no_kanban_e_na_janela(): void
+    // Com nome_app, o app vira o título e o nome do projeto (o título longo do TCC) vira a descrição embaixo,
+    // dentro do mesmo link; sem nome_app, o nome do projeto continua sendo o título e não há descrição.
+    public function test_tabela_inverte_titulo_e_descricao_so_quando_ha_nome_app(): void
     {
         $quadro = $this->quadro();
         $com = $this->criar(self::SENIOR, ['nome_app' => 'Sênior teste funcional']);
         $sem = $this->criar('Projeto sem app');
 
-        $tabela = $this->html(route('quadros.show', ['quadro' => $quadro, 'q' => 'senior']));
-        $this->assertSeletor($tabela, "#linha-projeto-{$com->id} [data-nome-app]", 1, '/Sênior teste funcional/');
-        $tabela = $this->html(route('quadros.show', ['quadro' => $quadro, 'q' => 'sem app']));
-        $this->assertSeletor($tabela, "#linha-projeto-{$sem->id} [data-nome-app]", 0);
+        $tabela = $this->html(route('quadros.show', ['quadro' => $quadro]));
+        $linha = $this->assertSeletor($tabela, "#linha-projeto-{$com->id}", 1);
+        $this->assertSame('Sênior teste funcional', trim($linha->filter('span > span')->first()->text()), 'o app é o título');
+        $descricao = $this->assertSeletor($tabela, "#linha-projeto-{$com->id} [data-nome-projeto]", 1);
+        $this->assertSame(self::SENIOR, $descricao->attr('title'));
+        $this->assertSame('— '.self::SENIOR, trim($descricao->text()), 'o nome acessível leva "App — Projeto"');
+        $this->assertLessThan(strpos($tabela, self::SENIOR, strpos($tabela, "id=\"linha-projeto-{$com->id}\"")),
+            strpos($tabela, 'Sênior teste funcional', strpos($tabela, "id=\"linha-projeto-{$com->id}\"")), 'app antes do projeto');
 
-        $kanban = $this->html(route('quadros.show', ['quadro' => $quadro, 'visao' => 'etapas']));
-        $cartao = $this->assertSeletor($kanban, "#cartao-projeto-{$com->id} [data-nome-app]", 1, '/Sênior teste funcional/');
-        $this->assertSame('App: Sênior teste funcional', $cartao->attr('title'));
-        $this->assertSame(self::SENIOR, trim($this->assertSeletor($kanban, "#cartao-projeto-{$com->id} h3", 1)->text()), 'o app fica fora do h3');
-        $this->assertSeletor($kanban, "#cartao-projeto-{$sem->id} [data-nome-app]", 0);
-
-        $janela = $this->html(route('quadros.show', ['quadro' => $quadro, 'projeto' => $com->id]));
-        $this->assertSeletor($janela, '#painel-titulo', 1, self::SENIOR);
-        $this->assertSeletor($janela, '#painel-nome-app', 1, 'App: Sênior teste funcional');
-        $this->assertSeletor($this->html(route('quadros.show', ['quadro' => $quadro, 'projeto' => $sem->id])), '#painel-nome-app', 0);
+        $this->assertSame('Projeto sem app', trim($this->assertSeletor($tabela, "#linha-projeto-{$sem->id}", 1)->filter('span > span')->first()->text()));
+        $this->assertSeletor($tabela, "#linha-projeto-{$sem->id} [data-nome-projeto]", 0);
     }
 
-    public function test_busca_geral_e_apresentacao_mostram_o_nome_do_app(): void
+    public function test_kanban_e_janela_mostram_o_app_como_titulo_e_o_projeto_abaixo(): void
     {
-        $com = $this->criar(self::SENIOR, ['nome_app' => 'Fotozap Sênior']);
+        $quadro = $this->quadro();
+        $com = $this->criar(self::SENIOR, ['nome_app' => 'Sênior teste funcional']);
+        $sem = $this->criar('Projeto sem app');
+
+        $kanban = $this->html(route('quadros.show', ['quadro' => $quadro, 'visao' => 'etapas']));
+        $this->assertSeletor($kanban, "#cartao-projeto-{$com->id} h3", 1, 'Sênior teste funcional');
+        $this->assertSeletor($kanban, "#cartao-projeto-{$com->id} [data-nome-projeto]", 1, '— '.self::SENIOR);
+        $this->assertSeletor($kanban, "#cartao-projeto-{$sem->id} h3", 1, 'Projeto sem app');
+        $this->assertSeletor($kanban, "#cartao-projeto-{$sem->id} [data-nome-projeto]", 0);
+
+        $janela = $this->html(route('quadros.show', ['quadro' => $quadro, 'projeto' => $com->id]));
+        $this->assertSeletor($janela, '#painel-titulo', 1, 'Sênior teste funcional');
+        $this->assertSeletor($janela, '#painel-nome-projeto', 1, '— '.self::SENIOR);
+        $this->assertSeletor($janela, '[role=dialog][aria-labelledby="painel-titulo painel-nome-projeto"]', 1);
+
+        $janela = $this->html(route('quadros.show', ['quadro' => $quadro, 'projeto' => $sem->id]));
+        $this->assertSeletor($janela, '#painel-titulo', 1, 'Projeto sem app');
+        $this->assertSeletor($janela, '#painel-nome-projeto', 0);
+        $this->assertSeletor($janela, '[role=dialog][aria-labelledby=painel-titulo]', 1);
+    }
+
+    public function test_busca_e_publicacoes_mostram_o_app_como_titulo(): void
+    {
+        $this->criar(self::SENIOR, ['nome_app' => 'Fotozap Sênior']);
 
         $busca = $this->html(route('quadros.show', ['quadro' => $this->quadro(), 'painel' => 'busca', 'busca' => 'fotozap']));
-        $this->assertSeletor($busca, '#resultados li [data-nome-app]', 1, '/Fotozap Sênior/');
+        $this->assertSeletor($busca, '#resultados li strong', 1, 'Fotozap Sênior');
+        $this->assertSeletor($busca, '#resultados li [data-nome-projeto]', 1, '— '.self::SENIOR);
+
+        $nossoLar = $this->projetoChamado('Nosso Lar');
+        $nossoLar->forceFill(['nome_app' => 'Lar App'])->save();
+        $publicacoes = $this->html(route('publicacoes'));
+        $this->assertSeletor($publicacoes, "#publicacao-{$nossoLar->id}-nome a", 1, '/^\s*Lar App\s+—\s+Nosso Lar\s*$/');
+        $this->assertSeletor($publicacoes, "#publicacao-{$nossoLar->id}-nome [data-nome-projeto]", 1, '— Nosso Lar');
+        $agil = $this->projetoChamado('AgilPlack');
+        $this->assertSeletor($publicacoes, "#publicacao-{$agil->id}-nome a", 1, 'AgilPlack');
+
+        $janela = $this->html(route('publicacoes', ['projeto' => $nossoLar->id]));
+        $this->assertSeletor($janela, '#painel-titulo', 1, 'Lar App');
+        $this->assertSeletor($janela, '#painel-nome-projeto', 1, '— Nosso Lar');
+    }
+
+    public function test_apresentacao_mostra_o_nome_do_app(): void
+    {
+        $this->criar(self::SENIOR, ['nome_app' => 'Fotozap Sênior']);
 
         $mural = $this->html(route('quadros.apresentacao', $this->quadro()));
         $this->assertSeletor($mural, '[data-cartao] [data-app]', 1, '/Fotozap Sênior/');

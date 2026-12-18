@@ -21,7 +21,7 @@
     @include('partials.head-comum')
   </head>
 
-  <body class="grid min-h-dvh place-items-center bg-slate-50 px-4 font-sans text-slate-900 antialiased">
+  <body class="grid min-h-dvh place-items-center bg-fundo px-4 font-sans text-slate-900 antialiased">
     <main class="w-full max-w-[28rem] rounded-lg border border-slate-200 bg-white p-6 text-center shadow-[var(--shadow-cartao)] sm:p-8">
       <span class="sobretitulo">Sem acesso</span>
       <h1 class="mt-1 text-xl font-extrabold tracking-tight text-slate-900">

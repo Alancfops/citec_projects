@@ -24,8 +24,9 @@
   ];
   $opcaoFormato = 'relative flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 px-3.5 py-3 text-slate-700 hover:border-primary-300 has-checked:border-primary has-checked:bg-primary-50 has-checked:text-primary-700 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
 
-  // Colunas da tabela (computador). No celular cada projeto é um cartão com as mesmas informações.
-  $colunas = 'lg:grid-cols-[minmax(0,1.7fr)_4.75rem_repeat(4,minmax(0,1fr))_5.5rem]';
+  // Colunas da tabela (computador). No celular cada projeto é um cartão com as mesmas informações. A última
+  // coluna cabe Cancelar e Salvar lado a lado na linha em edição; fora dela leva só o "Editar", à direita.
+  $colunas = 'lg:grid-cols-[minmax(0,1.7fr)_4.75rem_repeat(4,minmax(0,1fr))_11rem]';
   $campos = [...Publicacao::PLATAFORMAS, 'registro' => 'Registro'];
 @endphp
 {{-- Publicações (App\Livewire\Publicacoes, só CITEC): os projetos concluídos de todos os semestres e como cada
@@ -173,8 +174,10 @@
           @endif
         </div>
       @else
-        <div class="space-y-3 lg:space-y-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-slate-200 lg:bg-white">
-          <div aria-hidden="true" class="hidden border-b border-slate-200 bg-slate-100 px-5 py-3 text-[0.6875rem] font-bold tracking-wide text-slate-600 uppercase lg:grid lg:gap-4 {{ $colunas }}">
+        {{-- Sem overflow-hidden aqui: ele recortava a lista aberta dos seletores da linha em edição. O arredondamento
+             vem do cabeçalho (cantos de cima) e da última linha (cantos de baixo), 1px menor por causa da borda. --}}
+        <div class="space-y-3 lg:space-y-0 lg:rounded-lg lg:border lg:border-slate-200 lg:bg-white">
+          <div aria-hidden="true" class="hidden rounded-t-[calc(var(--radius-lg)-1px)] border-b border-slate-200 bg-slate-100 px-5 py-3 text-[0.6875rem] font-bold tracking-wide text-slate-600 uppercase lg:grid lg:gap-4 {{ $colunas }}">
             <span>Projeto</span><span>Semestre</span>
             @foreach ($campos as $rotulo)<span>{{ $rotulo }}</span>@endforeach
             <span></span>
@@ -186,11 +189,11 @@
               $emEdicao = $editando === $projeto->id;
             @endphp
             <article id="publicacao-{{ $projeto->id }}" wire:key="publicacao-{{ $projeto->id }}" aria-labelledby="publicacao-{{ $projeto->id }}-nome"
-                     class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-4 lg:items-start lg:rounded-none lg:border-0 lg:border-b lg:px-5 lg:py-3.5 lg:last:border-b-0 {{ $colunas }} {{ $emEdicao ? 'border-primary-300 bg-primary-50 shadow-[inset_3px_0_0_var(--color-primary)]' : 'border-slate-200 bg-white' }}">
+                     class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-4 lg:items-start lg:rounded-none lg:border-0 lg:border-b lg:px-5 lg:py-3.5 lg:last:rounded-b-[calc(var(--radius-lg)-1px)] lg:last:border-b-0 {{ $colunas }} {{ $emEdicao ? 'border-primary-300 bg-primary-50 shadow-[inset_3px_0_0_var(--color-primary)]' : 'border-slate-200 bg-white' }}">
               <div class="col-span-2 flex min-w-0 items-start justify-between gap-3 lg:contents">
                 <h2 id="publicacao-{{ $projeto->id }}-nome" class="min-w-0 text-sm leading-snug font-bold lg:pt-0.5">
                   <a href="{{ route('publicacoes', [...$parametros, ...$paginaAtual, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
-                     aria-haspopup="dialog" class="text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $projeto->nome }}</a>
+                     aria-haspopup="dialog" class="text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ $projeto->nome_app ?: $projeto->nome }}@include('projetos.descricao-projeto', ['projeto' => $projeto, 'classe' => 'mt-0.5 text-xs leading-snug'])</a>
                 </h2>
                 <p class="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-slate-600 tabular-nums lg:self-start lg:justify-self-start lg:border-0 lg:bg-transparent lg:px-0 lg:text-[0.8125rem] lg:font-semibold lg:text-slate-700">
                   <span class="sr-only">Semestre </span>{{ $projeto->quadro->semestre }}
@@ -198,8 +201,10 @@
               </div>
 
               @if ($emEdicao)
-                {{-- Edição da linha: no computador os campos ficam embaixo das colunas de mesmo nome. --}}
-                <form wire:submit="salvar" class="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-[repeat(4,minmax(0,1fr))_5.5rem] lg:gap-4"
+                {{-- Edição da linha: no computador os campos ficam embaixo das colunas de mesmo nome e Cancelar/Salvar
+                     na última coluna, na altura dos seletores (um rótulo invisível ocupa o lugar do rótulo dos campos).
+                     Motivo/número que aparecem embaixo de um seletor só esticam a própria célula. --}}
+                <form wire:submit="salvar" class="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-[repeat(4,minmax(0,1fr))_11rem] lg:items-start lg:gap-4"
                       x-init="$nextTick(() => $el.querySelector('button')?.focus())">
                   @foreach ($campos as $campo => $rotuloCampo)
                     @php
@@ -243,9 +248,12 @@
                     </div>
                   @endforeach
 
-                  <div class="flex gap-2 sm:col-span-2 sm:justify-end lg:col-span-1 lg:flex-col lg:gap-1.5 lg:pt-[1.375rem]">
-                    <button type="button" wire:click="cancelar" class="botao-secundario flex-1 cursor-pointer py-2 sm:flex-none lg:px-2">Cancelar</button>
-                    <button type="submit" wire:loading.attr="disabled" wire:target="salvar" class="botao-acao flex-1 cursor-pointer sm:flex-none lg:px-2">Salvar</button>
+                  <div class="sm:col-span-2 lg:col-span-1 lg:space-y-1.5">
+                    <span aria-hidden="true" class="rotulo-campo invisible hidden lg:block">&nbsp;</span>
+                    <div class="flex gap-2 sm:justify-end lg:justify-stretch">
+                      <button type="button" wire:click="cancelar" class="botao-secundario flex-1 cursor-pointer py-2 sm:min-w-28 sm:flex-none lg:min-w-0 lg:flex-1 lg:px-2 lg:text-[0.8125rem]/5">Cancelar</button>
+                      <button type="submit" wire:loading.attr="disabled" wire:target="salvar" class="botao-acao flex-1 cursor-pointer border border-transparent sm:min-w-28 sm:flex-none lg:min-w-0 lg:flex-1 lg:px-2 lg:text-[0.8125rem]/5">Salvar</button>
+                    </div>
                   </div>
                 </form>
               @else
@@ -264,7 +272,7 @@
                   <button type="button" id="editar-publicacao-{{ $projeto->id }}" wire:click="editar({{ $projeto->id }})" x-on:click="voltar = {{ $projeto->id }}"
                           x-init="if (voltar === {{ $projeto->id }}) { voltar = null; $nextTick(() => $el.focus()) }"
                           aria-label="Editar publicação de {{ $projeto->nome }}"
-                          class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto lg:w-full">
+                          class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[0.8125rem] font-semibold text-slate-700 hover:border-primary-300 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto">
                     <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/></svg>
                     Editar
                   </button>
@@ -288,7 +296,7 @@
          x-data x-init="$nextTick(() => $refs.fechar.focus({ preventScroll: true }))"
          x-on:keydown.escape.window="$wire.fecharPainel()">
       <div class="absolute inset-0 bg-slate-950/50" wire:click="fecharPainel" aria-hidden="true"></div>
-      <aside id="painel-publicacao" role="dialog" aria-modal="true" aria-labelledby="painel-titulo"
+      <aside id="painel-publicacao" role="dialog" aria-modal="true" aria-labelledby="painel-titulo{{ filled($aberto->nome_app) ? ' painel-nome-projeto' : '' }}"
              class="relative flex w-full flex-col overflow-y-auto overscroll-contain bg-slate-50 shadow-[0_24px_64px_rgba(15,23,43,0.25)] sm:max-h-[calc(100dvh-3rem)] sm:max-w-5xl sm:rounded-lg sm:border sm:border-slate-200">
         <div class="border-b border-slate-200 bg-white px-6 pt-5 pb-4 sm:px-7">
           <div class="flex items-start justify-between gap-4">
@@ -301,7 +309,7 @@
             </button>
           </div>
 
-          <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $aberto->nome }}</h2>
+          <h2 id="painel-titulo" class="mt-1 text-xl leading-snug font-extrabold tracking-tight text-balance break-words text-slate-900 sm:text-[1.4rem]">{{ $aberto->nome_app ?: $aberto->nome }}</h2>
           @include('projetos.detalhe-resumo', ['projeto' => $aberto])
         </div>
 

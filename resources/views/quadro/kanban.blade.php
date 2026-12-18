@@ -1,4 +1,5 @@
-{{-- Visão "Etapas": uma coluna por etapa atual. O quadro tem a altura dos cartões, no máximo o resto da tela (no celular,
+{{-- Visão "Etapas": uma coluna por etapa atual. No celular as colunas deslizam de lado (o dedo em cima de um cartão
+     também: a lista só segura a rolagem vertical) e as pílulas acima levam a cada etapa. O quadro tem a altura dos cartões, no máximo o resto da tela (no celular,
      uma altura fixa) e cada coluna rola por dentro (cabeçalho com a contagem sempre visível), então uma etapa com muitos projetos não estica a
      página. Arrastar o cartão para outra coluna move o projeto (mesma regra da trilha do projeto); o
      "+" logo abaixo dos cartões abre o projeto novo já naquela etapa. Clicar no nome da etapa a expande (drill-down). --}}
@@ -7,6 +8,9 @@
   $expandida = $this->coluna;
   $url = fn (string $chave) => route('quadros.show', ['quadro' => $quadro, ...collect($filtros)->except('coluna')->all(), ...($chave !== '' ? ['coluna' => $chave] : [])]);
 @endphp
+@unless ($expandida)
+  @include('partials.etapas-kanban-celular', ['colunas' => $colunas])
+@endunless
 <div id="kanban" class="{{ $expandida ? 'px-4 pb-6 md:px-8' : 'flex h-[max(26rem,calc(100dvh-24rem))] md:h-auto md:min-h-60 md:flex-initial snap-x scroll-px-4 gap-3 overflow-x-auto [scrollbar-width:thin] px-4 pb-6 md:scroll-px-8 md:px-8 xl:grid xl:grid-cols-[repeat(var(--colunas-kanban),minmax(0,1fr))] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-visible' }}"
      @unless ($expandida) style="--colunas-kanban: {{ count($colunas) }}" @endunless>
   @if ($expandida)
@@ -14,16 +18,21 @@
   @endif
   @foreach ($expandida ? [$expandida => $colunas[$expandida]] : $colunas as $chave => $coluna)
     @php $final = $coluna['numero'] === null; @endphp
-    <section data-coluna-kanban="{{ $chave }}" wire:key="kanban-{{ $chave }}" aria-labelledby="titulo-kanban-{{ $chave }}"
-             class="flex min-w-0 flex-col rounded-lg bg-slate-100 {{ $expandida ? '' : 'h-full w-[17rem] shrink-0 snap-start xl:w-auto' }}">
+    <section id="coluna-kanban-{{ $chave }}" data-coluna-kanban="{{ $chave }}" wire:key="kanban-{{ $chave }}" aria-labelledby="titulo-kanban-{{ $chave }}"
+             class="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-100 dark:border-transparent {{ $expandida ? '' : 'h-full w-[17rem] shrink-0 snap-start xl:w-auto' }}">
       @include('partials.cabecalho-coluna', ['idTitulo' => "titulo-kanban-{$chave}", 'href' => $url($chave)])
 
       <div data-lista data-destino="{{ $chave }}" tabindex="-1"
-           class="relative gap-2.5 px-2 pb-2 {{ $expandida ? 'grid items-start sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin]' }}"
+           class="relative gap-2.5 px-2 pb-2 {{ $expandida ? 'grid items-start sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain [scrollbar-width:thin]' }}"
            x-data
            @can('mudar_etapas')
+           {{-- Segurar o cartão no celular abriria o menu do link (ou a seleção de texto) em vez de pegá-lo. --}}
+           x-on:contextmenu="$event.target.closest('[data-projeto-id]') && matchMedia('(pointer: coarse)').matches && $event.preventDefault()"
            x-init="window.Sortable?.create($el, {
              group: 'kanban-{{ $quadro->id }}', sort: false, animation: 150, forceFallback: true, fallbackTolerance: 6,
+             {{-- No toque, só pressionar e segurar pega o cartão: deslizar o dedo antes disso rola o quadro. Mouse, como antes. --}}
+             delay: 300, delayOnTouchOnly: true, touchStartThreshold: 8,
+             onChoose: (evento) => { if (evento.originalEvent?.pointerType === 'touch' || evento.originalEvent?.touches) navigator.vibrate?.(12); },
              draggable: '[data-projeto-id]', ghostClass: 'opacity-40',
              onAdd: (evento) => {
                evento.from.insertBefore(evento.item, evento.from.children[evento.oldIndex] ?? null);

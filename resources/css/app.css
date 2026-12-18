@@ -38,6 +38,12 @@
   --color-accent-800: #854d0e;
   --color-accent-900: #713f12;
 
+  /* Fundo geral da página no tema claro: cinza-azulado (pedido do usuário em 16/12/2026, o branco cansava a vista).
+     Cartões, tabelas e painéis seguem brancos com borda slate-200 por cima dele. Só o fundo da página usa este
+     token; campos, cabeçalhos de tabela e hovers seguem no slate-50. Texto direto nele: slate-600 ou mais escuro
+     (slate-500 fica em 4,2:1, abaixo do AA). */
+  --color-fundo: #eef1f5;
+
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
@@ -250,6 +256,20 @@ html:has([data-trava-rolagem]) {
   .botao-cesmac, .botao-cesmac:active { transition: none; transform: none; }
 }
 
+/* Kanban no toque: segurar o cartão pega ele (delay do Sortable), então sem o menu/seleção do iOS ao segurar o
+   link, e um contorno azul avisa que ele foi pego. O mouse continua como antes. */
+@media (pointer: coarse) {
+  #kanban [data-projeto-id] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #kanban .sortable-chosen {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
 /* Alpine: esconde o que tem x-cloak até o Alpine iniciar (evita a telinha piscar ao carregar). */
 [x-cloak] {
   display: none !important;
@@ -345,6 +365,7 @@ html:has([data-trava-rolagem]) {
 
   /* Modo escuro da "Paleta sugerida": página #111827, cartões #1F2937, colunas #182230, bordas
      #374151, texto #F1F5F9, texto secundário #CBD5E1, azul #60A5FA, amarelo igual. */
+  --color-fundo: #111827;
   --color-slate-50: #111827;
   --color-slate-100: #182230;
   --color-slate-200: #374151;

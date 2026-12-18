@@ -17,7 +17,7 @@
     @include('partials.head-comum')
   </head>
 
-  <body class="h-dvh overflow-hidden bg-slate-50 font-sans text-slate-900 antialiased">
+  <body class="h-dvh overflow-hidden bg-fundo font-sans text-slate-900 antialiased">
     {{ $slot }}
     @livewireScripts
   </body>

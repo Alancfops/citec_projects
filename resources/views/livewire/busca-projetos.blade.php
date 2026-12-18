@@ -76,10 +76,10 @@
             <a href="{{ route('quadros.show', ['quadro' => $projeto->quadro, 'projeto' => $projeto->id]) }}" wire:click.prevent="abrir({{ $projeto->id }})"
                class="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-primary hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <span class="flex min-w-0 flex-1 flex-col gap-1">
-                <strong class="line-clamp-2 text-sm leading-snug text-slate-900">{{ $projeto->nome }}</strong>
-                @include('projetos.nome-app', ['projeto' => $projeto, 'classe' => 'text-xs'])
+                <strong class="line-clamp-2 text-sm leading-snug text-slate-900">{{ $projeto->nome_app ?: $projeto->nome }}</strong>
+                @include('projetos.descricao-projeto', ['projeto' => $projeto, 'classe' => 'text-xs leading-snug'])
                 <small class="truncate text-xs text-slate-600">
-                  {{ collect([$projeto->professor_cliente, filled($projeto->devs_texto) ? "Dev: {$projeto->devs_texto}" : null])->filter()->implode(' · ') ?: 'Sem professor nem dev' }}
+                  {{ collect([$projeto->professores_texto, filled($projeto->devs_texto) ? "Dev: {$projeto->devs_texto}" : null])->filter()->implode(' · ') ?: 'Sem professor nem dev' }}
                 </small>
                 <span class="self-start">@include('projetos.selo-origem', ['projeto' => $projeto])</span>
               </span>

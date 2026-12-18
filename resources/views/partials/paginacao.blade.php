@@ -24,7 +24,7 @@
       @foreach (\App\Support\Paginas::visiveis($atual, $paginador->lastPage()) as $pagina)
         <li class="hidden sm:block">
           @if ($pagina === \App\Support\Paginas::SALTO)
-            <span class="px-1 text-sm text-slate-500" aria-hidden="true">…</span>
+            <span class="px-1 text-sm text-slate-600" aria-hidden="true">…</span>
           @elseif ($pagina === $atual)
             <span class="{{ $botao }} border-primary bg-primary text-white" aria-current="page"><span class="sr-only">Página </span>{{ $pagina }}</span>
           @else

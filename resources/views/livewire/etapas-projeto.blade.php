@@ -3,8 +3,7 @@
   // Só uma etapa falta concluir (e o status não está travado em "não finalizado"): concluí-la conclui o projeto.
   $faltando = $etapas->reject->concluida();
   $ultimaQueFalta = $faltando->count() === 1 && $projeto->status !== 'nao_finalizado' ? $faltando->first() : null;
-  // Etapas que a conta pode mudar (cada equipe mexe nas suas); nas outras, só o estado.
-  $liberadas = collect(\App\Models\Etapa::NOMES)->filter(fn ($nome) => Gate::allows('mudar-etapa', $nome))->all();
+  // $estadosPermitidos (do componente): as etapas que a conta pode mudar e para quais estados; nas outras, só o estado.
 @endphp
 <div class="min-w-0">
   {{-- Lista compacta com troca rápida de estado (a barra de progresso fica na faixa da janela). --}}
@@ -20,8 +19,9 @@
           <div class="flex items-center gap-2.5">
             <span class="size-2.5 shrink-0 rounded-full {{ \App\Support\Cores::ponto($etapa->estado) }}" aria-hidden="true"></span>
             <span class="nome-etapa min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{{ $etapa->rotuloNome() }}</span>
-            @if (in_array($etapa->nome, $liberadas, true))
+            @if (isset($estadosPermitidos[$etapa->id]))
               @include('etapas.seletor', ['etapa' => $etapa, 'erro' => $erro, 'largura' => 'w-40', 'paraCima' => $loop->remaining < 2,
+                'opcoes' => $estadosPermitidos[$etapa->id],
                 'confirmarConclusao' => $etapa->is($ultimaQueFalta) ? "Com esta etapa, todas ficam concluídas e \u{201C}{$projeto->nome}\u{201D} vai para Concluídos." : null])
             @else
               {{-- Sem permissão de mudar: só o estado, na mesma pílula. --}}

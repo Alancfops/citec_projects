@@ -190,6 +190,26 @@ class UsuarioTest extends TestCase
         $this->assertNull(Usuario::porLoginCesmac(null));
     }
 
+    // O login CESMAC costuma ser o e-mail institucional: "alan.farias@cesmac.edu.br" e "alan.farias" são o mesmo.
+    public function test_email_cesmac_vira_so_o_login_antes_do_arroba(): void
+    {
+        $this->assertSame('alan.farias', Usuario::normalizarLoginCesmac(' Alan.Farias@CESMAC.edu.br '));
+        $this->assertSame('alan.farias', Usuario::normalizarLoginCesmac('alan.farias'));
+
+        $ana = Usuario::porEmail('ana.souza@cesmac.edu.br');
+        $ana->update(['login_cesmac' => 'Ana.Souza@cesmac.edu.br']);
+        $this->assertSame('ana.souza', $ana->fresh()->login_cesmac);
+        $this->assertTrue($ana->is(Usuario::porLoginCesmac('ana.souza@Cesmac.edu.br')));
+    }
+
+    public function test_email_de_outro_dominio_continua_login_invalido(): void
+    {
+        foreach (['alan.farias@gmail.com', 'alan@cesmac.edu.br.evil.com', 'alan@aluno.cesmac.edu.br', '@cesmac.edu.br'] as $texto) {
+            $login = Usuario::normalizarLoginCesmac($texto);
+            $this->assertFalse($login !== null && Usuario::loginCesmacValido($login), $texto);
+        }
+    }
+
     public function test_banco_nao_aceita_login_cesmac_repetido(): void
     {
         try {

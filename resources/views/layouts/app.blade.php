@@ -17,7 +17,7 @@
     @include('partials.head-comum')
   </head>
 
-  <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+  <body class="min-h-screen bg-fundo font-sans text-slate-900 antialiased">
     {{ $slot }}
     @include('partials.confirmacao')
     @livewireScripts

@@ -1,7 +1,7 @@
 {{-- Dados do projeto em grade (janela do projeto) ou em lista (coluna estreita da página do projeto). --}}
 <dl class="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 {{ ($lista ?? false) ? '' : 'sm:grid-cols-2' }}">
   @foreach ([
-    'Professor/Cliente' => $projeto->professor_cliente,
+    'Professor/Cliente' => $projeto->professores_texto,
     'Aluno solicitante' => $projeto->aluno_solicitante,
     'Dev(s)' => $projeto->devs_texto,
     'Curso/setor' => $projeto->curso_setor_solicitante,

@@ -16,9 +16,10 @@ class ImportadorProjetos
 {
     public const MAXIMO_LINHAS = 1000;
 
-    // Campos que a importação preenche num projeto que já existe, só quando estão vazios nele (nunca sobrescreve).
+    // Campos que a importação preenche num projeto que já existe, só quando estão vazios nele (nunca sobrescreve);
+    // Professor(a) é a exceção: como os devs, ganha no fim os nomes que faltam.
     // A finalidade leva junto o texto de "Outro"; o nome do app só entra se não for o nome ou o app de outro projeto.
-    private const CAMPOS_COMPLETAVEIS = ['nome_app', 'professor_cliente', 'aluno_solicitante', 'curso_setor_solicitante', 'orientador', 'finalidade'];
+    private const CAMPOS_COMPLETAVEIS = ['nome_app', 'professores_texto', 'aluno_solicitante', 'curso_setor_solicitante', 'orientador', 'finalidade'];
 
     // Até onde procurar o cabeçalho (acima dele pode vir a linha de resumo da exportação).
     private const LINHAS_ANTES_DO_CABECALHO = 5;
@@ -31,6 +32,7 @@ class ImportadorProjetos
         'pos graduacao' => 'pos_graduacao',
         'posgraduacao' => 'pos_graduacao',
         'pos' => 'pos_graduacao',
+        'psic' => 'psic',
         'uso interno' => 'uso_interno',
         'interno' => 'uso_interno',
         'outro' => 'outro',
@@ -47,7 +49,7 @@ class ImportadorProjetos
     ];
 
     // Quem é a linha que ainda falta preencher, para a CITEC reconhecer: o primeiro destes campos que estiver preenchido.
-    private const CAMPOS_DE_QUEM = ['devs_texto', 'aluno_solicitante', 'professor_cliente', 'orientador'];
+    private const CAMPOS_DE_QUEM = ['devs_texto', 'aluno_solicitante', 'professores_texto', 'orientador'];
 
     private const STATUS = [
         'nao iniciado' => 'nao_iniciado',
@@ -115,7 +117,8 @@ class ImportadorProjetos
         }
         // A coluna do nome (a que falta) vem primeiro na lista do que falta.
         $tituloDoCampo = ['nome' => $tituloDoCampo['nome'], ...$tituloDoCampo];
-        $doQuadro = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac', ...self::CAMPOS_COMPLETAVEIS, 'finalidade_outro']);
+        $colunasCompletaveis = array_map(fn ($campo) => $campo === 'professores_texto' ? 'professor_cliente' : $campo, self::CAMPOS_COMPLETAVEIS);
+        $doQuadro = $quadro->projetos()->get(['id', 'nome', 'devs_responsaveis', 'logins_cesmac', ...$colunasCompletaveis, 'finalidade_outro']);
         $porNome = $doQuadro->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome));
         $porApp = $doQuadro->filter(fn (Projeto $projeto) => filled($projeto->nome_app))->keyBy(fn (Projeto $projeto) => ColunasProjeto::normalizar($projeto->nome_app));
         // Um texto da planilha (Projeto ou Nome App) acha o projeto pelo nome e, se não, pelo nome do app guardado.
@@ -128,8 +131,13 @@ class ImportadorProjetos
             $valores = [];
             foreach ($colunas as $posicao => $campo) {
                 if ($campo !== null && ! array_key_exists($campo, $valores)) {
-                    // Quebras de linha e espaços repetidos dentro da célula viram um espaço só.
-                    $valores[$campo] = trim(preg_replace('/\s+/u', ' ', (string) ($linha[$posicao] ?? '')));
+                    // Quebras de linha e espaços repetidos dentro da célula viram um espaço só; em Professor(a), a quebra
+                    // fora de parênteses separa pessoas (vira ";"); dentro, é do "(aluno ...)".
+                    $celula = (string) ($linha[$posicao] ?? '');
+                    if ($campo === 'professores_texto') {
+                        $celula = preg_replace('/\s*[\r\n]+\s*(?![^(]*\))/u', '; ', trim($celula));
+                    }
+                    $valores[$campo] = trim(preg_replace('/\s+/u', ' ', $celula));
                 }
             }
             if (implode('', $valores) === '') {
@@ -231,8 +239,14 @@ class ImportadorProjetos
     public function recusasPorPermissao(array $novo, Usuario $usuario): array
     {
         $recusas = [];
-        $mudadas = array_keys(array_filter($novo['etapas'] ?? [], fn (string $estado) => $estado !== 'pendente'));
-        $bloqueadas = $usuario->etapasQueNaoPodeMudar(array_values(array_intersect(Etapa::NOMES, $mudadas)));
+        $mudancas = [];
+        foreach (Etapa::NOMES as $nome) {
+            $estado = $novo['etapas'][$nome] ?? 'pendente';
+            if ($estado !== 'pendente') {
+                $mudancas[$nome] = ['pendente', $estado];
+            }
+        }
+        $bloqueadas = $usuario->etapasQueNaoPodeMudar($mudancas);
         if ($bloqueadas !== []) {
             $recusas[] = 'Etapas: '.lcfirst(Etapa::semPermissaoPara($bloqueadas));
         }
@@ -243,14 +257,15 @@ class ImportadorProjetos
         return $recusas;
     }
 
-    // Os campos completáveis que estão vazios no projeto e preenchidos na planilha (a finalidade leva o texto de "Outro").
-    // $tomados: o nome do app que entra passa a ser tomado.
+    // Os campos completáveis que estão vazios no projeto e preenchidos na planilha (a finalidade leva o texto de "Outro");
+    // em Professor(a), só os nomes que faltam. $tomados: o nome do app que entra passa a ser tomado.
     private function camposQueFaltam(Projeto $projeto, array $atributos, array &$tomados): array
     {
         $campos = [];
         foreach (self::CAMPOS_COMPLETAVEIS as $campo) {
-            if ($this->podeCompletar($projeto, $campo, $atributos[$campo] ?? null, $tomados)) {
-                $campos[$campo] = $atributos[$campo];
+            $falta = $this->valorQueFalta($projeto, $campo, $atributos[$campo] ?? null, $tomados);
+            if ($falta !== null) {
+                $campos[$campo] = $falta;
                 if ($campo === 'finalidade') {
                     $campos['finalidade_outro'] = $atributos['finalidade_outro'] ?? null;
                 }
@@ -272,6 +287,74 @@ class ImportadorProjetos
         }
 
         return $descricao;
+    }
+
+    // O que entra no campo do projeto, ou null: em Professor(a), os nomes de $valor que ainda não estão nele; nos
+    // outros, $valor se o campo pode ser completado.
+    private function valorQueFalta(Projeto $projeto, string $campo, ?string $valor, array &$tomados): ?string
+    {
+        if ($campo === 'professores_texto') {
+            $faltam = $this->professoresQueFaltam($projeto->professor_cliente, Projeto::professoresDoTexto($valor));
+
+            return $faltam === [] ? null : implode(', ', $faltam);
+        }
+
+        return $this->podeCompletar($projeto, $campo, $valor, $tomados) ? $valor : null;
+    }
+
+    // Os nomes de $novos que ainda não estão em $atuais (que não mudam), sem repetir: a mesma pessoa em $novos fica
+    // uma vez só, com o nome mais completo (ver juntarProfessores).
+    private function professoresQueFaltam(array $atuais, array $novos): array
+    {
+        $presentes = array_map(fn (string $nome) => $this->chaveDoProfessor($nome), $atuais);
+
+        return $this->juntarProfessores([], array_filter($novos,
+            fn (string $nome) => ! $this->mesmoProfessor($this->chaveDoProfessor($nome), $presentes)));
+    }
+
+    // $lista com os nomes de $novos que ainda não estão nela, no fim; o nome que é a versão mais completa de um que
+    // já está ("Ana Lima" para "Ana") toma o lugar dele, na mesma posição. Só para nomes da planilha: o projeto
+    // que já existe não tem os nomes trocados (ver professoresQueFaltam).
+    private function juntarProfessores(array $lista, array $novos): array
+    {
+        $lista = array_values($lista);
+        foreach ($novos as $nome) {
+            $chave = $this->chaveDoProfessor($nome);
+            foreach ($lista as $posicao => $presente) {
+                $chavePresente = $this->chaveDoProfessor($presente);
+                if ($chave !== $chavePresente && $this->abreviaAlgum($chavePresente, [$chave])) {
+                    $lista[$posicao] = $nome;
+
+                    continue 2;
+                }
+                if ($this->mesmoProfessor($chave, [$chavePresente])) {
+                    continue 2;
+                }
+            }
+            $lista[] = $nome;
+        }
+
+        return $lista;
+    }
+
+    // A chave (ver chaveDoProfessor) é de alguém de $presentes: o mesmo nome ou o nome abreviado, nos dois sentidos
+    // ("Isabele" e "Isabele Souza"; ver abreviaAlgum()).
+    private function mesmoProfessor(string $chave, array $presentes): bool
+    {
+        return in_array($chave, $presentes, true) || $this->abreviaAlgum($chave, $presentes)
+            || array_filter($presentes, fn (string $presente) => $this->abreviaAlgum($presente, [$chave])) !== [];
+    }
+
+    // "Prof.ª Dr. Henrique Lima (coord. Odontologia)." => "henrique lima": sem o texto entre parênteses, os títulos do
+    // começo (Prof./Profa./Profª, Dr./Dra./Drª, Doutor(a), MSc; Me./Esp. só com ponto; "Ma." não, que é também
+    // Maria) e o ponto do fim. Se não sobra nada, vale o nome inteiro normalizado.
+    private function chaveDoProfessor(string $nome): string
+    {
+        $chave = ColunasProjeto::normalizar(preg_replace('/\([^)]*\)/u', ' ', $nome));
+        $chave = preg_replace('/^(?:(?:(?:prof|professor|dr|doutor)(?:\.?[aªº])?|msc)(?:\.\s*|\s+)|(?:me|esp)\.\s*)+/u', '', $chave);
+        $chave = preg_replace('/[\s.,;:]+$/u', '', $chave);
+
+        return $chave !== '' ? $chave : ColunasProjeto::normalizar($nome);
     }
 
     // O campo está vazio no projeto e preenchido na planilha; o nome do app, também livre (não é o nome nem o app de
@@ -313,13 +396,19 @@ class ImportadorProjetos
         }
     }
 
-    // Preenche no projeto os campos de $campos que ainda estão vazios nele (só os completáveis); true se mudou algum.
+    // Preenche no projeto os campos de $campos que ainda estão vazios nele (só os completáveis) e acrescenta os
+    // professores que faltam à lista atual; true se mudou algum.
     private function completar(Projeto $projeto, array $campos, array &$tomados): bool
     {
         $mudou = false;
         foreach (self::CAMPOS_COMPLETAVEIS as $campo) {
-            if ($this->podeCompletar($projeto, $campo, $campos[$campo] ?? null, $tomados)) {
-                $projeto->{$campo} = $campos[$campo];
+            $falta = $this->valorQueFalta($projeto, $campo, $campos[$campo] ?? null, $tomados);
+            if ($falta !== null) {
+                if ($campo === 'professores_texto') {
+                    $projeto->professor_cliente = [...$projeto->professor_cliente, ...Projeto::professoresDoTexto($falta)];
+                } else {
+                    $projeto->{$campo} = $falta;
+                }
                 if ($campo === 'finalidade') {
                     $projeto->finalidade_outro = $campos['finalidade_outro'] ?? null;
                 }
@@ -330,7 +419,7 @@ class ImportadorProjetos
         return $mudou;
     }
 
-    // Cada campo fica com o primeiro valor preenchido; Dev(s) junta todos, sem repetir.
+    // Cada campo fica com o primeiro valor preenchido; Dev(s) e Professor(a) juntam todos, sem repetir.
     private function juntar(array $grupo, int $numero, array $item): array
     {
         $grupo['linhas'][] = $numero;
@@ -343,6 +432,10 @@ class ImportadorProjetos
         $devs = [...$devs, ...$this->devsQueFaltam($devs, $this->listaDevs($item['atributos']['devs_texto']))];
         $grupo['atributos']['devs_texto'] = $devs === [] ? null : implode(', ', $devs);
         $grupo['celulas_devs'] = [...$grupo['celulas_devs'], ...$item['celulas_devs']];
+        // Professores: a lista de todas as linhas, sem repetir a mesma pessoa (ver juntarProfessores).
+        $professores = Projeto::professoresDoTexto($grupo['atributos']['professores_texto'] ?? null);
+        $professores = $this->juntarProfessores($professores, Projeto::professoresDoTexto($item['atributos']['professores_texto'] ?? null));
+        $grupo['atributos']['professores_texto'] = $professores === [] ? null : implode(', ', $professores);
         $logins = Projeto::loginsDoTexto(($grupo['atributos']['logins_texto'] ?? '').','.($item['atributos']['logins_texto'] ?? ''));
         $grupo['atributos']['logins_texto'] = $logins === [] ? null : implode(', ', $logins);
         $grupo['etapas'] = $grupo['etapas'] ?: $item['etapas'];
@@ -416,7 +509,7 @@ class ImportadorProjetos
         return false;
     }
 
-    // Grava os projetos novos e completa os existentes (alunos, matrículas e campos vazios) de uma prévia. Confere
+    // Grava os projetos novos e completa os existentes (alunos, matrículas, professores e campos vazios) de uma prévia. Confere
     // de novo: alguém pode ter cadastrado o projeto, o aluno ou o campo entre a prévia e a confirmação.
     public function importar(Quadro $quadro, array $novos, array $atualizados = []): array
     {
@@ -489,13 +582,18 @@ class ImportadorProjetos
     {
         $mensagens = [];
 
-        // Planilha do setor: "Isabele (aluno Luiz Antonio)" = professora + aluno solicitante.
-        $professor = $valores['professor_cliente'] ?? '';
+        // Planilha do setor: "Isabele (aluno Luiz Antonio)" = professora + aluno solicitante. Cada pessoa da célula
+        // (separadas fora dos parênteses) pode ter a nota; vale o primeiro aluno.
         $aluno = $valores['aluno_solicitante'] ?? '';
-        if (preg_match('/^(.*?)\s*\(\s*alun[oa]s?\s*:?\s*([^)]+?)\s*\)\s*$/iu', $professor, $partes)) {
-            $professor = $partes[1];
-            $aluno = $aluno !== '' ? $aluno : $partes[2];
+        $professores = [];
+        foreach (preg_split('/[,;]+(?![^(]*\))/u', $valores['professores_texto'] ?? '') as $pessoa) {
+            if (preg_match('/^(.*?)\s*\(\s*alun[oa]s?\s*:?\s*([^)]+?)\s*\)\s*$/iu', trim($pessoa), $partes)) {
+                $pessoa = $partes[1];
+                $aluno = $aluno !== '' ? $aluno : $partes[2];
+            }
+            $professores = [...$professores, ...Projeto::professoresDoTexto($pessoa)];
         }
+        $professores = $this->juntarProfessores([], $professores); // a mesma pessoa repetida na célula fica uma vez
 
         $celulasDevs = array_map(fn ($nome) => ['nome' => $nome, 'partes' => $separarPorE ? $this->listaDevs(preg_replace('/\s+e\s+/iu', ',', $nome)) : [$nome]],
             $this->listaDevs(str_replace(';', ',', $valores['devs_texto'] ?? '')));
@@ -506,7 +604,8 @@ class ImportadorProjetos
             'nome' => $valores['nome'] ?? '',
             // Longo demais para guardar (ex.: a coluna trouxe uma descrição): só serve para casar e como nome.
             'nome_app' => mb_strlen($valores['nome_app'] ?? '') > Projeto::MAXIMO_NOME_APP ? '' : $valores['nome_app'] ?? '',
-            'professor_cliente' => $professor,
+            // Professores separados por vírgula, ponto e vírgula ou quebra de linha (" e " não separa).
+            'professores_texto' => implode(', ', $professores),
             'aluno_solicitante' => $aluno,
             // Devs separados por vírgula, ponto e vírgula ou " e " ("Arthur e Hugo").
             'devs_texto' => implode(',', array_merge(...array_column($celulasDevs, 'partes'))),
@@ -559,6 +658,7 @@ class ImportadorProjetos
         }
 
         $atributos['devs_texto'] = $atributos['devs_texto'] === '' ? null : $atributos['devs_texto'];
+        $atributos['professores_texto'] = $atributos['professores_texto'] === '' ? null : $atributos['professores_texto'];
 
         return [['atributos' => $atributos, 'observacao' => $observacao, 'etapas' => $etapas, 'nao_finalizado' => $status === 'nao_finalizado', 'celulas_devs' => $celulasDevs], $mensagens];
     }

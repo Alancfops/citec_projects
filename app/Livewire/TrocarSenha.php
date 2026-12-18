@@ -75,11 +75,12 @@ class TrocarSenha extends Component
     }
 
     // As outras sessões da conta caem com a senha nova (AuthenticateSession, bootstrap/app.php); esta continua:
-    // passa a guardar a marca da senha nova (a mesma que o middleware guardaria).
+    // o login é refeito, guardando a marca da senha nova. Quem entrou com "lembrar de mim" (o navegador traz o
+    // cookie) ganha o cookie de novo, com a marca da senha nova (o antigo deixa de valer).
     private function continuarNaSessao(Usuario $usuario): void
     {
-        Auth::setUser($usuario);
-        session()->put('password_hash_'.Auth::getDefaultDriver(), Auth::guard()->hashPasswordForCookie($usuario->getAuthPassword()));
+        $lembrar = request()->cookies->has(Auth::guard()->getRecallerName());
+        Auth::login($usuario, $lembrar);
     }
 
     public function render(): View

@@ -156,8 +156,8 @@ class ProjetoTest extends TestCase
     public function test_rotulos_em_portugues(): void
     {
         $this->assertSame('Não finalizado', (new Projeto)->forceFill(['status' => 'nao_finalizado'])->rotuloStatus());
-        $this->assertSame(['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'uso_interno', 'outro'], Projeto::FINALIDADES);
-        $this->assertSame(['TCC', 'Mestrado', 'Doutorado', 'Pós-graduação', 'Uso interno', 'Outro'], array_values(Projeto::ROTULOS_FINALIDADE));
+        $this->assertSame(['tcc', 'mestrado', 'doutorado', 'pos_graduacao', 'psic', 'uso_interno', 'outro'], Projeto::FINALIDADES);
+        $this->assertSame(['TCC', 'Mestrado', 'Doutorado', 'Pós-graduação', 'PSIC', 'Uso interno', 'Outro'], array_values(Projeto::ROTULOS_FINALIDADE));
         $this->assertSame(Projeto::FINALIDADES, array_keys(Projeto::ROTULOS_FINALIDADE));
     }
 
@@ -186,7 +186,7 @@ class ProjetoTest extends TestCase
     {
         $this->assertStringContainsString('Inclusão digital', implode(' ', $this->nomes($this->filtrar(['q' => 'inclusao']))));
         $this->assertStringContainsString('Inclusão digital', implode(' ', $this->nomes($this->filtrar(['q' => 'INCLUSÃO']))));
-        $this->assertContains('Wagner', $this->filtrar(['q' => 'WAGNER'])->pluck('professor_cliente'));
+        $this->assertContains('Wagner', $this->filtrar(['q' => 'WAGNER'])->get()->map->professores_texto);
         $this->assertContains('Identifica foto', $this->nomes($this->filtrar(['q' => 'bia'])));
         $this->assertStringContainsString('Inclusão digital', implode(' ', $this->nomes($this->filtrar(['q' => 'joao lima']))));
     }

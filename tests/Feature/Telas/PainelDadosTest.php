@@ -47,7 +47,7 @@ class PainelDadosTest extends TestCase
         $this->assertContains(['rotulo' => 'MPPS', 'total' => 2, 'outros' => false], $numeros['areas']);
         $this->assertSame(['rotulo' => 'Outros (5 áreas)', 'total' => 5, 'outros' => true], $numeros['areas'][6]);
 
-        $this->assertSame(['tcc' => 6, 'mestrado' => 1, 'doutorado' => 0, 'pos_graduacao' => 1, 'uso_interno' => 4, 'outro' => 1, 'nenhuma' => 3],
+        $this->assertSame(['tcc' => 6, 'mestrado' => 1, 'doutorado' => 0, 'pos_graduacao' => 1, 'psic' => 0, 'uso_interno' => 4, 'outro' => 1, 'nenhuma' => 3],
             array_column($numeros['finalidades'], 'total', 'chave'));
 
         $this->assertSame([['semestre' => '2026.1', 'total' => 4, 'concluidos' => 3], ['semestre' => '2026.2', 'total' => 12, 'concluidos' => 2]],
@@ -109,7 +109,10 @@ class PainelDadosTest extends TestCase
         }
         $this->assertSeletor($html, '#titulo-registro', 0);
         $this->assertSeletor($html, '#painel-dados [x-data^="grafico("] canvas[role=img]', 5);
-        $this->assertSeletor($html, '#nota-taxa', 1, 'O semestre 2026.2 (vigente) fica de fora até terminar.');
+        // Todos os gráficos, menos a rosca, são de barras (com o número na ponta de cada barra, em graficos.js).
+        $this->assertSame(0, substr_count($html, '\\u0022tipo\\u0022:\\u0022linha\\u0022'));
+        $this->assertSame(4, substr_count($html, '\\u0022tipo\\u0022:\\u0022barras\\u0022'));
+        $this->assertSeletor($html, '#nota-taxa', 1, 'O 2026.2 ainda está em andamento e entra no gráfico quando acabar, em 31/12.');
         $this->assertSeletor($html, '#painel-vazio', 0);
     }
 
@@ -139,5 +142,33 @@ class PainelDadosTest extends TestCase
 
         $this->assertSeletor($html, '#painel-vazio h2', 1, 'Nenhum projeto em 2027.1');
         $this->assertSeletor($html, '#painel-dados canvas', 0);
+        // Sem projetos não há o que exportar; o filtro continua.
+        $this->assertSeletor($html, '[id^=exportar-painel-]', 0);
+        $this->assertSeletor($html, 'button#filtro-semestre', 1);
+    }
+
+    public function test_botoes_de_exportar_levam_o_filtro_da_tela(): void
+    {
+        $html = $this->get(route('painel-dados'))->getContent();
+        $this->assertSeletor($html, 'a#exportar-painel-xlsx[href="'.route('painel-dados.exportar', ['formato' => 'xlsx']).'"]', 1, 'Excel');
+        $this->assertSeletor($html, 'a#exportar-painel-pdf[href="'.route('painel-dados.exportar', ['formato' => 'pdf']).'"]', 1, 'PDF');
+
+        // Trocar o filtro na tela (#[Url]) troca o ?semestre= dos links.
+        $quadro = $this->quadroDoSemestre('2026.1');
+        $filtrado = Livewire::test(PainelDados::class)->set('semestre', (string) $quadro->id)->html();
+        foreach (['xlsx', 'pdf'] as $formato) {
+            $this->assertSeletor($filtrado, "a#exportar-painel-{$formato}[href=\"".route('painel-dados.exportar', ['formato' => $formato, 'semestre' => $quadro->id]).'"]', 1);
+        }
+
+        // Filtro inexistente vale todos: o link sai sem ?semestre=.
+        $invalido = $this->get(route('painel-dados', ['semestre' => '999999']))->getContent();
+        $this->assertSeletor($invalido, 'a#exportar-painel-pdf[href="'.route('painel-dados.exportar', ['formato' => 'pdf']).'"]', 1);
+    }
+
+    public function test_sem_semestre_vigente_no_grafico_nao_ha_nota(): void
+    {
+        $this->quadroDoSemestre('2026.2')->projetos()->delete();
+
+        $this->assertSeletor($this->get(route('painel-dados'))->getContent(), '#nota-taxa', 0);
     }
 }

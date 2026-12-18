@@ -44,6 +44,10 @@ class Entrar extends Component
 
     public string $aviso = '';
 
+    // "Lembrar de mim": o login fica num cookie de 30 dias (config/auth.php), além da sessão. Vale também
+    // para quem entra depois de criar a senha nova pelo "esqueci a senha".
+    public bool $lembrar = false;
+
     public function mount(): void
     {
         $this->aviso = (string) session('aviso', '');
@@ -178,7 +182,7 @@ class Entrar extends Component
 
     private function abrirSessao(Usuario $usuario): void
     {
-        Auth::login($usuario);
+        Auth::login($usuario, $this->lembrar);
         session()->regenerate();
         $usuario->registrarAcesso();
     }

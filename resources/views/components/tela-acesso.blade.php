@@ -73,7 +73,7 @@
     </ol>
   </section>
 
-  <main class="relative flex items-center justify-center bg-slate-50 px-4 py-10">
+  <main class="relative flex items-center justify-center bg-fundo px-4 py-10">
     {{-- Claro/escuro, no canto de cima (no computador e no celular). --}}
     <div class="absolute top-3 right-3 md:top-5 md:right-5">@include('partials.alternar-tema')</div>
 

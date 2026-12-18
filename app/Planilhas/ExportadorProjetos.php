@@ -59,6 +59,29 @@ class ExportadorProjetos
         }, $nomeArquivo, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
+    // Várias abas (nome => linhas, a primeira é o cabeçalho), como o Painel de dados. Números ficam número; o
+    // texto vai como célula de texto (detectFormulas: false), então nada vira fórmula.
+    public function xlsxComAbas(array $abas, string $nomeArquivo): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($abas) {
+            $escritor = new Writer;
+            $escritor->openToFile('php://output');
+            $primeira = true;
+            foreach ($abas as $nomeAba => $linhas) {
+                $aba = $primeira ? $escritor->getCurrentSheet() : $escritor->addNewSheetAndMakeItCurrent();
+                $primeira = false;
+                $aba->setName(mb_substr($nomeAba, 0, 31));
+                $aba->setColumnWidth(36, 1);
+                foreach ($linhas as $indice => $linha) {
+                    $escritor->addRow($indice === 0
+                        ? Row::fromValuesWithStyle($linha, new Style(fontBold: true, backgroundColor: 'EEF2FA'), detectFormulas: false)
+                        : Row::fromValues($linha, detectFormulas: false));
+                }
+            }
+            $escritor->close();
+        }, $nomeArquivo, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
     // A4 deitado, com "Página X de Y" no rodapé de cada folha (o cabeçalho da tabela se repete).
     public function pdf(Collection $projetos, Quadro $quadro, string $titulo, string $resumo, string $nomeArquivo): Response
     {

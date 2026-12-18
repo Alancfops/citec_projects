@@ -24,6 +24,9 @@ class PreviaAcessos
         'etapa_design' => ['Etapa '.Etapa::ROTULOS_NOME['design'], 'gerenciador', 'mudar_etapas'],
         'etapa_desenvolvimento' => ['Etapa '.Etapa::ROTULOS_NOME['desenvolvimento'], 'gerenciador', 'mudar_etapas'],
         'etapa_validacao' => ['Etapa '.Etapa::ROTULOS_NOME['validacao'], 'gerenciador', 'mudar_etapas'],
+        // Passar o projeto para Desenvolvimento (16/12/2026): só iniciar a etapa, de Pendente para Em andamento,
+        // sem poder concluí-la, pô-la em revisão nem voltá-la (Usuario::podeMudarEtapaDe). É da Equipe de design.
+        'iniciar_desenvolvimento' => ['Iniciar o '.Etapa::ROTULOS_NOME['desenvolvimento'].' (de Pendente para Em andamento)', 'gerenciador', 'mudar_etapas'],
         'importar' => ['Importar projetos', 'gerenciador', 'ver_quadro'],
         'exportar' => ['Exportar projetos', 'gerenciador', 'ver_quadro'],
         'editar_projetos' => ['Criar e editar projetos', 'gerenciador', 'ver_quadro'],
@@ -36,10 +39,14 @@ class PreviaAcessos
     ];
 
     // Permissão que é uma lista de itens: marcá-la sem nenhum item marca todos; desmarcar o último item a tira.
+    // "iniciar_desenvolvimento" fica fora da lista: é um pedaço de uma etapa, não uma etapa inteira.
     public const LISTAS = ['mudar_etapas' => ['etapa_requisitos', 'etapa_design', 'etapa_desenvolvimento', 'etapa_validacao']];
 
     // Quem não se encaixa nos perfis: as permissões ficam no próprio usuário, ligadas uma a uma.
     public const PERSONALIZADO = 'personalizado';
+
+    // Etapa => permissão de só iniciá-la (de Pendente para Em andamento) sem a permissão da etapa inteira.
+    public const INICIAR_ETAPA = ['desenvolvimento' => 'iniciar_desenvolvimento'];
 
     public const CORES = ['azul' => 'Azul', 'verde' => 'Verde', 'laranja' => 'Laranja', 'amarelo' => 'Amarelo', 'roxo' => 'Roxo', 'cinza' => 'Cinza'];
 
@@ -61,7 +68,7 @@ class PreviaAcessos
             ['id' => 'professora', 'nome' => 'Professora de TCC', 'cor' => 'amarelo', 'travado' => false,
                 'permissoes' => ['ver_quadro', 'mudar_etapas', ...$etapas, 'importar', 'exportar', 'editar_projetos', 'excluir_projetos', ...$gerais]],
             ['id' => 'design', 'nome' => 'Equipe de design', 'cor' => 'verde', 'travado' => false,
-                'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', ...$gerais]],
+                'permissoes' => ['ver_quadro', 'mudar_etapas', 'etapa_requisitos', 'etapa_design', 'iniciar_desenvolvimento', ...$gerais]],
             ['id' => 'desenvolvedor', 'nome' => 'Desenvolvedor', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,
                 'permissoes' => ['ver_quadro', ...$gerais]],
             ['id' => 'cliente', 'nome' => 'Cliente', 'cor' => 'cinza', 'travado' => false, 'escopo' => self::ESCOPO_PROJETOS,

@@ -6,6 +6,8 @@ use App\Livewire\FormularioProjeto;
 use App\Livewire\QuadroProjetos;
 use App\Models\Etapa;
 use App\Models\Projeto;
+use App\Models\Usuario;
+use App\Support\PreviaAcessos;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -32,7 +34,83 @@ class PainelTest extends TestCase
         $this->assertSeletor($html, 'dt', 1, 'Aluno solicitante');
         $this->assertSeletor($html, 'dd', 1, 'Carlos Silva');
         $this->assertSeletor($html, 'dd', 1, 'João Lima, Rafa Torres');
-        $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1, 'Editar projeto');
+        $botao = $this->assertSeletor($html, '#painel-rodape button[wire\:click=editar]', 1);
+        $this->assertSame('Editar projeto', $botao->attr('aria-label'));
+        $this->assertSame('Editar projeto', $botao->attr('title'));
+        $this->assertSame('', trim($botao->text()), 'só o ícone');
+    }
+
+    // Editar e Excluir ficam lado a lado (só o ícone) e o Transferir vem depois, na mesma linha do rodapé,
+    // com os estilos de sempre (amarelo, contorno vermelho, secundário). O cabeçalho só tem o ✕.
+    public function test_editar_transferir_e_excluir_ficam_juntos_no_rodape(): void
+    {
+        $html = $this->pagina('/?projeto='.$this->projetoChamado('Biomedcells 2.0')->id);
+        $rodape = $this->assertSeletor($html, '[role=dialog] #painel-rodape', 1);
+        $this->assertSame(
+            ['Editar projeto', 'Excluir projeto', 'Transferir para outro semestre'],
+            $rodape->filter('button[wire\:click=abrir], button[aria-label]')->each(fn ($b) => $b->attr('aria-label') ?? trim(preg_replace('/\s+/', ' ', $b->text()))),
+        );
+        $this->assertSeletor($html, '#painel-rodape > button.botao-acao[wire\:click=editar]', 1);
+        $this->assertSeletor($html, '#painel-rodape button.botao-secundario[wire\:click=abrir]', 1);
+        $this->assertSeletor($html, '#painel-rodape > button.botao-perigo[wire\:click=excluir]', 1);
+        // Transferir do tamanho do conteúdo (sem esticar) e, no celular, só "Transferir".
+        $transferir = $this->assertSeletor($html, '#painel-rodape button[wire\:click=abrir]', 1);
+        $this->assertSame('Transferir para outro semestre', $transferir->attr('title'));
+        $this->assertStringNotContainsString('flex-1', $transferir->closest('div')->attr('class'));
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)w-full(\s|$)/', $transferir->attr('class'));
+        $this->assertSeletor($html, '#painel-rodape button[wire\:click=abrir] span.hidden.sm\:inline', 1, '/para outro semestre/');
+        // Travado na base da janela: faixa sticky filha direta do diálogo (que é quem rola), fundo sólido e borda em cima.
+        $faixa = $this->assertSeletor($html, '[role=dialog] > div.sticky.bottom-0', 1);
+        $this->assertSame(1, $faixa->filter('#painel-rodape')->count());
+        $this->assertStringContainsString('bg-white', $faixa->attr('class'));
+        $this->assertStringContainsString('border-t', $faixa->attr('class'));
+        $this->assertSeletor($html, '#painel-acoes', 0);
+        $this->assertSeletor($html, '[role=dialog] button[wire\:click=editar]', 1);
+        $this->assertSeletor($html, '[role=dialog] button[wire\:click=excluir]', 1);
+        $this->assertSeletor($html, '[role=dialog] button', 0, '/Editar projeto|Excluir projeto/');
+    }
+
+    public function test_cabecalho_tem_so_o_fechar(): void
+    {
+        $nossoLar = $this->projetoChamado('Nosso Lar');
+        $urls = ['/?painel=novo', route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id]), route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar'])];
+        foreach ($urls as $url) {
+            $cabecalho = $this->assertSeletor($this->pagina($url), '[aria-labelledby^="painel-titulo"] > div:first-child', 1);
+            $this->assertSame(['Fechar'], $cabecalho->filter('button')->each(fn ($b) => $b->attr('aria-label')), $url);
+        }
+    }
+
+    public function test_novo_e_editar_nao_tem_rodape_de_acoes(): void
+    {
+        $nossoLar = $this->projetoChamado('Nosso Lar');
+        foreach (['/?painel=novo', route('quadros.show', ['quadro' => $nossoLar->quadro, 'projeto' => $nossoLar->id, 'painel' => 'editar'])] as $url) {
+            $this->assertSeletor($this->pagina($url), '#painel-rodape', 0);
+        }
+    }
+
+    public function test_sem_permissao_some_cada_acao_e_sem_nenhuma_some_o_rodape(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+        $casos = [
+            [['ver_quadro'], null],
+            [['ver_quadro', 'transferir_projetos'], ['Transferir para outro semestre']],
+            [['ver_quadro', 'editar_projetos'], ['Editar projeto']],
+            [['ver_quadro', 'excluir_projetos', 'transferir_projetos'], ['Excluir projeto', 'Transferir para outro semestre']],
+        ];
+        foreach ($casos as $i => [$permissoes, $esperado]) {
+            $conta = new Usuario(['nome' => "Conta {$i}", 'email' => "conta{$i}@cesmac.edu.br", 'perfil' => PreviaAcessos::PERSONALIZADO, 'permissoes' => $permissoes]);
+            $conta->forceFill(['password' => Usuario::SENHA_EXEMPLO, 'trocar_senha' => false])->save();
+            $this->actingAs($conta);
+
+            $html = $this->pagina("/?projeto={$projeto->id}");
+            if ($esperado === null) {
+                $this->assertSeletor($html, '#painel-rodape', 0);
+
+                continue;
+            }
+            $rodape = $this->assertSeletor($html, '#painel-rodape', 1);
+            $this->assertSame($esperado, $rodape->filter('button[wire\:click=abrir], button[aria-label]')->each(fn ($b) => $b->attr('aria-label') ?? trim(preg_replace('/\s+/', ' ', $b->text()))), implode(',', $permissoes));
+        }
     }
 
     public function test_campo_vazio_no_detalhe_aparece_como_traco(): void
@@ -136,7 +214,7 @@ class PainelTest extends TestCase
     {
         $quadro = $this->quadroDoSemestre('2026.2');
         Livewire::test(FormularioProjeto::class, ['quadro' => $quadro])
-            ->set('nome', '  App Novo ')->set('professor_cliente', 'Lima')->set('devs_texto', 'Ana, João')
+            ->set('nome', '  App Novo ')->set('professores_texto', 'Lima')->set('devs_texto', 'Ana, João')
             ->call('salvar')
             ->assertHasNoErrors()
             ->assertDispatched('projeto-salvo', id: Projeto::where('nome', 'App Novo')->value('id'));

@@ -29,11 +29,25 @@ class Etapa extends Model
     // (fica "Não iniciado"); numa adiantada, as anteriores (concluídas) e ela (em andamento); "concluido", todas.
     public static function alteradasAoCriarEm(string $destino): array
     {
+        return array_keys(self::mudancasAoCriarEm($destino));
+    }
+
+    // As mesmas, com a troca de cada uma ([etapa => ['pendente', estado novo]]), para conferir a permissão.
+    public static function mudancasAoCriarEm(string $destino): array
+    {
         if (! self::destinoValido($destino) || $destino === self::NOMES[0]) {
             return [];
         }
 
-        return $destino === 'concluido' ? self::NOMES : array_slice(self::NOMES, 0, array_search($destino, self::NOMES, true) + 1);
+        $mudancas = [];
+        foreach (self::NOMES as $nome) {
+            $mudancas[$nome] = ['pendente', $nome === $destino ? 'em_andamento' : 'concluida'];
+            if ($nome === $destino) {
+                break;
+            }
+        }
+
+        return $mudancas;
     }
 
     public const ROTULOS_ESTADO = [
@@ -77,7 +91,14 @@ class Etapa extends Model
     // Nomes das etapas que mudarPara($estado) mudaria (ela mesma inclusa), na ordem do fluxo, para conferir a permissão antes.
     public function etapasAlteradasAoMudar(string $estado): array
     {
-        return $this->etapasAoMudar($estado)->pluck('nome')->all();
+        return array_keys($this->mudancasAoMudar($estado));
+    }
+
+    // As mesmas, com a troca de cada uma ([etapa => [estado de antes, estado novo]]).
+    public function mudancasAoMudar(string $estado): array
+    {
+        return $this->etapasAoMudar($estado)
+            ->mapWithKeys(fn (Etapa $etapa) => [$etapa->nome => [$etapa->getOriginal('estado'), $etapa->estado]])->all();
     }
 
     // Etapas do projeto que mudam com mudarPara($estado), já com o estado novo (ainda não salvo).

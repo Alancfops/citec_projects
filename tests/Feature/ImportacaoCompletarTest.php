@@ -12,7 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Importar uma planilha completa os projetos que já existem no semestre: só os campos vazios, nunca
+// Importar uma planilha completa os projetos que já existem no semestre: só os campos vazios (professores: os que faltam), nunca
 // sobrescreve; casa pelo nome do projeto ou pela coluna Nome App.
 class ImportacaoCompletarTest extends TestCase
 {
@@ -41,9 +41,9 @@ class ImportacaoCompletarTest extends TestCase
 
     // --- Completar só os campos vazios ---
 
-    public function test_projeto_existente_tem_os_campos_vazios_completados_e_os_preenchidos_ficam_iguais(): void
+    public function test_projeto_existente_tem_os_campos_vazios_completados_os_professores_acrescentados_e_os_preenchidos_ficam_iguais(): void
     {
-        $projeto = $this->criar('App Parcial', ['professor_cliente' => 'Lima']);
+        $projeto = $this->criar('App Parcial', ['professores_texto' => 'Lima']);
         $importador = new ImportadorProjetos;
         $resultado = $importador->analisar($this->quadro(), [
             ['Projeto', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Categoria'],
@@ -54,8 +54,9 @@ class ImportacaoCompletarTest extends TestCase
         $this->assertSame([], $resultado->existentes);
         $this->assertSame([[
             'linhas' => [2], 'id' => $projeto->id, 'nome' => 'App Parcial', 'devs' => [], 'logins' => [],
-            'campos' => ['aluno_solicitante' => 'Bia', 'curso_setor_solicitante' => 'Medicina', 'orientador' => 'Reis', 'finalidade' => 'mestrado', 'finalidade_outro' => null],
+            'campos' => ['professores_texto' => 'Outra professora', 'aluno_solicitante' => 'Bia', 'curso_setor_solicitante' => 'Medicina', 'orientador' => 'Reis', 'finalidade' => 'mestrado', 'finalidade_outro' => null],
             'preenchidos' => [
+                ['rotulo' => 'Professor(a)', 'valor' => 'Outra professora'],
                 ['rotulo' => 'Aluno solicitante', 'valor' => 'Bia'],
                 ['rotulo' => 'Curso', 'valor' => 'Medicina'],
                 ['rotulo' => 'Orientador', 'valor' => 'Reis'],
@@ -65,8 +66,8 @@ class ImportacaoCompletarTest extends TestCase
 
         $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($this->quadro(), [], $resultado->atualizados));
         $depois = $projeto->fresh();
-        $this->assertSame(['Lima', 'Bia', 'Medicina', 'Reis', 'mestrado', null],
-            [$depois->professor_cliente, $depois->aluno_solicitante, $depois->curso_setor_solicitante, $depois->orientador, $depois->finalidade, $depois->finalidade_outro]);
+        $this->assertSame(['Lima, Outra professora', 'Bia', 'Medicina', 'Reis', 'mestrado', null],
+            [$depois->professores_texto, $depois->aluno_solicitante, $depois->curso_setor_solicitante, $depois->orientador, $depois->finalidade, $depois->finalidade_outro]);
     }
 
     public function test_finalidade_outro_entra_junto_com_a_finalidade_e_a_previa_mostra_o_texto(): void
@@ -88,7 +89,7 @@ class ImportacaoCompletarTest extends TestCase
         $importador = new ImportadorProjetos;
         $resultado = $importador->analisar($this->quadro(), [
             ['Projeto', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Finalidade', 'Devs'],
-            [self::INCLUSAO, 'Outra', 'Outro aluno', 'Direito', 'Outro orientador', 'Mestrado', 'João Lima'],
+            [self::INCLUSAO, 'TACY', 'Outro aluno', 'Direito', 'Outro orientador', 'Mestrado', 'João Lima'],
         ]);
 
         $this->assertSame([], $resultado->atualizados);
@@ -314,18 +315,18 @@ class ImportacaoCompletarTest extends TestCase
         // A categoria vem da planilha da CITEC: a da professora deixou a finalidade vazia.
         $fotomac = $quadro->projetos()->where('nome', 'Fotomac')->sole();
         $this->assertSame(['Marketing', 'uso_interno', 'MOA', null, 'Wagner', ['Thiago Jose Camelo Nunes'], ['2021108821']],
-            [$fotomac->curso_setor_solicitante, $fotomac->finalidade, $fotomac->professor_cliente, $fotomac->aluno_solicitante,
+            [$fotomac->curso_setor_solicitante, $fotomac->finalidade, $fotomac->professores_texto, $fotomac->aluno_solicitante,
                 $fotomac->orientador, $fotomac->devs_responsaveis, $fotomac->logins_cesmac]);
         $this->assertSame(['Começa em março'], $fotomac->recados()->pluck('texto')->all());
 
         $interpretarte = $quadro->projetos()->where('nome', 'Interpretarte')->sole();
         $this->assertSame(['Artes', 'outro', 'CNPq', 'Joana', 'Bia', 'Mozart', ['Ana Lins', 'Davi']],
-            [$interpretarte->curso_setor_solicitante, $interpretarte->finalidade, $interpretarte->finalidade_outro, $interpretarte->professor_cliente,
+            [$interpretarte->curso_setor_solicitante, $interpretarte->finalidade, $interpretarte->finalidade_outro, $interpretarte->professores_texto,
                 $interpretarte->aluno_solicitante, $interpretarte->orientador, $interpretarte->devs_responsaveis]);
 
         $senior = $quadro->projetos()->where('nome', 'Sênior teste funcional')->sole();
         $this->assertSame(['Fisioterapia', null, 'Erika', ['Lucas']],
-            [$senior->curso_setor_solicitante, $senior->finalidade, $senior->professor_cliente, $senior->devs_responsaveis]);
+            [$senior->curso_setor_solicitante, $senior->finalidade, $senior->professores_texto, $senior->devs_responsaveis]);
     }
 
     // Retrato do semestre para comparar antes e depois: campos, etapas e quantos recados cada projeto tem.

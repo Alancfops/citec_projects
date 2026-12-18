@@ -42,6 +42,16 @@ class ProjetoPorMatriculaTest extends TestCase
         $this->assertSame(['ana souza@x', 'joão'], Projeto::errosNosLogins("2021104455; ana souza@x\njoão"));
     }
 
+    public function test_email_cesmac_no_acesso_do_projeto_guarda_so_o_login(): void
+    {
+        $projeto = $this->projetoChamado('Biomedcells 2.0');
+
+        $projeto->update(['logins_texto' => 'Alan.Farias@cesmac.edu.br, alan.farias, 2021104455@CESMAC.EDU.BR']);
+
+        $this->assertSame(['alan.farias', '2021104455'], $projeto->fresh()->logins_cesmac);
+        $this->assertSame(['ana@gmail.com'], Projeto::errosNosLogins('ana@gmail.com, bia@cesmac.edu.br'));
+    }
+
     // Espaço não separa: um nome digitado no lugar da matrícula é recusado, em vez de virar dois logins.
     public function test_nome_com_espaco_e_recusado_e_nao_vira_dois_logins(): void
     {
