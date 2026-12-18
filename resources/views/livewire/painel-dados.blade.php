@@ -36,7 +36,7 @@
       'series' => [['rotulo' => 'Projetos', 'valores' => array_column($numeros['finalidades'], 'total'), 'cores' => array_map(fn ($linha) => $linha['chave'] === \App\Models\Projeto::FILTRO_SEM_FINALIDADE ? 'cinza' : 'primaria', $numeros['finalidades'])]],
     ],
     'taxa' => [
-      'tipo' => 'linha', 'percentual' => true, 'rotulos' => array_column($numeros['taxaConclusao'], 'semestre'),
+      'tipo' => 'barras', 'percentual' => true, 'rotulos' => array_column($numeros['taxaConclusao'], 'semestre'),
       'series' => [['rotulo' => 'Taxa de conclusão', 'valores' => array_column($numeros['taxaConclusao'], 'percentual'), 'cor' => 'primaria']],
     ],
   ];
@@ -45,7 +45,7 @@
 {{-- Painel de dados (App\Livewire\PainelDados): os números do sistema para o chefe, a coordenação e
      parceiros. Dois cartões de resumo e cinco gráficos (Chart.js, resources/js/graficos.js). O filtro de
      semestre fica na URL. Cartões sempre lado a lado; gráficos em uma coluna no celular e 2 a 2 a partir
-     do md, com a taxa de conclusão (série no tempo) ocupando a linha inteira no fim. --}}
+     do md, com a taxa de conclusão (uma barra por semestre) ocupando a linha inteira no fim. --}}
 <div class="flex min-h-dvh" x-data="{ menu: false, novoSemestre: false }" x-on:keydown.escape.window="menu = false; novoSemestre = false">
   @include('partials.menu-lateral', ['area' => 'painel'])
 
@@ -69,6 +69,7 @@
     @endforeach
     <span data-cor="cartao" class="bg-white"></span>
     <span data-cor="texto" class="text-slate-600"></span>
+    <span data-cor="valor" class="text-slate-900"></span>
     <span data-cor="borda" class="border-t border-slate-200"></span>
   </div>
 
