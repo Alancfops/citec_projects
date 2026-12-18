@@ -12,7 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-// Importar uma planilha completa os projetos que já existem no semestre: só os campos vazios, nunca
+// Importar uma planilha completa os projetos que já existem no semestre: só os campos vazios (professores: os que faltam), nunca
 // sobrescreve; casa pelo nome do projeto ou pela coluna Nome App.
 class ImportacaoCompletarTest extends TestCase
 {
@@ -41,7 +41,7 @@ class ImportacaoCompletarTest extends TestCase
 
     // --- Completar só os campos vazios ---
 
-    public function test_projeto_existente_tem_os_campos_vazios_completados_e_os_preenchidos_ficam_iguais(): void
+    public function test_projeto_existente_tem_os_campos_vazios_completados_os_professores_acrescentados_e_os_preenchidos_ficam_iguais(): void
     {
         $projeto = $this->criar('App Parcial', ['professores_texto' => 'Lima']);
         $importador = new ImportadorProjetos;
@@ -54,8 +54,9 @@ class ImportacaoCompletarTest extends TestCase
         $this->assertSame([], $resultado->existentes);
         $this->assertSame([[
             'linhas' => [2], 'id' => $projeto->id, 'nome' => 'App Parcial', 'devs' => [], 'logins' => [],
-            'campos' => ['aluno_solicitante' => 'Bia', 'curso_setor_solicitante' => 'Medicina', 'orientador' => 'Reis', 'finalidade' => 'mestrado', 'finalidade_outro' => null],
+            'campos' => ['professores_texto' => 'Outra professora', 'aluno_solicitante' => 'Bia', 'curso_setor_solicitante' => 'Medicina', 'orientador' => 'Reis', 'finalidade' => 'mestrado', 'finalidade_outro' => null],
             'preenchidos' => [
+                ['rotulo' => 'Professor(a)', 'valor' => 'Outra professora'],
                 ['rotulo' => 'Aluno solicitante', 'valor' => 'Bia'],
                 ['rotulo' => 'Curso', 'valor' => 'Medicina'],
                 ['rotulo' => 'Orientador', 'valor' => 'Reis'],
@@ -65,7 +66,7 @@ class ImportacaoCompletarTest extends TestCase
 
         $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($this->quadro(), [], $resultado->atualizados));
         $depois = $projeto->fresh();
-        $this->assertSame(['Lima', 'Bia', 'Medicina', 'Reis', 'mestrado', null],
+        $this->assertSame(['Lima, Outra professora', 'Bia', 'Medicina', 'Reis', 'mestrado', null],
             [$depois->professores_texto, $depois->aluno_solicitante, $depois->curso_setor_solicitante, $depois->orientador, $depois->finalidade, $depois->finalidade_outro]);
     }
 
@@ -88,7 +89,7 @@ class ImportacaoCompletarTest extends TestCase
         $importador = new ImportadorProjetos;
         $resultado = $importador->analisar($this->quadro(), [
             ['Projeto', 'Professor(a)', 'Aluno solicitante', 'Curso', 'Orientador', 'Finalidade', 'Devs'],
-            [self::INCLUSAO, 'Outra', 'Outro aluno', 'Direito', 'Outro orientador', 'Mestrado', 'João Lima'],
+            [self::INCLUSAO, 'TACY', 'Outro aluno', 'Direito', 'Outro orientador', 'Mestrado', 'João Lima'],
         ]);
 
         $this->assertSame([], $resultado->atualizados);

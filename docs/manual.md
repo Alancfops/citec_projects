@@ -180,8 +180,10 @@ Requisitos → Prototipagem → Desenvolvimento → Validação. Cada uma: Pende
 - [ ] A coluna **Nome App** fica guardada no projeto. Uma linha cujo Projeto/TÍTULO ou Nome App é o **nome do app** de um
   projeto do semestre completa esse projeto (devs, orientador...) em vez de criar outro. Nome do app já preenchido
   não é trocado.
-- [ ] Projeto que **já existe** ganha só os alunos e matrículas que faltam (reimportar a mesma planilha não duplica
-  nem altera nada).
+- [ ] Projeto que **já existe** ganha só os alunos, matrículas e **professores** que faltam, no fim da lista (sem
+  diferença de maiúsculas e acentos; professor com nome abreviado, título como Prof./Dra. ou observação entre
+  parênteses conta como a mesma pessoa; os que já estão não são apagados nem reordenados), e a prévia mostra só os
+  que entram. Reimportar a mesma planilha não duplica nem altera nada.
 - [ ] Aceita os dois modelos do setor (com a coluna **Tipo**, os **artigos** ficam de fora) e a coluna **Categoria**
   como finalidade.
 - [ ] Planilha antiga com a coluna **Publicação** ou **Hash** importa sem erro (essas colunas são ignoradas).

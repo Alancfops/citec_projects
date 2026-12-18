@@ -4,7 +4,8 @@ namespace App\Planilhas;
 
 // Prévia da importação: o que entra, o que vai ser completado, o que já existe, o que ainda falta preencher e o que tem erro (com o número da linha na planilha).
 // Cada item de $atualizados traz os alunos (`devs`) e as matrículas (`logins`) que faltam e os campos vazios no sistema
-// que a planilha preenche: `campos` (campo => valor, o que é gravado) e `preenchidos` (rótulo e valor, para a prévia).
+// que a planilha preenche: `campos` (campo => valor, o que é gravado; em Professor(a), só os nomes que faltam, que são
+// acrescentados) e `preenchidos` (rótulo e valor, para a prévia).
 // $faltando: linhas preenchidas em parte, sem o nome do projeto; não são importadas nem são erro. `quem` é o dev/aluno,
 // o(a) professor(a) ou o orientador da linha (null se nenhum); `faltam`, os títulos das colunas vazias como estão na
 // planilha, a do nome primeiro.
