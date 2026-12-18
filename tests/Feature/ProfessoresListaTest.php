@@ -168,25 +168,162 @@ class ProfessoresListaTest extends TestCase
         $this->assertStringStartsWith('Professor(a):', $resultado->erros[0]['mensagens'][0]);
     }
 
-    public function test_importacao_completa_professores_vazios_sem_sobrescrever(): void
+    // --- Reimportação: os professores que faltam são acrescentados no fim, como os devs ---
+
+    public function test_importacao_da_lista_inteira_a_projeto_sem_professor(): void
     {
         $vazio = $this->quadro()->projetos()->create(['nome' => 'Sem Prof']);
-        $cheio = $this->quadro()->projetos()->create(['nome' => 'Com Prof', 'professores_texto' => 'Lima']);
         $importador = new ImportadorProjetos;
-        $resultado = $importador->analisar($this->quadro(), [
-            ['Projeto', 'Professor(a)'],
-            ['sem prof', 'Ana, Bia'],
-            ['com prof', 'Outra, Pessoa'],
-        ]);
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['sem prof', 'Ana, Bia']]);
 
         $this->assertSame([['linhas' => [2], 'id' => $vazio->id, 'nome' => 'Sem Prof', 'devs' => [], 'logins' => [],
             'campos' => ['professores_texto' => 'Ana, Bia'], 'preenchidos' => [['rotulo' => 'Professor(a)', 'valor' => 'Ana, Bia']]]], $resultado->atualizados);
-        $this->assertSame([['linha' => 3, 'nome' => 'com prof']], $resultado->existentes);
 
         $importador->importar($this->quadro(), [], $resultado->atualizados);
 
         $this->assertSame(['Ana', 'Bia'], $vazio->fresh()->professor_cliente);
-        $this->assertSame(['Lima'], $cheio->fresh()->professor_cliente);
+    }
+
+    public function test_importacao_acrescenta_so_os_professores_que_faltam_e_a_previa_mostra_so_eles(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Com Prof', 'professores_texto' => 'Prof. Carlos']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['com prof', 'Prof. Carlos, Prof. Maria']]);
+
+        $this->assertSame([], $resultado->existentes);
+        $this->assertSame([['linhas' => [2], 'id' => $projeto->id, 'nome' => 'Com Prof', 'devs' => [], 'logins' => [],
+            'campos' => ['professores_texto' => 'Prof. Maria'], 'preenchidos' => [['rotulo' => 'Professor(a)', 'valor' => 'Prof. Maria']]]], $resultado->atualizados);
+
+        $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($this->quadro(), [], $resultado->atualizados));
+        $this->assertSame(['Prof. Carlos', 'Prof. Maria'], $projeto->fresh()->professor_cliente);
+    }
+
+    public function test_importacao_nao_reordena_nem_apaga_os_professores_do_projeto(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Ordem', 'professores_texto' => 'Bia, Ana, Zé']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Ordem', 'Caio, Ana'], ['Ordem', 'caio; Bia; Duda']]);
+
+        $this->assertSame([['rotulo' => 'Professor(a)', 'valor' => 'Caio, Duda']], $resultado->atualizados[0]['preenchidos']);
+        $importador->importar($this->quadro(), [], $resultado->atualizados);
+
+        $this->assertSame(['Bia', 'Ana', 'Zé', 'Caio', 'Duda'], $projeto->fresh()->professor_cliente);
+    }
+
+    public function test_professor_com_caixa_acento_e_espacos_diferentes_nao_duplica(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Acentos', 'professores_texto' => 'Ângela Prado']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Acentos', ' ANGELA   prado , Márcio']]);
+
+        $this->assertSame([['rotulo' => 'Professor(a)', 'valor' => 'Márcio']], $resultado->atualizados[0]['preenchidos']);
+        $importador->importar($this->quadro(), [], $resultado->atualizados);
+
+        $this->assertSame(['Ângela Prado', 'Márcio'], $projeto->fresh()->professor_cliente);
+    }
+
+    public function test_nenhum_professor_faltando_fica_em_ja_existe(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Completo', 'professores_texto' => 'Ana, Bia']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Completo', 'bia'], ['Completo', 'ANA']]);
+
+        $this->assertSame([], $resultado->atualizados);
+        $this->assertSame([['linha' => 2, 'nome' => 'Completo']], $resultado->existentes);
+        $importador->importar($this->quadro(), [], $resultado->atualizados);
+        $this->assertSame(['Ana', 'Bia'], $projeto->fresh()->professor_cliente);
+    }
+
+    // Nome abreviado (nos dois sentidos) e título (Prof./Profa./Dr./Dra.) não fazem de alguém outra pessoa.
+    public function test_professor_abreviado_ou_com_titulo_nao_duplica(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Abrev', 'professores_texto' => 'Isabele Souza, Prof. Carlos, Bia, Dra. Rita Melo']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Abrev', 'Isabele, Carlos, Bia Costa, Profa. Rita, Prof. Dr. Ana']]);
+
+        $this->assertSame([['rotulo' => 'Professor(a)', 'valor' => 'Prof. Dr. Ana']], $resultado->atualizados[0]['preenchidos']);
+        $importador->importar($this->quadro(), [], $resultado->atualizados);
+
+        $this->assertSame(['Isabele Souza', 'Prof. Carlos', 'Bia', 'Dra. Rita Melo', 'Prof. Dr. Ana'], $projeto->fresh()->professor_cliente);
+    }
+
+    public function test_titulos_com_ordinal_e_de_mestre_ou_especialista_tambem_sao_ignorados(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Titulos', 'professores_texto' => 'Maria Lima, João Reis, Rui Melo, Tânia Paz, Caio']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Titulos', 'Profª Maria Lima; Me. João Reis; Esp. Rui Melo; Prof.ª Dr.ª Tânia Paz; Caio.']]);
+
+        $this->assertSame([], $resultado->atualizados);
+        $this->assertSame([['linha' => 2, 'nome' => 'Titulos']], $resultado->existentes);
+    }
+
+    // "Ma." é também Maria abreviado: não é tirado como título.
+    public function test_ma_ponto_nao_e_tratado_como_titulo(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Maria', 'professores_texto' => 'Ma. Silva']);
+        $resultado = (new ImportadorProjetos)->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Maria', 'Silva Pereira']]);
+
+        $this->assertSame([['rotulo' => 'Professor(a)', 'valor' => 'Silva Pereira']], $resultado->atualizados[0]['preenchidos'] ?? null);
+    }
+
+    // Projeto novo (e nomes repetidos na planilha): o nome mais completo toma o lugar do abreviado, na mesma posição.
+    public function test_na_planilha_o_nome_completo_substitui_o_abreviado_na_mesma_posicao(): void
+    {
+        $existente = $this->quadro()->projetos()->create(['nome' => 'Existente', 'professores_texto' => 'Rui']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [
+            ['Projeto', 'Professor(a)'],
+            ['Novo Junta', 'Ana, Bia'],
+            ['Novo Junta', 'Ana Lima; Bia'],
+            ['Novo Celula', 'Carlos, Dra. Eva, Prof. Carlos Souza, carlos'],
+            ['Existente', 'Rui Melo, Zé, Zé Reis'],
+        ]);
+
+        $this->assertSame(['Ana Lima, Bia', 'Prof. Carlos Souza, Dra. Eva'],
+            array_map(fn ($novo) => $novo['atributos']['professores_texto'], $resultado->novos));
+        // No projeto que já existe o nome guardado não muda; só entra o que falta (já no nome mais completo).
+        $this->assertSame([['rotulo' => 'Professor(a)', 'valor' => 'Zé Reis']], $resultado->atualizados[0]['preenchidos']);
+        $importador->importar($this->quadro(), $resultado->novos, $resultado->atualizados);
+        $this->assertSame(['Rui', 'Zé Reis'], $existente->fresh()->professor_cliente);
+    }
+
+    // O texto entre parênteses do nome guardado não entra na comparação (e o valor guardado não muda).
+    public function test_parenteses_do_nome_guardado_nao_contam_na_comparacao(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Parenteses', 'professores_texto' => 'Henrique (coord. Odontologia)']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Parenteses', 'Henrique']]);
+
+        $this->assertSame([], $resultado->atualizados);
+        $this->assertSame([['linha' => 2, 'nome' => 'Parenteses']], $resultado->existentes);
+        $this->assertSame(['Henrique (coord. Odontologia)'], $projeto->fresh()->professor_cliente);
+    }
+
+    public function test_mesmo_primeiro_nome_com_sobrenome_diferente_e_outra_pessoa(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Homonimos', 'professores_texto' => 'Carlos Lima']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Homonimos', 'Carlos Souza']]);
+
+        $this->assertSame([['rotulo' => 'Professor(a)', 'valor' => 'Carlos Souza']], $resultado->atualizados[0]['preenchidos']);
+        $importador->importar($this->quadro(), [], $resultado->atualizados);
+
+        $this->assertSame(['Carlos Lima', 'Carlos Souza'], $projeto->fresh()->professor_cliente);
+    }
+
+    // Entre a prévia e a confirmação alguém mexeu nos professores: grava a lista atual + os que ainda faltam.
+    public function test_gravacao_acrescenta_a_lista_atual_do_banco(): void
+    {
+        $projeto = $this->quadro()->projetos()->create(['nome' => 'Corrida', 'professores_texto' => 'Carlos']);
+        $outro = $this->quadro()->projetos()->create(['nome' => 'Corrida 2', 'professores_texto' => 'Carlos']);
+        $importador = new ImportadorProjetos;
+        $resultado = $importador->analisar($this->quadro(), [['Projeto', 'Professor(a)'], ['Corrida', 'Carlos, Maria, Rui'], ['Corrida 2', 'Maria']]);
+        $projeto->update(['professores_texto' => 'Carlos, João, MARIA']);
+        $outro->update(['professores_texto' => 'Carlos, Maria']);
+
+        $this->assertSame(['importados' => 0, 'atualizados' => 1], $importador->importar($this->quadro(), [], $resultado->atualizados));
+        $this->assertSame(['Carlos', 'João', 'MARIA', 'Rui'], $projeto->fresh()->professor_cliente);
+        $this->assertSame(['Carlos', 'Maria'], $outro->fresh()->professor_cliente);
     }
 
     public function test_exportacao_junta_os_professores_com_virgula(): void
